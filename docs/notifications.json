@@ -1,0 +1,152 @@
+{
+    "module": "Notifications & Integrations",
+    "endpoints": [
+        {
+            "function": "listNotificationSettings",
+            "method": "GET",
+            "path": "/notifications/settings",
+            "description": "Get user notification preferences",
+            "requiresAuth": true,
+            "rbac": [],
+            "rateLimited": false,
+            "asyncSideEffects": [],
+            "request": {},
+            "response": {
+                "200": {
+                    "email": {
+                        "breakingChanges": "boolean",
+                        "prAnalysisComplete": "boolean",
+                        "weeklyDigest": "boolean",
+                        "securityAlerts": "boolean"
+                    },
+                    "slack": {
+                        "enabled": "boolean",
+                        "webhookUrl": "string (nullable)",
+                        "breakingChanges": "boolean",
+                        "criticalOnly": "boolean"
+                    },
+                    "webhook": {
+                        "enabled": "boolean",
+                        "url": "string (nullable)",
+                        "secret": "string (nullable)"
+                    }
+                }
+            }
+        },
+        {
+            "function": "updateNotificationSettings",
+            "method": "PATCH",
+            "path": "/notifications/settings",
+            "description": "Update notification preferences",
+            "requiresAuth": true,
+            "rbac": [],
+            "rateLimited": false,
+            "asyncSideEffects": [],
+            "request": {
+                "body": {
+                    "email": "object (optional)",
+                    "slack": "object (optional)",
+                    "webhook": "object (optional)"
+                }
+            },
+            "response": {
+                "200": "Updated settings object"
+            }
+        },
+        {
+            "function": "testSlackIntegration",
+            "method": "POST",
+            "path": "/integrations/slack/test",
+            "description": "Send test message to Slack",
+            "requiresAuth": true,
+            "rbac": [],
+            "rateLimited": true,
+            "rateLimitRule": "5 tests per hour per user",
+            "asyncSideEffects": [
+                "send_slack_message"
+            ],
+            "request": {
+                "body": {
+                    "webhookUrl": "string (required)"
+                }
+            },
+            "response": {
+                "200": {
+                    "success": "boolean",
+                    "message": "string"
+                }
+            }
+        },
+        {
+            "function": "configureSlackIntegration",
+            "method": "POST",
+            "path": "/integrations/slack/configure",
+            "description": "Configure Slack integration (OAuth flow)",
+            "requiresAuth": true,
+            "rbac": [
+                "ADMIN"
+            ],
+            "rateLimited": false,
+            "asyncSideEffects": [],
+            "request": {
+                "body": {
+                    "code": "string (required, OAuth code from Slack)",
+                    "redirectUri": "string (required)"
+                }
+            },
+            "response": {
+                "200": {
+                    "teamId": "string",
+                    "teamName": "string",
+                    "channelId": "string",
+                    "configured": "boolean"
+                }
+            }
+        },
+        {
+            "function": "listIntegrations",
+            "method": "GET",
+            "path": "/integrations",
+            "description": "List all configured integrations",
+            "requiresAuth": true,
+            "rbac": [],
+            "rateLimited": false,
+            "asyncSideEffects": [],
+            "request": {},
+            "response": {
+                "200": {
+                    "integrations": [
+                        {
+                            "type": "string (slack|jira|webhook)",
+                            "status": "string (active|inactive|error)",
+                            "configuredAt": "ISO8601",
+                            "lastUsedAt": "ISO8601"
+                        }
+                    ]
+                }
+            }
+        },
+        {
+            "function": "removeIntegration",
+            "method": "DELETE",
+            "path": "/integrations/{integrationType}",
+            "description": "Remove integration",
+            "requiresAuth": true,
+            "rbac": [
+                "ADMIN"
+            ],
+            "rateLimited": false,
+            "asyncSideEffects": [
+                "revoke_oauth_token"
+            ],
+            "request": {
+                "path": {
+                    "integrationType": "string (required: slack|jira|webhook)"
+                }
+            },
+            "response": {
+                "204": "No content"
+            }
+        }
+    ]
+}
