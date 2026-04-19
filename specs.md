@@ -16,6 +16,8 @@
 14. authuntication and authorization
 
 
+organizations
+
 project configuration json
 
 notification 
@@ -23,3 +25,4 @@ notification
 - list notifications
 - read notification
 
+revise roles

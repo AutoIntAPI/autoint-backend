@@ -1,0 +1,500 @@
+{
+	"module": "Project and Organization Management",
+	"notes": {
+		"scope": "Supports multi-tenant model where one user can belong to multiple organizations and each organization can own multiple projects.",
+		"uc1": "Configure Project Setup",
+		"routingStyle": "All project feature endpoints are accessed directly by project ID (project-first), not nested under organization routes.",
+		"validationBehavior": "If configuration is invalid, missing, or inconsistent, the API rejects input and returns structured validation errors.",
+		"postCondition": "Project is configured and ready for repository monitoring and analysis workflows."
+	},
+	"endpoints": [
+		{
+			"function": "listMyOrganizations",
+			"method": "GET",
+			"path": "/organizations",
+			"description": "List organizations where current user is a member",
+			"requiresAuth": true,
+			"rbac": [],
+			"rateLimited": false,
+			"asyncSideEffects": [],
+			"request": {
+				"query": {
+					"page": "number (default 1)",
+					"pageSize": "number (default 20, max 100)",
+					"search": "string (optional, by organization name)",
+					"role": "string (optional: ORG_OWNER|ORG_ADMIN|DEVELOPER|VIEWER)",
+					"sortBy": "string (optional: name|createdAt)",
+					"sortOrder": "string (optional: asc|desc, default asc)"
+				}
+			},
+			"response": {
+				"200": {
+					"organizations": [
+						{
+							"id": "uuid",
+							"name": "string",
+							"slug": "string",
+							"description": "string (nullable)",
+							"myRole": "string",
+							"memberCount": "number",
+							"projectCount": "number",
+							"createdAt": "ISO8601"
+						}
+					],
+					"pagination": {
+						"total": "number",
+						"page": "number",
+						"pageSize": "number",
+						"totalPages": "number"
+					}
+				}
+			}
+		},
+		{
+			"function": "createOrganization",
+			"method": "POST",
+			"path": "/organizations",
+			"description": "Create new organization",
+			"requiresAuth": true,
+			"rbac": [
+				"USER"
+			],
+			"rateLimited": true,
+			"rateLimitRule": "10 organizations per day per user",
+			"asyncSideEffects": [
+				"emit_organization_created_event"
+			],
+			"request": {
+				"body": {
+					"name": "string (required, 3-100 chars)",
+					"slug": "string (required, unique)",
+					"description": "string (optional, max 1000 chars)"
+				}
+			},
+			"response": {
+				"201": {
+					"id": "uuid",
+					"name": "string",
+					"slug": "string",
+					"description": "string (nullable)",
+					"createdBy": "uuid",
+					"createdAt": "ISO8601"
+				},
+				"400": "Validation error",
+				"409": "Organization slug already exists"
+			}
+		},
+		{
+			"function": "listOrganizationMembers",
+			"method": "GET",
+			"path": "/organizations/{organizationId}/members",
+			"description": "List members in an organization",
+			"requiresAuth": true,
+			"rbac": [
+				"ORG_OWNER",
+				"ORG_ADMIN",
+				"DEVELOPER",
+				"VIEWER"
+			],
+			"rateLimited": false,
+			"asyncSideEffects": [],
+			"request": {
+				"path": {
+					"organizationId": "uuid (required)"
+				},
+				"query": {
+					"page": "number (default 1)",
+					"pageSize": "number (default 20, max 100)",
+					"role": "string (optional)",
+					"status": "string (optional: active|invited|suspended)"
+				}
+			},
+			"response": {
+				"200": {
+					"members": [
+						{
+							"userId": "uuid",
+							"email": "string",
+							"fullName": "string",
+							"role": "string",
+							"status": "string",
+							"joinedAt": "ISO8601"
+						}
+					],
+					"pagination": "object"
+				},
+				"403": "Forbidden",
+				"404": "Organization not found"
+			}
+		},
+		{
+			"function": "addOrganizationMember",
+			"method": "POST",
+			"path": "/organizations/{organizationId}/members",
+			"description": "Invite or add member to organization",
+			"requiresAuth": true,
+			"rbac": [
+				"ORG_OWNER",
+				"ORG_ADMIN"
+			],
+			"rateLimited": true,
+			"rateLimitRule": "50 invitations per hour per organization",
+			"asyncSideEffects": [
+				"send_organization_invitation_email"
+			],
+			"request": {
+				"path": {
+					"organizationId": "uuid (required)"
+				},
+				"body": {
+					"email": "string (required)",
+					"role": "string (required: ORG_ADMIN|DEVELOPER|VIEWER)",
+					"projectIds": "uuid[] (optional, pre-assign project access)"
+				}
+			},
+			"response": {
+				"201": {
+					"membershipId": "uuid",
+					"organizationId": "uuid",
+					"email": "string",
+					"role": "string",
+					"status": "string (invited|active)"
+				},
+				"400": "Validation error",
+				"404": "Organization not found",
+				"409": "User already in organization"
+			}
+		},
+		{
+			"function": "listProjects",
+			"method": "GET",
+			"path": "/organizations/{organizationId}/projects",
+			"description": "List projects for an organization",
+			"requiresAuth": true,
+			"rbac": [
+				"ORG_OWNER",
+				"ORG_ADMIN",
+				"DEVELOPER",
+				"VIEWER"
+			],
+			"rateLimited": false,
+			"asyncSideEffects": [],
+			"request": {
+				"path": {
+					"organizationId": "uuid (required)"
+				},
+				"query": {
+					"page": "number (default 1)",
+					"pageSize": "number (default 20, max 100)",
+					"search": "string (optional)",
+					"status": "string (optional: active|archived)",
+					"sortBy": "string (optional: name|createdAt|updatedAt)",
+					"sortOrder": "string (optional: asc|desc, default desc)"
+				}
+			},
+			"response": {
+				"200": {
+					"projects": [
+						{
+							"id": "uuid",
+							"organizationId": "uuid",
+							"name": "string",
+							"slug": "string",
+							"description": "string",
+							"status": "string",
+							"repositoryCount": "number",
+							"memberCount": "number",
+							"pipelineProvider": "string",
+							"llmModel": "string",
+							"createdAt": "ISO8601",
+							"updatedAt": "ISO8601"
+						}
+					],
+					"pagination": "object"
+				}
+			}
+		},
+		{
+			"function": "createProject",
+			"method": "POST",
+			"path": "/projects",
+			"description": "Create project with repositories, members, permissions, CI/CD, and AI model (UC1)",
+			"requiresAuth": true,
+			"rbac": [
+				"ORG_OWNER",
+				"ORG_ADMIN",
+				"PROJECT_ADMIN"
+			],
+			"rateLimited": false,
+			"asyncSideEffects": [
+				"verify_repository_access",
+				"create_pipeline_webhook",
+				"emit_project_created_event"
+			],
+			"request": {
+				"body": {
+					"organizationId": "uuid (required)",
+					"name": "string (required, 3-100 chars)",
+					"slug": "string (required, unique within organization)",
+					"description": "string (optional, max 2000 chars)",
+					"repositories": [
+						{
+							"repositoryId": "uuid (optional if existing)",
+							"provider": "string (required for new: github|gitlab|azure_devops|bitbucket)",
+							"fullName": "string (required for new, e.g., org/repo)",
+							"defaultBranch": "string (optional, default main)",
+							"accessTokenRef": "string (optional, secret reference)"
+						}
+					],
+					"members": [
+						{
+							"userId": "uuid (required)",
+							"projectRole": "string (required: PROJECT_ADMIN|MAINTAINER|CONTRIBUTOR|VIEWER)",
+							"permissions": [
+								"string (optional granular permission: repo.read|repo.write|pipeline.read|analysis.run|settings.manage)"
+							]
+						}
+					],
+					"pipeline": {
+						"provider": "string (required: github_actions|gitlab_ci|azure_pipelines|jenkins)",
+						"projectRef": "string (required)",
+						"pipelineId": "string (required)",
+						"defaultBranch": "string (optional)",
+						"triggerMode": "string (optional: webhook|polling, default webhook)"
+					},
+					"aiModel": {
+						"provider": "string (required: azure_openai|openai|anthropic|self_hosted)",
+						"model": "string (required)",
+						"temperature": "number (optional, 0.0-2.0)",
+						"maxTokens": "number (optional)",
+						"policyProfile": "string (optional, e.g., strict-security)"
+					},
+					"settings": {
+						"timezone": "string (optional, IANA)",
+						"notificationChannelIds": "uuid[] (optional)",
+						"retentionDays": "number (optional, 7-365)"
+					}
+				}
+			},
+			"response": {
+				"201": {
+					"id": "uuid",
+					"organizationId": "uuid",
+					"name": "string",
+					"slug": "string",
+					"description": "string",
+					"status": "string (active)",
+					"repositories": "array (linked repositories)",
+					"members": "array (project memberships)",
+					"pipeline": "object",
+					"aiModel": "object",
+					"createdBy": "uuid",
+					"createdAt": "ISO8601"
+				},
+				"400": {
+					"code": "VALIDATION_ERROR",
+					"message": "Project configuration is invalid",
+					"errors": [
+						{
+							"field": "string (e.g., repositories[0].fullName)",
+							"reason": "string",
+							"value": "any"
+						}
+					]
+				},
+				"403": "Forbidden",
+				"404": "Organization not found",
+				"409": "Project slug already exists in organization",
+				"422": {
+					"code": "CONFIGURATION_INCONSISTENT",
+					"message": "Cross-field consistency validation failed",
+					"errors": [
+						{
+							"rule": "string",
+							"reason": "string"
+						}
+					]
+				}
+			}
+		},
+		{
+			"function": "getProjectById",
+			"method": "GET",
+			"path": "/projects/{projectId}",
+			"description": "Get full project configuration",
+			"requiresAuth": true,
+			"rbac": [
+				"ORG_OWNER",
+				"ORG_ADMIN",
+				"DEVELOPER",
+				"VIEWER"
+			],
+			"rateLimited": false,
+			"asyncSideEffects": [],
+			"request": {
+				"path": {
+					"projectId": "uuid (required)"
+				}
+			},
+			"response": {
+				"200": "Full project object",
+				"404": "Project not found"
+			}
+		},
+		{
+			"function": "updateProjectConfiguration",
+			"method": "PATCH",
+			"path": "/projects/{projectId}",
+			"description": "Update project configuration fields",
+			"requiresAuth": true,
+			"rbac": [
+				"ORG_OWNER",
+				"ORG_ADMIN",
+				"PROJECT_ADMIN"
+			],
+			"rateLimited": false,
+			"asyncSideEffects": [
+				"revalidate_project_configuration",
+				"emit_project_updated_event"
+			],
+			"request": {
+				"path": {
+					"projectId": "uuid (required)"
+				},
+				"body": {
+					"name": "string (optional)",
+					"description": "string (optional)",
+					"pipeline": "object (optional)",
+					"aiModel": "object (optional)",
+					"settings": "object (optional)",
+					"status": "string (optional: active|archived)"
+				}
+			},
+			"response": {
+				"200": "Updated project object",
+				"400": "Validation error",
+				"422": "Configuration inconsistent"
+			}
+		},
+		{
+			"function": "addProjectRepository",
+			"method": "POST",
+			"path": "/projects/{projectId}/repositories",
+			"description": "Link additional repository to a project",
+			"requiresAuth": true,
+			"rbac": [
+				"ORG_OWNER",
+				"ORG_ADMIN",
+				"PROJECT_ADMIN"
+			],
+			"rateLimited": false,
+			"asyncSideEffects": [
+				"verify_repository_access",
+				"start_initial_repository_scan"
+			],
+			"request": {
+				"path": {
+					"projectId": "uuid (required)"
+				},
+				"body": {
+					"provider": "string (required)",
+					"fullName": "string (required)",
+					"defaultBranch": "string (optional)",
+					"accessTokenRef": "string (optional)"
+				}
+			},
+			"response": {
+				"201": "Linked repository object",
+				"400": "Validation error",
+				"409": "Repository already linked"
+			}
+		},
+		{
+			"function": "setProjectMember",
+			"method": "PUT",
+			"path": "/projects/{projectId}/members/{userId}",
+			"description": "Add or update project member role and permissions",
+			"requiresAuth": true,
+			"rbac": [
+				"ORG_OWNER",
+				"ORG_ADMIN",
+				"PROJECT_ADMIN"
+			],
+			"rateLimited": false,
+			"asyncSideEffects": [
+				"emit_project_membership_changed_event"
+			],
+			"request": {
+				"path": {
+					"projectId": "uuid (required)",
+					"userId": "uuid (required)"
+				},
+				"body": {
+					"projectRole": "string (required: PROJECT_ADMIN|MAINTAINER|CONTRIBUTOR|VIEWER)",
+					"permissions": "string[] (optional)"
+				}
+			},
+			"response": {
+				"200": "Project membership object",
+				"404": "User or project not found"
+			}
+		},
+		{
+			"function": "removeProjectMember",
+			"method": "DELETE",
+			"path": "/projects/{projectId}/members/{userId}",
+			"description": "Remove project member",
+			"requiresAuth": true,
+			"rbac": [
+				"ORG_OWNER",
+				"ORG_ADMIN",
+				"PROJECT_ADMIN"
+			],
+			"rateLimited": false,
+			"asyncSideEffects": [
+				"emit_project_membership_changed_event"
+			],
+			"request": {
+				"path": {
+					"projectId": "uuid (required)",
+					"userId": "uuid (required)"
+				}
+			},
+			"response": {
+				"204": "No content",
+				"404": "Membership not found"
+			}
+		},
+		{
+			"function": "deleteProject",
+			"method": "DELETE",
+			"path": "/projects/{projectId}",
+			"description": "Permanently delete project",
+			"requiresAuth": true,
+			"rbac": [
+				"ORG_OWNER",
+				"ORG_ADMIN"
+			],
+			"rateLimited": false,
+			"asyncSideEffects": [
+				"archive_project_artifacts",
+				"remove_project_webhooks",
+				"emit_project_deleted_event"
+			],
+			"criticalNote": "Hard delete can be irreversible depending on retention policy",
+			"request": {
+				"path": {
+					"projectId": "uuid (required)"
+				},
+				"body": {
+					"confirmProjectSlug": "string (required)",
+					"reason": "string (optional)"
+				}
+			},
+			"response": {
+				"204": "No content",
+				"404": "Project not found"
+			}
+		}
+	]
+}
