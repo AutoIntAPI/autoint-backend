@@ -1,0 +1,212 @@
+{
+    "module": "Dependency & API Schema Management",
+    "endpoints": [
+        {
+            "function": "listDependencies",
+            "method": "GET",
+            "path": "/repositories/{repositoryId}/dependencies",
+            "description": "List all detected dependencies for repository",
+            "requiresAuth": true,
+            "rbac": [],
+            "rateLimited": false,
+            "asyncSideEffects": [],
+            "request": {
+                "path": {
+                    "repositoryId": "uuid (required)"
+                },
+                "query": {
+                    "type": "string (optional: upstream|downstream)",
+                    "page": "number",
+                    "pageSize": "number"
+                }
+            },
+            "response": {
+                "200": {
+                    "dependencies": [
+                        {
+                            "id": "uuid",
+                            "serviceType": "string (upstream|downstream)",
+                            "serviceName": "string",
+                            "repositoryUrl": "string",
+                            "apiEndpoints": "number (count)",
+                            "lastScannedAt": "ISO8601"
+                        }
+                    ],
+                    "pagination": "object"
+                }
+            }
+        },
+        {
+            "function": "getDependencyById",
+            "method": "GET",
+            "path": "/dependencies/{dependencyId}",
+            "description": "Get detailed dependency information",
+            "requiresAuth": true,
+            "rbac": [],
+            "rateLimited": false,
+            "asyncSideEffects": [],
+            "request": {
+                "path": {
+                    "dependencyId": "uuid (required)"
+                }
+            },
+            "response": {
+                "200": {
+                    "id": "uuid",
+                    "serviceName": "string",
+                    "serviceType": "string",
+                    "apiEndpoints": [
+                        {
+                            "endpoint": "string",
+                            "method": "string",
+                            "schema": "object (OpenAPI fragment)"
+                        }
+                    ],
+                    "breakingChangeHistory": "array (recent breaking changes)",
+                    "healthStatus": "string (healthy|at_risk|broken)"
+                }
+            }
+        },
+        {
+            "function": "scanDependencies",
+            "method": "POST",
+            "path": "/repositories/{repositoryId}/dependencies/scan",
+            "description": "Trigger dependency rescan",
+            "requiresAuth": true,
+            "rbac": [
+                "ADMIN"
+            ],
+            "rateLimited": true,
+            "rateLimitRule": "5 scans per hour per repository",
+            "asyncSideEffects": [
+                "queue_dependency_scan_job",
+                "analyze_codebase"
+            ],
+            "request": {
+                "path": {
+                    "repositoryId": "uuid (required)"
+                }
+            },
+            "response": {
+                "202": {
+                    "message": "Scan queued",
+                    "scanJobId": "uuid"
+                }
+            }
+        },
+        {
+            "function": "getDependencyGraph",
+            "method": "GET",
+            "path": "/repositories/{repositoryId}/dependencies/graph",
+            "description": "Get dependency graph visualization data",
+            "requiresAuth": true,
+            "rbac": [],
+            "rateLimited": false,
+            "asyncSideEffects": [],
+            "request": {
+                "path": {
+                    "repositoryId": "uuid (required)"
+                }
+            },
+            "response": {
+                "200": {
+                    "nodes": [
+                        {
+                            "id": "string",
+                            "label": "string",
+                            "type": "string (service|api)"
+                        }
+                    ],
+                    "edges": [
+                        {
+                            "source": "string",
+                            "target": "string",
+                            "label": "string (API call)"
+                        }
+                    ]
+                }
+            }
+        },
+        {
+            "function": "listAPISchemas",
+            "method": "GET",
+            "path": "/repositories/{repositoryId}/api-schemas",
+            "description": "List detected API schemas (OpenAPI/GraphQL)",
+            "requiresAuth": true,
+            "rbac": [],
+            "rateLimited": false,
+            "asyncSideEffects": [],
+            "request": {
+                "path": {
+                    "repositoryId": "uuid (required)"
+                },
+                "query": {
+                    "type": "string (optional: openapi|graphql|grpc)",
+                    "page": "number",
+                    "pageSize": "number"
+                }
+            },
+            "response": {
+                "200": {
+                    "schemas": [
+                        {
+                            "id": "uuid",
+                            "type": "string",
+                            "version": "string",
+                            "filePath": "string",
+                            "endpointCount": "number",
+                            "lastUpdatedAt": "ISO8601"
+                        }
+                    ],
+                    "pagination": "object"
+                }
+            }
+        },
+        {
+            "function": "getAPISchemaById",
+            "method": "GET",
+            "path": "/api-schemas/{schemaId}",
+            "description": "Get full API schema definition",
+            "requiresAuth": true,
+            "rbac": [],
+            "rateLimited": false,
+            "asyncSideEffects": [],
+            "request": {
+                "path": {
+                    "schemaId": "uuid (required)"
+                }
+            },
+            "response": {
+                "200": {
+                    "id": "uuid",
+                    "type": "string",
+                    "schema": "object (full OpenAPI/GraphQL schema)",
+                    "changeHistory": "array (recent schema changes)"
+                }
+            }
+        },
+        {
+            "function": "compareSchemaVersions",
+            "method": "POST",
+            "path": "/api-schemas/compare",
+            "description": "Compare two schema versions for breaking changes",
+            "requiresAuth": true,
+            "rbac": [],
+            "rateLimited": false,
+            "asyncSideEffects": [],
+            "request": {
+                "body": {
+                    "baseSchemaId": "uuid (required)",
+                    "targetSchemaId": "uuid (required)"
+                }
+            },
+            "response": {
+                "200": {
+                    "breakingChanges": "array",
+                    "nonBreakingChanges": "array",
+                    "summary": "object (LLM-generated summary)"
+                }
+            }
+        }
+    ]
+}
