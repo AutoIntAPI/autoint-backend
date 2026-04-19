@@ -1,0 +1,480 @@
+{
+    "module": "User Management",
+    "endpoints": [
+        {
+            "function": "getCurrentUser",
+            "method": "GET",
+            "path": "/users/me",
+            "description": "Get current authenticated user profile",
+            "requiresAuth": true,
+            "rbac": [],
+            "rateLimited": false,
+            "asyncSideEffects": [],
+            "request": {
+                "query": {}
+            },
+            "response": {
+                "200": {
+                    "id": "uuid",
+                    "email": "string",
+                    "firstName": "string",
+                    "lastName": "string",
+                    "role": "string",
+                    "organizationId": "uuid",
+                    "organizationName": "string",
+                    "avatarUrl": "string (nullable)",
+                    "mfaEnabled": "boolean",
+                    "emailVerified": "boolean",
+                    "createdAt": "ISO8601",
+                    "lastLoginAt": "ISO8601",
+                    "preferences": {
+                        "theme": "string",
+                        "emailNotifications": "boolean",
+                        "slackNotifications": "boolean"
+                    }
+                }
+            }
+        },
+        {
+            "function": "updateCurrentUser",
+            "method": "PATCH",
+            "path": "/users/me",
+            "description": "Update current user profile",
+            "requiresAuth": true,
+            "rbac": [],
+            "rateLimited": false,
+            "asyncSideEffects": [],
+            "request": {
+                "body": {
+                    "firstName": "string (optional)",
+                    "lastName": "string (optional)",
+                    "avatarUrl": "string (optional)"
+                }
+            },
+            "response": {
+                "200": "Updated user object",
+                "400": "Validation error"
+            }
+        },
+        {
+            "function": "updateUserPreferences",
+            "method": "PATCH",
+            "path": "/users/me/preferences",
+            "description": "Update user preferences and settings",
+            "requiresAuth": true,
+            "rbac": [],
+            "rateLimited": false,
+            "asyncSideEffects": [],
+            "request": {
+                "body": {
+                    "theme": "string (optional: light|dark|system)",
+                    "emailNotifications": "boolean (optional)",
+                    "slackNotifications": "boolean (optional)",
+                    "breakingChangeAlerts": "boolean (optional)",
+                    "weeklyDigest": "boolean (optional)"
+                }
+            },
+            "response": {
+                "200": {
+                    "preferences": "object (updated preferences)"
+                }
+            }
+        },
+        {
+            "function": "listUsers",
+            "method": "GET",
+            "path": "/users",
+            "description": "List all users in organization (admin only)",
+            "requiresAuth": true,
+            "rbac": [
+                "ADMIN",
+                "ORG_OWNER"
+            ],
+            "rateLimited": false,
+            "asyncSideEffects": [],
+            "request": {
+                "query": {
+                    "page": "number (default 1)",
+                    "pageSize": "number (default 20, max 100)",
+                    "search": "string (optional, search by name or email)",
+                    "role": "string (optional, filter by role)",
+                    "status": "string (optional: active|inactive|invited)",
+                    "sortBy": "string (optional: createdAt|lastName|email)",
+                    "sortOrder": "string (optional: asc|desc, default desc)"
+                }
+            },
+            "response": {
+                "200": {
+                    "users": [
+                        {
+                            "id": "uuid",
+                            "email": "string",
+                            "firstName": "string",
+                            "lastName": "string",
+                            "role": "string",
+                            "status": "string",
+                            "lastLoginAt": "ISO8601",
+                            "createdAt": "ISO8601"
+                        }
+                    ],
+                    "pagination": {
+                        "total": "number",
+                        "page": "number",
+                        "pageSize": "number",
+                        "totalPages": "number"
+                    }
+                }
+            }
+        },
+        {
+            "function": "getUserById",
+            "method": "GET",
+            "path": "/users/{userId}",
+            "description": "Get user by ID (admin or self)",
+            "requiresAuth": true,
+            "rbac": [
+                "ADMIN",
+                "SELF"
+            ],
+            "rateLimited": false,
+            "asyncSideEffects": [],
+            "request": {
+                "path": {
+                    "userId": "uuid (required)"
+                }
+            },
+            "response": {
+                "200": "Full user object",
+                "403": "Forbidden (not admin or self)",
+                "404": "User not found"
+            }
+        },
+        {
+            "function": "createUser",
+            "method": "POST",
+            "path": "/users",
+            "description": "Create new user (admin only)",
+            "requiresAuth": true,
+            "rbac": [
+                "ADMIN",
+                "ORG_OWNER"
+            ],
+            "rateLimited": false,
+            "asyncSideEffects": [
+                "send_invitation_email"
+            ],
+            "request": {
+                "body": {
+                    "email": "string (required)",
+                    "firstName": "string (required)",
+                    "lastName": "string (required)",
+                    "role": "string (required: USER|ADMIN|ORG_OWNER)",
+                    "sendInvitation": "boolean (optional, default true)"
+                }
+            },
+            "response": {
+                "201": "Created user object",
+                "400": "Validation error",
+                "409": "User already exists"
+            }
+        },
+        {
+            "function": "updateUser",
+            "method": "PATCH",
+            "path": "/users/{userId}",
+            "description": "Update user (admin only)",
+            "requiresAuth": true,
+            "rbac": [
+                "ADMIN",
+                "ORG_OWNER"
+            ],
+            "rateLimited": false,
+            "asyncSideEffects": [
+                "send_role_changed_email"
+            ],
+            "request": {
+                "path": {
+                    "userId": "uuid (required)"
+                },
+                "body": {
+                    "firstName": "string (optional)",
+                    "lastName": "string (optional)",
+                    "role": "string (optional)"
+                }
+            },
+            "response": {
+                "200": "Updated user object",
+                "404": "User not found"
+            }
+        },
+        {
+            "function": "deactivateUser",
+            "method": "POST",
+            "path": "/users/{userId}/deactivate",
+            "description": "Soft-delete user (admin only)",
+            "requiresAuth": true,
+            "rbac": [
+                "ADMIN",
+                "ORG_OWNER"
+            ],
+            "rateLimited": false,
+            "asyncSideEffects": [
+                "revoke_all_user_sessions",
+                "send_account_deactivated_email"
+            ],
+            "criticalNote": "Soft delete - sets status to inactive, retains data",
+            "request": {
+                "path": {
+                    "userId": "uuid (required)"
+                }
+            },
+            "response": {
+                "200": {
+                    "message": "User deactivated successfully"
+                },
+                "404": "User not found"
+            }
+        },
+        {
+            "function": "reactivateUser",
+            "method": "POST",
+            "path": "/users/{userId}/reactivate",
+            "description": "Restore deactivated user (admin only)",
+            "requiresAuth": true,
+            "rbac": [
+                "ADMIN",
+                "ORG_OWNER"
+            ],
+            "rateLimited": false,
+            "asyncSideEffects": [
+                "send_account_reactivated_email"
+            ],
+            "request": {
+                "path": {
+                    "userId": "uuid (required)"
+                }
+            },
+            "response": {
+                "200": {
+                    "message": "User reactivated successfully"
+                }
+            }
+        },
+        {
+            "function": "deleteUser",
+            "method": "DELETE",
+            "path": "/users/{userId}",
+            "description": "Permanently delete user (admin only)",
+            "requiresAuth": true,
+            "rbac": [
+                "ADMIN",
+                "ORG_OWNER"
+            ],
+            "rateLimited": false,
+            "asyncSideEffects": [
+                "anonymize_audit_logs",
+                "cleanup_user_data"
+            ],
+            "criticalNote": "Hard delete - irreversible, GDPR compliance",
+            "request": {
+                "path": {
+                    "userId": "uuid (required)"
+                },
+                "body": {
+                    "confirmEmail": "string (required, must match user email)",
+                    "reason": "string (optional)"
+                }
+            },
+            "response": {
+                "204": "No content",
+                "404": "User not found"
+            }
+        },
+        {
+            "function": "inviteUser",
+            "method": "POST",
+            "path": "/users/invite",
+            "description": "Send invitation to join organization",
+            "requiresAuth": true,
+            "rbac": [
+                "ADMIN",
+                "ORG_OWNER"
+            ],
+            "rateLimited": true,
+            "rateLimitRule": "20 invites per hour per organization",
+            "asyncSideEffects": [
+                "send_invitation_email"
+            ],
+            "request": {
+                "body": {
+                    "email": "string (required)",
+                    "role": "string (required: USER|ADMIN)",
+                    "customMessage": "string (optional)"
+                }
+            },
+            "response": {
+                "201": {
+                    "invitationId": "uuid",
+                    "email": "string",
+                    "expiresAt": "ISO8601"
+                }
+            }
+        },
+        {
+            "function": "listPendingInvitations",
+            "method": "GET",
+            "path": "/users/invitations",
+            "description": "List pending user invitations (admin only)",
+            "requiresAuth": true,
+            "rbac": [
+                "ADMIN",
+                "ORG_OWNER"
+            ],
+            "rateLimited": false,
+            "asyncSideEffects": [],
+            "request": {
+                "query": {
+                    "page": "number (default 1)",
+                    "pageSize": "number (default 20)"
+                }
+            },
+            "response": {
+                "200": {
+                    "invitations": [
+                        {
+                            "id": "uuid",
+                            "email": "string",
+                            "role": "string",
+                            "invitedBy": "string (user name)",
+                            "createdAt": "ISO8601",
+                            "expiresAt": "ISO8601",
+                            "status": "string (pending|accepted|expired)"
+                        }
+                    ],
+                    "pagination": "object"
+                }
+            }
+        },
+        {
+            "function": "revokeInvitation",
+            "method": "DELETE",
+            "path": "/users/invitations/{invitationId}",
+            "description": "Revoke pending invitation",
+            "requiresAuth": true,
+            "rbac": [
+                "ADMIN",
+                "ORG_OWNER"
+            ],
+            "rateLimited": false,
+            "asyncSideEffects": [],
+            "request": {
+                "path": {
+                    "invitationId": "uuid (required)"
+                }
+            },
+            "response": {
+                "204": "No content"
+            }
+        },
+        {
+            "function": "resendInvitation",
+            "method": "POST",
+            "path": "/users/invitations/{invitationId}/resend",
+            "description": "Resend invitation email",
+            "requiresAuth": true,
+            "rbac": [
+                "ADMIN",
+                "ORG_OWNER"
+            ],
+            "rateLimited": true,
+            "rateLimitRule": "5 resends per hour per invitation",
+            "asyncSideEffects": [
+                "send_invitation_email"
+            ],
+            "request": {
+                "path": {
+                    "invitationId": "uuid (required)"
+                }
+            },
+            "response": {
+                "200": {
+                    "message": "Invitation resent"
+                }
+            }
+        },
+        {
+            "function": "acceptInvitation",
+            "method": "POST",
+            "path": "/users/invitations/{invitationId}/accept",
+            "description": "Accept invitation and complete registration",
+            "requiresAuth": false,
+            "rbac": [],
+            "rateLimited": true,
+            "rateLimitRule": "10 requests per hour per IP",
+            "asyncSideEffects": [
+                "send_welcome_email"
+            ],
+            "request": {
+                "path": {
+                    "invitationId": "uuid (required)"
+                },
+                "body": {
+                    "firstName": "string (required)",
+                    "lastName": "string (required)",
+                    "password": "string (required)",
+                    "acceptedTerms": "boolean (required)"
+                }
+            },
+            "response": {
+                "200": {
+                    "userId": "uuid",
+                    "accessToken": "string",
+                    "refreshToken": "string"
+                },
+                "400": "Invitation expired or invalid"
+            }
+        },
+        {
+            "function": "uploadAvatar",
+            "method": "POST",
+            "path": "/users/me/avatar",
+            "description": "Upload user avatar image",
+            "requiresAuth": true,
+            "rbac": [],
+            "rateLimited": true,
+            "rateLimitRule": "10 uploads per hour per user",
+            "asyncSideEffects": [
+                "resize_and_optimize_image",
+                "delete_old_avatar"
+            ],
+            "request": {
+                "body": "multipart/form-data",
+                "fields": {
+                    "file": "binary (required, max 5MB, jpg|png|webp)"
+                }
+            },
+            "response": {
+                "200": {
+                    "avatarUrl": "string (CDN URL)"
+                },
+                "413": "File too large"
+            }
+        },
+        {
+            "function": "deleteAvatar",
+            "method": "DELETE",
+            "path": "/users/me/avatar",
+            "description": "Remove user avatar",
+            "requiresAuth": true,
+            "rbac": [],
+            "rateLimited": false,
+            "asyncSideEffects": [
+                "delete_avatar_file"
+            ],
+            "request": {},
+            "response": {
+                "204": "No content"
+            }
+        }
+    ]
+}
