@@ -1,0 +1,119 @@
+{
+    "module": "System & Health",
+    "endpoints": [
+        {
+            "function": "healthCheck",
+            "method": "GET",
+            "path": "/health",
+            "description": "System health check (public endpoint)",
+            "requiresAuth": false,
+            "rbac": [],
+            "rateLimited": false,
+            "asyncSideEffects": [],
+            "criticalNote": "Must be unauthenticated for load balancer health checks",
+            "request": {},
+            "response": {
+                "200": {
+                    "status": "string (healthy|degraded|unhealthy)",
+                    "timestamp": "ISO8601",
+                    "version": "string"
+                }
+            }
+        },
+        {
+            "function": "detailedHealthCheck",
+            "method": "GET",
+            "path": "/health/detailed",
+            "description": "Detailed health check with component status",
+            "requiresAuth": true,
+            "rbac": [
+                "ADMIN"
+            ],
+            "rateLimited": false,
+            "asyncSideEffects": [],
+            "request": {},
+            "response": {
+                "200": {
+                    "status": "string",
+                    "components": {
+                        "database": "string (healthy|unhealthy)",
+                        "redis": "string",
+                        "llmService": "string",
+                        "webhookProcessor": "string"
+                    },
+                    "uptime": "number (seconds)",
+                    "memoryUsage": "object",
+                    "activeConnections": "number"
+                }
+            }
+        },
+        {
+            "function": "getSystemMetrics",
+            "method": "GET",
+            "path": "/system/metrics",
+            "description": "Get system performance metrics (Prometheus format)",
+            "requiresAuth": true,
+            "rbac": [
+                "ADMIN"
+            ],
+            "rateLimited": false,
+            "asyncSideEffects": [],
+            "request": {},
+            "response": {
+                "200": "text/plain (Prometheus metrics format)"
+            }
+        },
+        {
+            "function": "getBackgroundJobStatus",
+            "method": "GET",
+            "path": "/system/jobs",
+            "description": "List background job queue status",
+            "requiresAuth": true,
+            "rbac": [
+                "ADMIN"
+            ],
+            "rateLimited": false,
+            "asyncSideEffects": [],
+            "criticalNote": "Monitor queue health, prevent job backlog",
+            "request": {},
+            "response": {
+                "200": {
+                    "queues": [
+                        {
+                            "name": "string (pr_analysis|dependency_scan|email)",
+                            "pending": "number",
+                            "active": "number",
+                            "completed": "number",
+                            "failed": "number",
+                            "avgProcessingTime": "number (seconds)"
+                        }
+                    ]
+                }
+            }
+        },
+        {
+            "function": "retryFailedJob",
+            "method": "POST",
+            "path": "/system/jobs/{jobId}/retry",
+            "description": "Retry failed background job",
+            "requiresAuth": true,
+            "rbac": [
+                "ADMIN"
+            ],
+            "rateLimited": false,
+            "asyncSideEffects": [
+                "requeue_job"
+            ],
+            "request": {
+                "path": {
+                    "jobId": "uuid (required)"
+                }
+            },
+            "response": {
+                "200": {
+                    "message": "Job requeued"
+                }
+            }
+        }
+    ]
+}
