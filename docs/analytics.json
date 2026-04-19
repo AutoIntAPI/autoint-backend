@@ -1,0 +1,233 @@
+{
+    "module": "Analytics & Reporting",
+    "endpoints": [
+        {
+            "function": "getDashboardSummary",
+            "method": "GET",
+            "path": "/analytics/dashboard",
+            "description": "Get high-level dashboard metrics",
+            "requiresAuth": true,
+            "rbac": [],
+            "rateLimited": false,
+            "asyncSideEffects": [],
+            "request": {
+                "query": {
+                    "period": "string (optional: 7d|30d|90d|all, default 30d)"
+                }
+            },
+            "response": {
+                "200": {
+                    "totalRepositories": "number",
+                    "totalPRsAnalyzed": "number",
+                    "breakingChangesDetected": "number",
+                    "averageAnalysisTime": "number (seconds)",
+                    "criticalAlertsOpen": "number",
+                    "topRiskyRepositories": [
+                        {
+                            "repositoryId": "uuid",
+                            "name": "string",
+                            "breakingChangesCount": "number"
+                        }
+                    ],
+                    "recentActivity": [
+                        {
+                            "type": "string (pr_analyzed|breaking_change|approval)",
+                            "timestamp": "ISO8601",
+                            "description": "string"
+                        }
+                    ]
+                }
+            }
+        },
+        {
+            "function": "getRepositoryAnalytics",
+            "method": "GET",
+            "path": "/analytics/repositories/{repositoryId}",
+            "description": "Get analytics for specific repository",
+            "requiresAuth": true,
+            "rbac": [],
+            "rateLimited": false,
+            "asyncSideEffects": [],
+            "request": {
+                "path": {
+                    "repositoryId": "uuid (required)"
+                },
+                "query": {
+                    "period": "string (optional: 7d|30d|90d)",
+                    "granularity": "string (optional: day|week|month)"
+                }
+            },
+            "response": {
+                "200": {
+                    "totalPRs": "number",
+                    "breakingChangesDetected": "number",
+                    "averageTimeToAnalyze": "number",
+                    "breakingChangesBySeverity": {
+                        "low": "number",
+                        "medium": "number",
+                        "high": "number",
+                        "critical": "number"
+                    },
+                    "timeline": [
+                        {
+                            "date": "ISO8601",
+                            "prsAnalyzed": "number",
+                            "breakingChanges": "number"
+                        }
+                    ],
+                    "topContributors": [
+                        {
+                            "author": "string",
+                            "prCount": "number",
+                            "breakingChangeRate": "number (0-1)"
+                        }
+                    ]
+                }
+            }
+        },
+        {
+            "function": "getBreakingChangeTrends",
+            "method": "GET",
+            "path": "/analytics/breaking-changes/trends",
+            "description": "Get trending breaking change patterns across organization",
+            "requiresAuth": true,
+            "rbac": [],
+            "rateLimited": false,
+            "asyncSideEffects": [],
+            "request": {
+                "query": {
+                    "period": "string (optional: 30d|90d|180d)",
+                    "groupBy": "string (optional: repository|severity|type)"
+                }
+            },
+            "response": {
+                "200": {
+                    "totalBreakingChanges": "number",
+                    "trends": [
+                        {
+                            "period": "string",
+                            "count": "number",
+                            "severity": "object"
+                        }
+                    ],
+                    "commonPatterns": [
+                        {
+                            "pattern": "string (endpoint_removal|schema_modification)",
+                            "occurrences": "number",
+                            "averageSeverity": "string"
+                        }
+                    ]
+                }
+            }
+        },
+        {
+            "function": "exportAnalyticsReport",
+            "method": "POST",
+            "path": "/analytics/export",
+            "description": "Generate and export analytics report",
+            "requiresAuth": true,
+            "rbac": [
+                "ADMIN"
+            ],
+            "rateLimited": true,
+            "rateLimitRule": "10 exports per day per user",
+            "asyncSideEffects": [
+                "generate_pdf_report",
+                "send_email_with_attachment"
+            ],
+            "request": {
+                "body": {
+                    "reportType": "string (required: summary|detailed|compliance)",
+                    "period": "string (required: 7d|30d|90d|custom)",
+                    "customDateRange": "object (optional: {from: ISO8601, to: ISO8601})",
+                    "repositoryIds": "array (optional, filter by repos)",
+                    "format": "string (required: pdf|csv|json)",
+                    "includeCharts": "boolean (optional, default true)",
+                    "emailTo": "string (optional, send via email)"
+                }
+            },
+            "response": {
+                "202": {
+                    "message": "Report generation queued",
+                    "reportJobId": "uuid",
+                    "estimatedCompletionTime": "ISO8601"
+                }
+            }
+        },
+        {
+            "function": "getReportStatus",
+            "method": "GET",
+            "path": "/analytics/export/{reportJobId}/status",
+            "description": "Check report generation status",
+            "requiresAuth": true,
+            "rbac": [],
+            "rateLimited": false,
+            "asyncSideEffects": [],
+            "request": {
+                "path": {
+                    "reportJobId": "uuid (required)"
+                }
+            },
+            "response": {
+                "200": {
+                    "status": "string (pending|generating|completed|failed)",
+                    "progress": "number (0-100)",
+                    "downloadUrl": "string (nullable, available when completed)",
+                    "expiresAt": "ISO8601 (nullable)"
+                }
+            }
+        },
+        {
+            "function": "downloadReport",
+            "method": "GET",
+            "path": "/analytics/export/{reportJobId}/download",
+            "description": "Download generated report",
+            "requiresAuth": true,
+            "rbac": [],
+            "rateLimited": false,
+            "asyncSideEffects": [],
+            "request": {
+                "path": {
+                    "reportJobId": "uuid (required)"
+                }
+            },
+            "response": {
+                "200": "Binary file (PDF/CSV/JSON)",
+                "404": "Report not found or expired"
+            }
+        },
+        {
+            "function": "getTeamPerformance",
+            "method": "GET",
+            "path": "/analytics/team-performance",
+            "description": "Get team-level performance metrics",
+            "requiresAuth": true,
+            "rbac": [
+                "ADMIN"
+            ],
+            "rateLimited": false,
+            "asyncSideEffects": [],
+            "criticalNote": "Admin-only, tracks individual developer impact",
+            "request": {
+                "query": {
+                    "period": "string (optional: 30d|90d)",
+                    "sortBy": "string (optional: prCount|breakingChangeRate)"
+                }
+            },
+            "response": {
+                "200": {
+                    "developers": [
+                        {
+                            "userId": "uuid",
+                            "name": "string",
+                            "totalPRs": "number",
+                            "breakingChanges": "number",
+                            "breakingChangeRate": "number (0-1)",
+                            "averageFixTime": "number (hours)"
+                        }
+                    ]
+                }
+            }
+        }
+    ]
+}
