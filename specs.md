@@ -26,3 +26,13 @@ notification
 - read notification
 
 revise roles
+
+
+main
+dev
+feature
+
+start feature from main
+merge dev for testing
+feature completed 
+squash main
