@@ -1,0 +1,245 @@
+{
+    "module": "Audit Logs",
+    "endpoints": [
+        {
+            "function": "listAuditLogs",
+            "method": "GET",
+            "path": "/audit-logs",
+            "description": "List audit log entries",
+            "requiresAuth": true,
+            "rbac": [
+                "ADMIN",
+                "ORG_OWNER"
+            ],
+            "rateLimited": false,
+            "asyncSideEffects": [],
+            "request": {
+                "query": {
+                    "page": "number (default 1)",
+                    "pageSize": "number (default 50, max 200)",
+                    "userId": "uuid (optional, filter by user)",
+                    "action": "string (optional, filter by action type)",
+                    "resource": "string (optional, filter by resource type)",
+                    "dateFrom": "ISO8601 (optional)",
+                    "dateTo": "ISO8601 (optional)",
+                    "severity": "string (optional: info|warning|critical)",
+                    "search": "string (optional, full-text search)",
+                    "sortOrder": "string (optional: asc|desc, default desc)"
+                }
+            },
+            "response": {
+                "200": {
+                    "logs": [
+                        {
+                            "id": "uuid",
+                            "timestamp": "ISO8601",
+                            "userId": "uuid",
+                            "userName": "string",
+                            "action": "string (user.login|pr.analyzed|repo.connected)",
+                            "resource": "string (user|repository|pull_request)",
+                            "resourceId": "uuid",
+                            "severity": "string",
+                            "ipAddress": "string",
+                            "userAgent": "string",
+                            "details": "object (action-specific metadata)",
+                            "status": "string (success|failure)"
+                        }
+                    ],
+                    "pagination": "object"
+                }
+            }
+        },
+        {
+            "function": "getAuditLogById",
+            "method": "GET",
+            "path": "/audit-logs/{logId}",
+            "description": "Get detailed audit log entry",
+            "requiresAuth": true,
+            "rbac": [
+                "ADMIN",
+                "ORG_OWNER"
+            ],
+            "rateLimited": false,
+            "asyncSideEffects": [],
+            "request": {
+                "path": {
+                    "logId": "uuid (required)"
+                }
+            },
+            "response": {
+                "200": {
+                    "id": "uuid",
+                    "timestamp": "ISO8601",
+                    "userId": "uuid",
+                    "userName": "string",
+                    "action": "string",
+                    "resource": "string",
+                    "resourceId": "uuid",
+                    "severity": "string",
+                    "ipAddress": "string",
+                    "userAgent": "string",
+                    "geolocation": "object (city, country, coordinates)",
+                    "details": "object (full action metadata)",
+                    "requestPayload": "object (sanitized, secrets removed)",
+                    "responseStatus": "number",
+                    "duration": "number (milliseconds)",
+                    "status": "string"
+                }
+            }
+        },
+        {
+            "function": "exportAuditLogs",
+            "method": "POST",
+            "path": "/audit-logs/export",
+            "description": "Export audit logs for compliance",
+            "requiresAuth": true,
+            "rbac": [
+                "ADMIN",
+                "ORG_OWNER"
+            ],
+            "rateLimited": true,
+            "rateLimitRule": "5 exports per day per user",
+            "asyncSideEffects": [
+                "generate_csv_export",
+                "send_email_notification"
+            ],
+            "criticalNote": "Required for SOC2/ISO27001 compliance",
+            "request": {
+                "body": {
+                    "dateFrom": "ISO8601 (required)",
+                    "dateTo": "ISO8601 (required)",
+                    "format": "string (required: csv|json)",
+                    "filters": "object (optional, same as list query params)",
+                    "includeDetails": "boolean (optional, default true)",
+                    "emailTo": "string (optional)"
+                }
+            },
+            "response": {
+                "202": {
+                    "message": "Export queued",
+                    "exportJobId": "uuid"
+                }
+            }
+        },
+        {
+            "function": "getExportStatus",
+            "method": "GET",
+            "path": "/audit-logs/export/{exportJobId}/status",
+            "description": "Check audit log export status",
+            "requiresAuth": true,
+            "rbac": [
+                "ADMIN",
+                "ORG_OWNER"
+            ],
+            "rateLimited": false,
+            "asyncSideEffects": [],
+            "request": {
+                "path": {
+                    "exportJobId": "uuid (required)"
+                }
+            },
+            "response": {
+                "200": {
+                    "status": "string (pending|generating|completed|failed)",
+                    "downloadUrl": "string (nullable)",
+                    "recordCount": "number",
+                    "expiresAt": "ISO8601"
+                }
+            }
+        },
+        {
+            "function": "downloadAuditLogExport",
+            "method": "GET",
+            "path": "/audit-logs/export/{exportJobId}/download",
+            "description": "Download exported audit logs",
+            "requiresAuth": true,
+            "rbac": [
+                "ADMIN",
+                "ORG_OWNER"
+            ],
+            "rateLimited": false,
+            "asyncSideEffects": [],
+            "request": {
+                "path": {
+                    "exportJobId": "uuid (required)"
+                }
+            },
+            "response": {
+                "200": "Binary file (CSV/JSON)",
+                "404": "Export not found or expired"
+            }
+        },
+        {
+            "function": "getAuditLogStats",
+            "method": "GET",
+            "path": "/audit-logs/stats",
+            "description": "Get audit log statistics and aggregations",
+            "requiresAuth": true,
+            "rbac": [
+                "ADMIN",
+                "ORG_OWNER"
+            ],
+            "rateLimited": false,
+            "asyncSideEffects": [],
+            "request": {
+                "query": {
+                    "period": "string (optional: 7d|30d|90d)",
+                    "groupBy": "string (optional: action|user|severity)"
+                }
+            },
+            "response": {
+                "200": {
+                    "totalLogs": "number",
+                    "bySeverity": {
+                        "info": "number",
+                        "warning": "number",
+                        "critical": "number"
+                    },
+                    "byAction": [
+                        {
+                            "action": "string",
+                            "count": "number"
+                        }
+                    ],
+                    "topUsers": [
+                        {
+                            "userId": "uuid",
+                            "userName": "string",
+                            "actionCount": "number"
+                        }
+                    ],
+                    "failureRate": "number (0-1)"
+                }
+            }
+        },
+        {
+            "function": "createManualAuditLog",
+            "method": "POST",
+            "path": "/audit-logs",
+            "description": "Create manual audit log entry (for manual overrides/interventions)",
+            "requiresAuth": true,
+            "rbac": [
+                "ADMIN"
+            ],
+            "rateLimited": false,
+            "asyncSideEffects": [],
+            "criticalNote": "Commonly forgotten - needed for compliance when admins take manual actions",
+            "request": {
+                "body": {
+                    "action": "string (required, e.g., manual.override)",
+                    "resource": "string (required)",
+                    "resourceId": "uuid (optional)",
+                    "severity": "string (required: info|warning|critical)",
+                    "reason": "string (required, explanation for manual action)",
+                    "details": "object (optional, additional metadata)"
+                }
+            },
+            "response": {
+                "201": {
+                    "logId": "uuid",
+                    "timestamp": "ISO8601"
+                }
+            }
+        }
+    ]
+}
