@@ -1,0 +1,578 @@
+{
+    "module": "Repository & Pull Request Management",
+    "endpoints": [
+        {
+            "function": "connectRepository",
+            "method": "POST",
+            "path": "/repositories/connect",
+            "description": "Connect GitHub/GitLab repository to AutoInt",
+            "requiresAuth": true,
+            "rbac": [
+                "ADMIN",
+                "USER"
+            ],
+            "rateLimited": true,
+            "rateLimitRule": "20 connections per hour per organization",
+            "asyncSideEffects": [
+                "webhook_installation",
+                "initial_dependency_scan",
+                "send_repo_connected_notification"
+            ],
+            "request": {
+                "body": {
+                    "provider": "string (required: github|gitlab|bitbucket)",
+                    "repositoryUrl": "string (required)",
+                    "accessToken": "string (required, encrypted at rest)",
+                    "webhookSecret": "string (optional, auto-generated if not provided)",
+                    "autoAnalyze": "boolean (optional, default true)",
+                    "notificationChannels": "array (optional: [slack|email|webhook])"
+                }
+            },
+            "response": {
+                "201": {
+                    "repositoryId": "uuid",
+                    "name": "string",
+                    "provider": "string",
+                    "webhookUrl": "string (AutoInt webhook endpoint)",
+                    "webhookSecret": "string",
+                    "status": "string (connected|scanning)",
+                    "createdAt": "ISO8601"
+                },
+                "400": "Invalid repository or credentials",
+                "409": "Repository already connected"
+            }
+        },
+        {
+            "function": "listRepositories",
+            "method": "GET",
+            "path": "/repositories",
+            "description": "List all connected repositories",
+            "requiresAuth": true,
+            "rbac": [],
+            "rateLimited": false,
+            "asyncSideEffects": [],
+            "request": {
+                "query": {
+                    "page": "number (default 1)",
+                    "pageSize": "number (default 20)",
+                    "provider": "string (optional filter)",
+                    "status": "string (optional: active|inactive|error)",
+                    "search": "string (optional, search by repo name)",
+                    "sortBy": "string (optional: name|createdAt|lastAnalyzedAt)",
+                    "sortOrder": "string (optional: asc|desc)"
+                }
+            },
+            "response": {
+                "200": {
+                    "repositories": [
+                        {
+                            "id": "uuid",
+                            "name": "string",
+                            "provider": "string",
+                            "fullName": "string (org/repo)",
+                            "status": "string",
+                            "lastAnalyzedAt": "ISO8601",
+                            "totalPRsAnalyzed": "number",
+                            "breakingChangesDetected": "number",
+                            "createdAt": "ISO8601"
+                        }
+                    ],
+                    "pagination": "object"
+                }
+            }
+        },
+        {
+            "function": "getRepositoryById",
+            "method": "GET",
+            "path": "/repositories/{repositoryId}",
+            "description": "Get repository details",
+            "requiresAuth": true,
+            "rbac": [],
+            "rateLimited": false,
+            "asyncSideEffects": [],
+            "request": {
+                "path": {
+                    "repositoryId": "uuid (required)"
+                }
+            },
+            "response": {
+                "200": {
+                    "id": "uuid",
+                    "name": "string",
+                    "provider": "string",
+                    "fullName": "string",
+                    "repositoryUrl": "string",
+                    "defaultBranch": "string",
+                    "webhookUrl": "string",
+                    "webhookStatus": "string (active|failed)",
+                    "autoAnalyze": "boolean",
+                    "notificationChannels": "array",
+                    "dependencyCount": "number",
+                    "apiEndpointCount": "number",
+                    "lastAnalyzedAt": "ISO8601",
+                    "createdAt": "ISO8601",
+                    "settings": {
+                        "enableAutoMergeBlock": "boolean",
+                        "severityThreshold": "string (low|medium|high|critical)",
+                        "requiredApprovals": "number"
+                    }
+                },
+                "404": "Repository not found"
+            }
+        },
+        {
+            "function": "updateRepository",
+            "method": "PATCH",
+            "path": "/repositories/{repositoryId}",
+            "description": "Update repository settings",
+            "requiresAuth": true,
+            "rbac": [
+                "ADMIN"
+            ],
+            "rateLimited": false,
+            "asyncSideEffects": [],
+            "request": {
+                "path": {
+                    "repositoryId": "uuid (required)"
+                },
+                "body": {
+                    "autoAnalyze": "boolean (optional)",
+                    "notificationChannels": "array (optional)",
+                    "settings": "object (optional)"
+                }
+            },
+            "response": {
+                "200": "Updated repository object"
+            }
+        },
+        {
+            "function": "disconnectRepository",
+            "method": "DELETE",
+            "path": "/repositories/{repositoryId}",
+            "description": "Disconnect repository (soft delete)",
+            "requiresAuth": true,
+            "rbac": [
+                "ADMIN"
+            ],
+            "rateLimited": false,
+            "asyncSideEffects": [
+                "remove_webhook",
+                "archive_analysis_history"
+            ],
+            "request": {
+                "path": {
+                    "repositoryId": "uuid (required)"
+                },
+                "body": {
+                    "deleteAnalysisHistory": "boolean (optional, default false)"
+                }
+            },
+            "response": {
+                "200": {
+                    "message": "Repository disconnected"
+                }
+            }
+        },
+        {
+            "function": "reconnectRepository",
+            "method": "POST",
+            "path": "/repositories/{repositoryId}/reconnect",
+            "description": "Reconnect previously disconnected repository",
+            "requiresAuth": true,
+            "rbac": [
+                "ADMIN"
+            ],
+            "rateLimited": false,
+            "asyncSideEffects": [
+                "reinstall_webhook"
+            ],
+            "request": {
+                "path": {
+                    "repositoryId": "uuid (required)"
+                },
+                "body": {
+                    "accessToken": "string (optional, provide if credentials changed)"
+                }
+            },
+            "response": {
+                "200": "Reconnected repository object"
+            }
+        },
+        {
+            "function": "refreshRepositoryWebhook",
+            "method": "POST",
+            "path": "/repositories/{repositoryId}/webhook/refresh",
+            "description": "Regenerate and reinstall webhook",
+            "requiresAuth": true,
+            "rbac": [
+                "ADMIN"
+            ],
+            "rateLimited": false,
+            "asyncSideEffects": [
+                "remove_old_webhook",
+                "install_new_webhook"
+            ],
+            "criticalNote": "Use when webhook fails or secret is compromised",
+            "request": {
+                "path": {
+                    "repositoryId": "uuid (required)"
+                }
+            },
+            "response": {
+                "200": {
+                    "webhookUrl": "string",
+                    "webhookSecret": "string (new secret)"
+                }
+            }
+        },
+        {
+            "function": "testRepositoryConnection",
+            "method": "POST",
+            "path": "/repositories/{repositoryId}/test",
+            "description": "Test repository credentials and webhook",
+            "requiresAuth": true,
+            "rbac": [
+                "ADMIN"
+            ],
+            "rateLimited": false,
+            "asyncSideEffects": [],
+            "request": {
+                "path": {
+                    "repositoryId": "uuid (required)"
+                }
+            },
+            "response": {
+                "200": {
+                    "credentialsValid": "boolean",
+                    "webhookReachable": "boolean",
+                    "lastWebhookDelivery": "ISO8601 (nullable)",
+                    "permissions": "array (list of granted permissions)"
+                }
+            }
+        },
+        {
+            "function": "listPullRequests",
+            "method": "GET",
+            "path": "/repositories/{repositoryId}/pull-requests",
+            "description": "List pull requests for repository",
+            "requiresAuth": true,
+            "rbac": [],
+            "rateLimited": false,
+            "asyncSideEffects": [],
+            "request": {
+                "path": {
+                    "repositoryId": "uuid (required)"
+                },
+                "query": {
+                    "page": "number (default 1)",
+                    "pageSize": "number (default 20)",
+                    "status": "string (optional: open|closed|merged|all)",
+                    "analysisStatus": "string (optional: pending|analyzing|completed|failed)",
+                    "hasBreakingChanges": "boolean (optional)",
+                    "severity": "string (optional: low|medium|high|critical)",
+                    "author": "string (optional, filter by PR author)",
+                    "dateFrom": "ISO8601 (optional)",
+                    "dateTo": "ISO8601 (optional)",
+                    "sortBy": "string (optional: createdAt|updatedAt|prNumber)",
+                    "sortOrder": "string (optional: asc|desc)"
+                }
+            },
+            "response": {
+                "200": {
+                    "pullRequests": [
+                        {
+                            "id": "uuid",
+                            "prNumber": "number",
+                            "title": "string",
+                            "author": "string",
+                            "status": "string",
+                            "analysisStatus": "string",
+                            "breakingChangesCount": "number",
+                            "highestSeverity": "string",
+                            "createdAt": "ISO8601",
+                            "analyzedAt": "ISO8601"
+                        }
+                    ],
+                    "pagination": "object"
+                }
+            }
+        },
+        {
+            "function": "getPullRequestById",
+            "method": "GET",
+            "path": "/pull-requests/{prId}",
+            "description": "Get detailed PR analysis",
+            "requiresAuth": true,
+            "rbac": [],
+            "rateLimited": false,
+            "asyncSideEffects": [],
+            "request": {
+                "path": {
+                    "prId": "uuid (required)"
+                }
+            },
+            "response": {
+                "200": {
+                    "id": "uuid",
+                    "repositoryId": "uuid",
+                    "repositoryName": "string",
+                    "prNumber": "number",
+                    "title": "string",
+                    "description": "string",
+                    "author": "string",
+                    "sourceBranch": "string",
+                    "targetBranch": "string",
+                    "status": "string",
+                    "analysisStatus": "string",
+                    "analysisStartedAt": "ISO8601",
+                    "analysisCompletedAt": "ISO8601",
+                    "breakingChanges": [
+                        {
+                            "id": "uuid",
+                            "type": "string (endpoint_removed|schema_change|contract_break)",
+                            "severity": "string",
+                            "apiEndpoint": "string",
+                            "description": "string (LLM-generated explanation)",
+                            "recommendation": "string (LLM-generated fix suggestion)",
+                            "affectedServices": "array",
+                            "diffSnippet": "string (code diff)"
+                        }
+                    ],
+                    "dependencyImpact": {
+                        "totalAffectedServices": "number",
+                        "criticalServices": "array",
+                        "estimatedBlastRadius": "string (low|medium|high)"
+                    },
+                    "llmAnalysis": {
+                        "summary": "string",
+                        "confidence": "number (0-1)",
+                        "suggestedActions": "array"
+                    }
+                }
+            }
+        },
+        {
+            "function": "analyzePullRequest",
+            "method": "POST",
+            "path": "/pull-requests/{prId}/analyze",
+            "description": "Trigger manual PR analysis",
+            "requiresAuth": true,
+            "rbac": [],
+            "rateLimited": true,
+            "rateLimitRule": "10 analyses per hour per repository",
+            "asyncSideEffects": [
+                "queue_pr_analysis_job",
+                "send_analysis_started_notification"
+            ],
+            "request": {
+                "path": {
+                    "prId": "uuid (required)"
+                },
+                "body": {
+                    "forceReanalyze": "boolean (optional, default false)"
+                }
+            },
+            "response": {
+                "202": {
+                    "message": "Analysis queued",
+                    "analysisJobId": "uuid",
+                    "estimatedCompletionTime": "ISO8601"
+                },
+                "409": "Analysis already in progress"
+            }
+        },
+        {
+            "function": "getAnalysisStatus",
+            "method": "GET",
+            "path": "/pull-requests/{prId}/analysis/status",
+            "description": "Get real-time analysis progress",
+            "requiresAuth": true,
+            "rbac": [],
+            "rateLimited": false,
+            "asyncSideEffects": [],
+            "request": {
+                "path": {
+                    "prId": "uuid (required)"
+                }
+            },
+            "response": {
+                "200": {
+                    "status": "string (pending|in_progress|completed|failed)",
+                    "progress": "number (0-100)",
+                    "currentStep": "string (schema_detection|dependency_mapping|llm_analysis)",
+                    "startedAt": "ISO8601",
+                    "estimatedCompletion": "ISO8601"
+                }
+            }
+        },
+        {
+            "function": "approvePullRequest",
+            "method": "POST",
+            "path": "/pull-requests/{prId}/approve",
+            "description": "Mark PR as safe to merge (overrides breaking change block)",
+            "requiresAuth": true,
+            "rbac": [
+                "ADMIN"
+            ],
+            "rateLimited": false,
+            "asyncSideEffects": [
+                "post_github_comment",
+                "update_pr_status",
+                "send_approval_notification"
+            ],
+            "request": {
+                "path": {
+                    "prId": "uuid (required)"
+                },
+                "body": {
+                    "comment": "string (optional, reason for override)",
+                    "acknowledgeBreakingChanges": "boolean (required if breaking changes exist)"
+                }
+            },
+            "response": {
+                "200": {
+                    "message": "PR approved",
+                    "approvedBy": "string",
+                    "approvedAt": "ISO8601"
+                },
+                "400": "Must acknowledge breaking changes"
+            }
+        },
+        {
+            "function": "blockPullRequest",
+            "method": "POST",
+            "path": "/pull-requests/{prId}/block",
+            "description": "Block PR from merging",
+            "requiresAuth": true,
+            "rbac": [
+                "ADMIN"
+            ],
+            "rateLimited": false,
+            "asyncSideEffects": [
+                "post_github_comment",
+                "update_pr_status"
+            ],
+            "request": {
+                "path": {
+                    "prId": "uuid (required)"
+                },
+                "body": {
+                    "reason": "string (required)"
+                }
+            },
+            "response": {
+                "200": {
+                    "message": "PR blocked"
+                }
+            }
+        },
+        {
+            "function": "addPRComment",
+            "method": "POST",
+            "path": "/pull-requests/{prId}/comments",
+            "description": "Add internal comment to PR analysis",
+            "requiresAuth": true,
+            "rbac": [],
+            "rateLimited": false,
+            "asyncSideEffects": [
+                "notify_mentioned_users"
+            ],
+            "request": {
+                "path": {
+                    "prId": "uuid (required)"
+                },
+                "body": {
+                    "content": "string (required)",
+                    "mentions": "array (optional, user IDs to notify)"
+                }
+            },
+            "response": {
+                "201": {
+                    "commentId": "uuid",
+                    "content": "string",
+                    "author": "object",
+                    "createdAt": "ISO8601"
+                }
+            }
+        },
+        {
+            "function": "listPRComments",
+            "method": "GET",
+            "path": "/pull-requests/{prId}/comments",
+            "description": "Get all internal comments on PR",
+            "requiresAuth": true,
+            "rbac": [],
+            "rateLimited": false,
+            "asyncSideEffects": [],
+            "request": {
+                "path": {
+                    "prId": "uuid (required)"
+                },
+                "query": {
+                    "page": "number",
+                    "pageSize": "number"
+                }
+            },
+            "response": {
+                "200": {
+                    "comments": "array",
+                    "pagination": "object"
+                }
+            }
+        },
+        {
+            "function": "webhookHandler",
+            "method": "POST",
+            "path": "/webhooks/github",
+            "description": "Handle GitHub webhook events (PR opened/updated/merged)",
+            "requiresAuth": false,
+            "rbac": [],
+            "rateLimited": true,
+            "rateLimitRule": "1000 requests per minute per repository",
+            "asyncSideEffects": [
+                "queue_pr_analysis",
+                "update_pr_status"
+            ],
+            "criticalNote": "Validates webhook signature, commonly forgotten",
+            "request": {
+                "headers": {
+                    "X-GitHub-Event": "string",
+                    "X-Hub-Signature-256": "string (HMAC signature)"
+                },
+                "body": "GitHub webhook payload"
+            },
+            "response": {
+                "200": {
+                    "message": "Webhook processed"
+                },
+                "400": "Unsupported event",
+                "401": "Invalid signature"
+            }
+        },
+        {
+            "function": "webhookHandlerGitLab",
+            "method": "POST",
+            "path": "/webhooks/gitlab",
+            "description": "Handle GitLab webhook events",
+            "requiresAuth": false,
+            "rbac": [],
+            "rateLimited": true,
+            "rateLimitRule": "1000 requests per minute per repository",
+            "asyncSideEffects": [
+                "queue_pr_analysis"
+            ],
+            "request": {
+                "headers": {
+                    "X-Gitlab-Event": "string",
+                    "X-Gitlab-Token": "string"
+                },
+                "body": "GitLab webhook payload"
+            },
+            "response": {
+                "200": {
+                    "message": "Webhook processed"
+                }
+            }
+        }
+    ]
+}
