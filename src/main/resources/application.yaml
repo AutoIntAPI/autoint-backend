@@ -1,3 +1,30 @@
 spring:
   application:
     name: autoint
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: false
+  mail:
+    host: ${MAIL_HOST}
+    port: ${MAIL_PORT}
+    username: ${MAIL_USERNAME}
+    password: ${MAIL_PASSWORD}
+    properties:
+      mail:
+        smtp:
+          auth: ${MAIL_SMTP_AUTH:true}
+          starttls:
+            enable: ${MAIL_SMTP_STARTTLS_ENABLE:true}
+
+autoint:
+  invitation:
+    expiry-days: 7
+    base-url: ${APP_BASE_URL}
+  avatar:
+    max-size-bytes: 5242880
+    # ⚠️ REVIEW LATER: add storage config here once strategy is decided

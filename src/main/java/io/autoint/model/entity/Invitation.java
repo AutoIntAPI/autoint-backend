@@ -37,7 +37,7 @@ public class Invitation {
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
-    private UserRole role;
+    private UserRole role;            // review with auth module
 
     @Column
     private UUID organizationId;
@@ -54,7 +54,7 @@ public class Invitation {
     private InvitationStatus status = InvitationStatus.PENDING;
 
     @Column(nullable = false, unique = true)
-    private String token;
+    private String token;                // review with auth module
 
     @CreationTimestamp
     @Column(nullable = false, updatable = false)

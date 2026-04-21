@@ -44,11 +44,11 @@ public class User {
     private String lastName;
 
     @Column(nullable = false)
-    private String passwordHash;
+    private String passwordHash;               // review
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
-    private UserRole role;
+    private UserRole role;                      // review with auth module
 
     @Builder.Default
     @Enumerated(EnumType.STRING)

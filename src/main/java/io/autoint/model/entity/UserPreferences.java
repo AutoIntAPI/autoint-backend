@@ -33,7 +33,7 @@ public class UserPreferences {
     private UUID id;
 
     @Column(name = "user_id", nullable = false, unique = true)
-    private UUID userId;
+    private UUID userId;                            // review
 
     @OneToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "user_id", insertable = false, updatable = false)
