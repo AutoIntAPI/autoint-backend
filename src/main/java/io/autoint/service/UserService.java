@@ -2,7 +2,6 @@
 
 package io.autoint.service;
 
-import io.autoint.constant.UserConstants;
 import io.autoint.enums.UserRole;
 import io.autoint.enums.UserStatus;
 import io.autoint.exception.ForbiddenActionException;
@@ -17,7 +16,6 @@ import io.autoint.model.dto.request.UpdateCurrentUserRequest;
 import io.autoint.model.dto.request.UpdateUserPreferencesRequest;
 import io.autoint.model.dto.request.UpdateUserRequest;
 import io.autoint.model.dto.response.MessageResponse;
-import io.autoint.model.dto.response.PagedResponse;
 import io.autoint.model.dto.response.UserPreferencesResponse;
 import io.autoint.model.dto.response.UserResponse;
 import io.autoint.model.dto.response.UserSummaryResponse;
@@ -27,19 +25,16 @@ import io.autoint.model.entity.UserPreferences;
 import io.autoint.repository.OrganizationRepository;
 import io.autoint.repository.UserPreferencesRepository;
 import io.autoint.repository.UserRepository;
+
 import java.util.List;
 import java.util.UUID;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Pageable;
-import org.springframework.data.domain.Sort;
+
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class UserService {
-
     private final UserRepository userRepository;
     private final UserPreferencesRepository userPreferencesRepository;
     private final OrganizationRepository organizationRepository;
@@ -89,7 +84,7 @@ public class UserService {
         findUserById(userId);
 
         UserPreferences preferences = userPreferencesRepository.findByUserId(userId)
-            .orElseGet(() -> UserPreferences.builder().userId(userId).build());
+                .orElseGet(() -> UserPreferences.builder().userId(userId).build());
 
         if (request.getTheme() != null) {
             preferences.setTheme(request.getTheme());
@@ -127,25 +122,17 @@ public class UserService {
     }
 
     @Transactional(readOnly = true)
-    public PagedResponse<UserSummaryResponse> listUsers(UUID orgId, ListUsersParams params) {
-        int page = params.getPage() == null ? 0 : Math.max(params.getPage(), 0);
-        int pageSize = params.getPageSize() == null
-            ? UserConstants.DEFAULT_PAGE_SIZE
-            : Math.min(Math.max(params.getPageSize(), 1), UserConstants.MAX_PAGE_SIZE);
-
-        Pageable pageable = PageRequest.of(page, pageSize, Sort.by(Sort.Direction.DESC, "createdAt"));
-
-        Page<User> users;
+    public List<UserSummaryResponse> listUsers(UUID orgId, ListUsersParams params) {
+        List<User> users;
         if (params.getSearch() != null && !params.getSearch().isBlank()) {
-            users = userRepository.searchByNameOrEmail(orgId, params.getSearch().trim(), pageable);
+            users = userRepository.searchByNameOrEmail(orgId, params.getSearch().trim());
         } else if (params.getStatus() != null) {
-            users = userRepository.findByOrganizationIdAndStatus(orgId, params.getStatus(), pageable);
+            users = userRepository.findByOrganizationIdAndStatusOrderByCreatedAtDesc(orgId, params.getStatus());
         } else {
-            users = userRepository.findByOrganizationId(orgId, pageable);
+            users = userRepository.findByOrganizationIdOrderByCreatedAtDesc(orgId);
         }
 
-        List<UserSummaryResponse> data = users.getContent().stream().map(this::toSummaryResponse).toList();
-        return PagedResponse.of(data, users.getTotalElements(), users.getNumber(), users.getSize(), users.getTotalPages());
+        return users.stream().map(this::toSummaryResponse).toList();
     }
 
     @Transactional(readOnly = true)
@@ -170,14 +157,14 @@ public class UserService {
         }
 
         User user = User.builder()
-            .email(request.getEmail().trim().toLowerCase())
-            .firstName(request.getFirstName().trim())
-            .lastName(request.getLastName().trim())
-            .passwordHash(passwordEncoder.encode(UUID.randomUUID().toString()))
-            .role(request.getRole())
-            .status(Boolean.TRUE.equals(request.getSendInvitation()) ? UserStatus.INVITED : UserStatus.ACTIVE)
-            .organizationId(admin.getOrganizationId())
-            .build();
+                .email(request.getEmail().trim().toLowerCase())
+                .firstName(request.getFirstName().trim())
+                .lastName(request.getLastName().trim())
+                .passwordHash(passwordEncoder.encode(UUID.randomUUID().toString()))
+                .role(request.getRole())
+                .status(Boolean.TRUE.equals(request.getSendInvitation()) ? UserStatus.INVITED : UserStatus.ACTIVE)
+                .organizationId(admin.getOrganizationId())
+                .build();
 
         User saved = userRepository.save(user);
         userPreferencesRepository.save(UserPreferences.builder().userId(saved.getId()).build());
@@ -277,7 +264,7 @@ public class UserService {
 
     private User findUserById(UUID userId) {
         return userRepository.findById(userId)
-            .orElseThrow(() -> new UserNotFoundException("User not found: " + userId));
+                .orElseThrow(() -> new UserNotFoundException("User not found: " + userId));
     }
 
     private boolean isAdmin(User user) {
@@ -292,58 +279,58 @@ public class UserService {
 
     private boolean isSameOrganization(User requester, User target) {
         return requester.getOrganizationId() != null
-            && requester.getOrganizationId().equals(target.getOrganizationId());
+                && requester.getOrganizationId().equals(target.getOrganizationId());
     }
 
     private UserResponse toUserResponse(User user) {
         String organizationName = null;
         if (user.getOrganizationId() != null) {
             organizationName = organizationRepository.findById(user.getOrganizationId())
-                .map(Organization::getName)
-                .orElse(null);
+                    .map(Organization::getName)
+                    .orElse(null);
         }
 
         UserPreferencesResponse preferences = userPreferencesRepository.findByUserId(user.getId())
-            .map(this::toPreferencesResponse)
-            .orElse(null);
+                .map(this::toPreferencesResponse)
+                .orElse(null);
 
         return UserResponse.builder()
-            .id(user.getId())
-            .email(user.getEmail())
-            .firstName(user.getFirstName())
-            .lastName(user.getLastName())
-            .role(user.getRole())
-            .organizationId(user.getOrganizationId())
-            .organizationName(organizationName)
-            .avatarUrl(user.getAvatarUrl())
+                .id(user.getId())
+                .email(user.getEmail())
+                .firstName(user.getFirstName())
+                .lastName(user.getLastName())
+                .role(user.getRole())
+                .organizationId(user.getOrganizationId())
+                .organizationName(organizationName)
+                .avatarUrl(user.getAvatarUrl())
 //            .mfaEnabled(user.isMfaEnabled())
-            .emailVerified(user.isEmailVerified())
-            .createdAt(user.getCreatedAt())
-            .lastLoginAt(user.getLastLoginAt())
-            .preferences(preferences)
-            .build();
+                .emailVerified(user.isEmailVerified())
+                .createdAt(user.getCreatedAt())
+                .lastLoginAt(user.getLastLoginAt())
+                .preferences(preferences)
+                .build();
     }
 
     private UserSummaryResponse toSummaryResponse(User user) {
         return UserSummaryResponse.builder()
-            .id(user.getId())
-            .email(user.getEmail())
-            .firstName(user.getFirstName())
-            .lastName(user.getLastName())
-            .role(user.getRole())
-            .status(user.getStatus())
-            .lastLoginAt(user.getLastLoginAt())
-            .createdAt(user.getCreatedAt())
-            .build();
+                .id(user.getId())
+                .email(user.getEmail())
+                .firstName(user.getFirstName())
+                .lastName(user.getLastName())
+                .role(user.getRole())
+                .status(user.getStatus())
+                .lastLoginAt(user.getLastLoginAt())
+                .createdAt(user.getCreatedAt())
+                .build();
     }
 
     private UserPreferencesResponse toPreferencesResponse(UserPreferences preferences) {
         return UserPreferencesResponse.builder()
-            .theme(preferences.getTheme())
-            .emailNotifications(preferences.isEmailNotifications())
-            .slackNotifications(preferences.isSlackNotifications())
-            .breakingChangeAlerts(preferences.isBreakingChangeAlerts())
-            .weeklyDigest(preferences.isWeeklyDigest())
-            .build();
+                .theme(preferences.getTheme())
+                .emailNotifications(preferences.isEmailNotifications())
+                .slackNotifications(preferences.isSlackNotifications())
+                .breakingChangeAlerts(preferences.isBreakingChangeAlerts())
+                .weeklyDigest(preferences.isWeeklyDigest())
+                .build();
     }
 }

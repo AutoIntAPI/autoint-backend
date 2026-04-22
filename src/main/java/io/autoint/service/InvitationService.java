@@ -17,7 +17,6 @@ import io.autoint.model.dto.request.InviteUserRequest;
 import io.autoint.model.dto.response.AcceptInvitationResponse;
 import io.autoint.model.dto.response.InvitationDetailResponse;
 import io.autoint.model.dto.response.InvitationResponse;
-import io.autoint.model.dto.response.PagedResponse;
 import io.autoint.model.entity.Invitation;
 import io.autoint.model.entity.Organization;
 import io.autoint.model.entity.User;
@@ -30,8 +29,6 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -93,15 +90,11 @@ public class InvitationService {
     }
 
     @Transactional(readOnly = true)
-    public PagedResponse<InvitationResponse> listPendingInvitations(UUID orgId, Pageable pageable) {
-        Page<Invitation> page = invitationRepository.findByOrganizationIdAndStatus(
-            orgId,
-            InvitationStatus.PENDING,
-            pageable
-        );
-
-        List<InvitationResponse> data = page.getContent().stream().map(this::toInvitationResponse).toList();
-        return PagedResponse.of(data, page.getTotalElements(), page.getNumber(), page.getSize(), page.getTotalPages());
+    public List<InvitationResponse> listPendingInvitations(UUID orgId) {
+        return invitationRepository.findByOrganizationIdAndStatusOrderByCreatedAtDesc(orgId, InvitationStatus.PENDING)
+            .stream()
+            .map(this::toInvitationResponse)
+            .toList();
     }
 
     @Transactional(readOnly = true)

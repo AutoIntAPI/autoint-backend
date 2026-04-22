@@ -8,12 +8,12 @@ import io.autoint.model.dto.request.UpdateCurrentUserRequest;
 import io.autoint.model.dto.request.UpdateUserPreferencesRequest;
 import io.autoint.model.dto.request.UpdateUserRequest;
 import io.autoint.model.dto.response.MessageResponse;
-import io.autoint.model.dto.response.PagedResponse;
 import io.autoint.model.dto.response.UserPreferencesResponse;
 import io.autoint.model.dto.response.UserResponse;
 import io.autoint.model.dto.response.UserSummaryResponse;
 import io.autoint.service.UserService;
 import jakarta.validation.Valid;
+import java.util.List;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -63,8 +63,8 @@ public class UserController {
     }
 
     @GetMapping
-    public ResponseEntity<PagedResponse<UserSummaryResponse>> listUsers(@RequestHeader("X-Org-Id") UUID orgId,
-                                                                        @Valid @ModelAttribute ListUsersParams params) {
+    public ResponseEntity<List<UserSummaryResponse>> listUsers(@RequestHeader("X-Org-Id") UUID orgId,
+                                                               @Valid @ModelAttribute ListUsersParams params) {
         return ResponseEntity.ok(userService.listUsers(orgId, params));
     }
 

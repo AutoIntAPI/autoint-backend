@@ -1,19 +1,16 @@
 package io.autoint.controller;
 
-import io.autoint.constant.UserConstants;
 import io.autoint.model.dto.request.AcceptInvitationRequest;
 import io.autoint.model.dto.request.InviteUserRequest;
 import io.autoint.model.dto.response.AcceptInvitationResponse;
 import io.autoint.model.dto.response.InvitationDetailResponse;
 import io.autoint.model.dto.response.InvitationResponse;
-import io.autoint.model.dto.response.PagedResponse;
 import io.autoint.service.InvitationService;
 import jakarta.validation.Valid;
 
+import java.util.List;
 import java.util.UUID;
 
-import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.annotation.Validated;
@@ -24,7 +21,6 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -45,14 +41,8 @@ public class InvitationController {
     }
 
     @GetMapping("/invitations")
-    public ResponseEntity<PagedResponse<InvitationResponse>> listPendingInvitations(
-            @RequestHeader("X-Org-Id") UUID orgId,
-            @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "20") int pageSize
-    ) {
-        int normalizedPageSize = Math.min(Math.max(pageSize, 1), UserConstants.MAX_PAGE_SIZE);
-        Pageable pageable = PageRequest.of(Math.max(page, 0), normalizedPageSize);
-        return ResponseEntity.ok(invitationService.listPendingInvitations(orgId, pageable));
+    public ResponseEntity<List<InvitationResponse>> listPendingInvitations(@RequestHeader("X-Org-Id") UUID orgId) {
+        return ResponseEntity.ok(invitationService.listPendingInvitations(orgId));
     }
 
     @GetMapping("/invitations/{invitationId}")

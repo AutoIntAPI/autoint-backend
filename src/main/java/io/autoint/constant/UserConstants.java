@@ -9,8 +9,6 @@ public final class UserConstants {
     public static final int INVITATION_EXPIRY_DAYS = 7;
     public static final int MAX_INVITES_PER_HOUR = 20;
     public static final int MAX_RESENDS_PER_HOUR = 5;
-    public static final int DEFAULT_PAGE_SIZE = 20;
-    public static final int MAX_PAGE_SIZE = 100;
 
     private UserConstants() {
     }
