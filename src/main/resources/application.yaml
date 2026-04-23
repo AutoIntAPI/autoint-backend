@@ -31,8 +31,8 @@ autoint:
     # ⚠️ REVIEW LATER: add storage config here once strategy is decided
 
   jwt:
-    secret: JOwlB7EytFJ9CD4kQuVhpkNraUovyF1ENeFyYwjjk4=
+    secret: ZCDDa/o3qyLL7jS6n1+UpKIaWqihZulfPhbuB+vy07c=
     # expired after 24 hour
-    expiration: 1440
+    expiration: 86400
     # rember for 2 weeks
-    refresh-expiration: 20160
+    refresh-expiration: 604800

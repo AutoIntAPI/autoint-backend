@@ -109,10 +109,6 @@ public class UserService {
     public MessageResponse selfDeactivate(UUID userId, SelfDeactivateRequest request) {
         User user = findUserById(userId);
 
-        if (!passwordEncoder.matches(request.getConfirmPassword(), user.getPasswordHash())) {
-            throw new InvalidPasswordException("Password confirmation does not match.");
-        }
-
         user.setStatus(UserStatus.INACTIVE);
         userRepository.save(user);
         sessionService.revokeAllUserSessions(user.getId());
@@ -160,7 +156,6 @@ public class UserService {
                 .email(request.getEmail().trim().toLowerCase())
                 .firstName(request.getFirstName().trim())
                 .lastName(request.getLastName().trim())
-                .passwordHash(passwordEncoder.encode(UUID.randomUUID().toString()))
                 .role(request.getRole())
                 .status(Boolean.TRUE.equals(request.getSendInvitation()) ? UserStatus.INVITED : UserStatus.ACTIVE)
                 .organizationId(admin.getOrganizationId())

@@ -167,7 +167,6 @@ public class InvitationService {
             .email(invitation.getEmail())
             .firstName(request.getFirstName().trim())
             .lastName(request.getLastName().trim())
-            .passwordHash(passwordEncoder.encode(request.getPassword()))
             .role(invitation.getRole())
             .status(UserStatus.ACTIVE)
             .organizationId(invitation.getOrganizationId())

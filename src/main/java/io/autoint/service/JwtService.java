@@ -1,21 +1,24 @@
 package io.autoint.service;
 
-import io.jsonwebtoken.*;
-import io.jsonwebtoken.io.Decoders;
-import io.jsonwebtoken.security.Keys;
-import lombok.extern.slf4j.Slf4j;
+import java.util.Date;
+import java.util.HashMap;
+import java.util.Map;
+
+import javax.crypto.SecretKey;
+
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Service;
 
-import javax.crypto.SecretKey;
-import java.util.Date;
-import java.util.HashMap;
-import java.util.Map;
-
 import io.autoint.enums.TokenType;
 import io.autoint.model.dto.TokenPair;
+import io.jsonwebtoken.Claims;
+import io.jsonwebtoken.JwtException;
+import io.jsonwebtoken.Jwts;
+import io.jsonwebtoken.io.Decoders;
+import io.jsonwebtoken.security.Keys;
+import lombok.extern.slf4j.Slf4j;
 
 @Service
 @Slf4j
@@ -25,10 +28,10 @@ public class JwtService {
     private String jwtSecret;
 
     @Value("${autoint.jwt.expiration}")
-    private long jwtExpirationMs;
+    private long jwtExpirationS;
 
     @Value("${autoint.jwt.refresh-expiration}")
-    private long refreshExpirationMs;
+    private long refreshExpirationS;
 
     public TokenPair generateTokenPair(Authentication authentication) {
         String accessToken = generateAccessToken(authentication);
@@ -41,21 +44,21 @@ public class JwtService {
     public String generateAccessToken(Authentication authentication) {
         Map<String, String> claims = new HashMap<>();
         claims.put("tokenType", TokenType.ACCESS.name());
-        return generateToken(authentication, jwtExpirationMs, claims);
+        return generateToken(authentication, jwtExpirationS, claims);
     }
 
     // Generate refresh token
     public String generateRefreshToken(Authentication authentication) {
         Map<String, String> claims = new HashMap<>();
         claims.put("tokenType", TokenType.REFRESH.name());
-        return generateToken(authentication, refreshExpirationMs, claims);
+        return generateToken(authentication, refreshExpirationS, claims);
     }
 
-    private String generateToken(Authentication authentication, long expirationInMs, Map<String, String> claims) {
+    private String generateToken(Authentication authentication, long expirationInS, Map<String, String> claims) {
         UserDetails userPrincipal = (UserDetails) authentication.getPrincipal();
 
         Date now = new Date(); // Time of token creation
-        Date expiryDate = new Date(now.getTime() + expirationInMs); // Time of token expiration
+        Date expiryDate = new Date(now.getTime() + expirationInS *1000 ); // Time of token expiration
 
         return Jwts.builder()
                 .header()

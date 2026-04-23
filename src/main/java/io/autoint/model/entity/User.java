@@ -36,27 +36,21 @@ public class User {
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
 
-    @Column(nullable = true, unique = true)
+    @Column(nullable = false, unique = true)
     private String username;
 
-    @Column(nullable = true)
+    @Column(nullable = false)
     private String password;
 
-    @Column(nullable = true)
     private String email;
 
-    @Column(nullable = true)
     private String firstName;
 
-    @Column(nullable = true)
     private String lastName;
 
-    @Column(nullable = true)
-    private String passwordHash;               // review
-
     @Enumerated(EnumType.STRING)
-    @Column(nullable = true)
-    private UserRole role;                      // review with auth module
+    @Column(nullable = false)
+    private UserRole role;
 
     @Builder.Default
     @Enumerated(EnumType.STRING)
