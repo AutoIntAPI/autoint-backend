@@ -110,19 +110,16 @@ public class JwtService {
     }
 
     private Claims extractAllClaims(String token) {
-        Claims claims = null;
-
         try {
-            claims = Jwts.parser()
+            return Jwts.parser()
                     .verifyWith(getSignInKey())
                     .build()
                     .parseSignedClaims(token)
                     .getPayload();
         } catch (JwtException | IllegalArgumentException e) {
-            throw new RuntimeException(e);
+            log.debug("Invalid JWT token", e);
+            return null;
         }
-
-        return claims;
     }
 
     private SecretKey getSignInKey() {

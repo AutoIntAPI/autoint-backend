@@ -7,6 +7,7 @@ import io.autoint.model.dto.request.InviteUserRequest;
 import io.autoint.model.dto.response.AcceptInvitationResponse;
 import io.autoint.model.dto.response.InvitationDetailResponse;
 import io.autoint.model.dto.response.InvitationResponse;
+import io.autoint.service.AuthenticatedUserContextService;
 import io.autoint.service.InvitationService;
 import jakarta.validation.Valid;
 
@@ -21,7 +22,6 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -31,19 +31,23 @@ import org.springframework.web.bind.annotation.RestController;
 public class InvitationController {
 
     private final InvitationService invitationService;
+    private final AuthenticatedUserContextService authenticatedUserContextService;
 
-    public InvitationController(InvitationService invitationService) {
+    public InvitationController(InvitationService invitationService,
+                                AuthenticatedUserContextService authenticatedUserContextService) {
         this.invitationService = invitationService;
+        this.authenticatedUserContextService = authenticatedUserContextService;
     }
 
     @PostMapping("/invite")
-    public ResponseEntity<InvitationResponse> inviteUser(@RequestHeader("X-User-Id") UUID adminId,
-                                                         @Valid @RequestBody InviteUserRequest request) {
+    public ResponseEntity<InvitationResponse> inviteUser(@Valid @RequestBody InviteUserRequest request) {
+        UUID adminId = authenticatedUserContextService.getCurrentUserId();
         return ResponseEntity.status(HttpStatus.CREATED).body(invitationService.inviteUser(adminId, request));
     }
 
     @GetMapping("/invitations")
-    public ResponseEntity<List<InvitationResponse>> listPendingInvitations(@RequestHeader("X-Org-Id") UUID orgId) {
+    public ResponseEntity<List<InvitationResponse>> listPendingInvitations() {
+        UUID orgId = authenticatedUserContextService.getCurrentOrganizationId();
         return ResponseEntity.ok(invitationService.listPendingInvitations(orgId));
     }
 
@@ -53,15 +57,15 @@ public class InvitationController {
     }
 
     @DeleteMapping("/invitations/{invitationId}")
-    public ResponseEntity<Void> revokeInvitation(@RequestHeader("X-User-Id") UUID adminId,
-                                                 @PathVariable UUID invitationId) {
+    public ResponseEntity<Void> revokeInvitation(@PathVariable UUID invitationId) {
+        UUID adminId = authenticatedUserContextService.getCurrentUserId();
         invitationService.revokeInvitation(adminId, invitationId);
         return ResponseEntity.noContent().build();
     }
 
     @PostMapping("/invitations/{invitationId}/resend")
-    public ResponseEntity<InvitationResponse> resendInvitation(@RequestHeader("X-User-Id") UUID adminId,
-                                                               @PathVariable UUID invitationId) {
+    public ResponseEntity<InvitationResponse> resendInvitation(@PathVariable UUID invitationId) {
+        UUID adminId = authenticatedUserContextService.getCurrentUserId();
         return ResponseEntity.ok(invitationService.resendInvitation(adminId, invitationId));
     }
 

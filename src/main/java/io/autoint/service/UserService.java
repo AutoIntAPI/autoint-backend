@@ -5,7 +5,6 @@ package io.autoint.service;
 import io.autoint.enums.UserRoleName;
 import io.autoint.enums.UserStatus;
 import io.autoint.exception.ForbiddenActionException;
-import io.autoint.exception.InvalidPasswordException;
 import io.autoint.exception.UserAlreadyExistsException;
 import io.autoint.exception.UserNotFoundException;
 import io.autoint.model.dto.request.CreateUserRequest;

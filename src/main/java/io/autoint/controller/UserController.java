@@ -13,12 +13,14 @@ import io.autoint.model.dto.response.MessageResponse;
 import io.autoint.model.dto.response.UserPreferencesResponse;
 import io.autoint.model.dto.response.UserResponse;
 import io.autoint.model.dto.response.UserSummaryResponse;
+import io.autoint.service.AuthenticatedUserContextService;
 import io.autoint.service.UserService;
 import jakarta.validation.Valid;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
@@ -26,7 +28,6 @@ import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -36,75 +37,79 @@ import org.springframework.web.bind.annotation.RestController;
 public class UserController {
 
     private final UserService userService;
+    private final AuthenticatedUserContextService authenticatedUserContextService;
 
-    public UserController(UserService userService) {
+    public UserController(UserService userService, AuthenticatedUserContextService authenticatedUserContextService) {
         this.userService = userService;
+        this.authenticatedUserContextService = authenticatedUserContextService;
     }
 
+    @PreAuthorize("hasRole('USER')")
     @GetMapping("/me")
-    public ResponseEntity<UserResponse> getCurrentUser(@RequestHeader("X-User-Id") UUID userId) {
+    public ResponseEntity<UserResponse> getCurrentUser() {
+        UUID userId = authenticatedUserContextService.getCurrentUserId();
         return ResponseEntity.ok(userService.getCurrentUser(userId));
     }
 
     @PatchMapping("/me")
-    public ResponseEntity<UserResponse> updateCurrentUser(@RequestHeader("X-User-Id") UUID userId,
-                                                          @Valid @RequestBody UpdateCurrentUserRequest request) {
+    public ResponseEntity<UserResponse> updateCurrentUser(@Valid @RequestBody UpdateCurrentUserRequest request) {
+        UUID userId = authenticatedUserContextService.getCurrentUserId();
         return ResponseEntity.ok(userService.updateCurrentUser(userId, request));
     }
 
     @PatchMapping("/me/preferences")
-    public ResponseEntity<UserPreferencesResponse> updateUserPreferences(@RequestHeader("X-User-Id") UUID userId,
-                                                                         @Valid @RequestBody UpdateUserPreferencesRequest request) {
+    public ResponseEntity<UserPreferencesResponse> updateUserPreferences(@Valid @RequestBody UpdateUserPreferencesRequest request) {
+        UUID userId = authenticatedUserContextService.getCurrentUserId();
         return ResponseEntity.ok(userService.updateUserPreferences(userId, request));
     }
 
     @PostMapping("/me/deactivate")
-    public ResponseEntity<MessageResponse> selfDeactivateUser(@RequestHeader("X-User-Id") UUID userId,
-                                                              @Valid @RequestBody SelfDeactivateRequest request) {
+    public ResponseEntity<MessageResponse> selfDeactivateUser(@Valid @RequestBody SelfDeactivateRequest request) {
+        UUID userId = authenticatedUserContextService.getCurrentUserId();
         return ResponseEntity.ok(userService.selfDeactivate(userId, request));
     }
 
     @GetMapping
-    public ResponseEntity<List<UserSummaryResponse>> listUsers(@RequestHeader("X-Org-Id") UUID orgId,
-                                                               @Valid @ModelAttribute ListUsersParams params) {
+    public ResponseEntity<List<UserSummaryResponse>> listUsers(@Valid @ModelAttribute ListUsersParams params) {
+        UUID orgId = authenticatedUserContextService.getCurrentOrganizationId();
         return ResponseEntity.ok(userService.listUsers(orgId, params));
     }
 
     @GetMapping("/{userId}")
-    public ResponseEntity<UserResponse> getUserById(@RequestHeader("X-User-Id") UUID requesterId,
-                                                    @PathVariable UUID userId) {
+    public ResponseEntity<UserResponse> getUserById(@PathVariable UUID userId) {
+        UUID requesterId = authenticatedUserContextService.getCurrentUserId();
         return ResponseEntity.ok(userService.getUserById(requesterId, userId));
     }
 
     @PostMapping
-    public ResponseEntity<UserResponse> createUser(@RequestHeader("X-User-Id") UUID adminId,
-                                                   @Valid @RequestBody CreateUserRequest request) {
+    public ResponseEntity<UserResponse> createUser(@Valid @RequestBody CreateUserRequest request) {
+        UUID adminId = authenticatedUserContextService.getCurrentUserId();
         return ResponseEntity.status(HttpStatus.CREATED).body(userService.createUser(adminId, request));
     }
 
     @PatchMapping("/{userId}")
-    public ResponseEntity<UserResponse> updateUser(@RequestHeader("X-User-Id") UUID adminId,
-                                                   @PathVariable UUID userId,
+    public ResponseEntity<UserResponse> updateUser(@PathVariable UUID userId,
                                                    @Valid @RequestBody UpdateUserRequest request) {
+        UUID adminId = authenticatedUserContextService.getCurrentUserId();
         return ResponseEntity.ok(userService.updateUser(adminId, userId, request));
     }
 
     @PostMapping("/{userId}/deactivate")
-    public ResponseEntity<MessageResponse> deactivateUser(@RequestHeader("X-User-Id") UUID adminId,
-                                                          @PathVariable UUID userId) {
+    public ResponseEntity<MessageResponse> deactivateUser(@PathVariable UUID userId) {
+        UUID adminId = authenticatedUserContextService.getCurrentUserId();
         return ResponseEntity.ok(userService.deactivateUser(adminId, userId));
     }
 
     @PostMapping("/{userId}/reactivate")
-    public ResponseEntity<MessageResponse> reactivateUser(@RequestHeader("X-User-Id") UUID adminId,
-                                                          @PathVariable UUID userId) {
+    public ResponseEntity<MessageResponse> reactivateUser(@PathVariable UUID userId) {
+        UUID adminId = authenticatedUserContextService.getCurrentUserId();
         return ResponseEntity.ok(userService.reactivateUser(adminId, userId));
     }
 
     @PostMapping("/{userId}/delete")
-    public ResponseEntity<Void> deleteUser(@RequestHeader("X-User-Id") UUID adminId,
-                                           @PathVariable UUID userId,
+    public ResponseEntity<Void> deleteUser(@PathVariable UUID userId,
                                            @Valid @RequestBody DeleteUserRequest request) {
+        UUID adminId = authenticatedUserContextService.getCurrentUserId();
         userService.deleteUser(adminId, userId, request);
         return ResponseEntity.noContent().build();
     }
