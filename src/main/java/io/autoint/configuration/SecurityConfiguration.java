@@ -1,3 +1,5 @@
+// ⚠️ REVIEW LATER: coordinate with auth module
+
 package io.autoint.configuration;
 
 import org.springframework.context.annotation.Bean;

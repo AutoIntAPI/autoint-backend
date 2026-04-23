@@ -1,3 +1,6 @@
+// add authorization as pre-authorize for all controller or each endpoint
+// store avatar as binary in DataBase
+
 package io.autoint.controller;
 
 import io.autoint.model.dto.response.AvatarUploadResponse;
@@ -23,6 +26,7 @@ public class AvatarController {
     }
 
     // ⚠️ REVIEW LATER: controller depends on storage strategy decision and auth module
+
     // This is temporary until authentication is integrated. After auth is ready, the better pattern is:
         //Client sends Authorization bearer token
         //Server extracts user id from the authenticated principal/security context

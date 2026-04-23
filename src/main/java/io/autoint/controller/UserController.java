@@ -1,3 +1,5 @@
+// add authorization as pre-authorize for all controller or each endpoint
+
 package io.autoint.controller;
 
 import io.autoint.model.dto.request.CreateUserRequest;
