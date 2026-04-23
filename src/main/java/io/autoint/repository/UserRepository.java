@@ -1,13 +1,15 @@
 package io.autoint.repository;
 
-import io.autoint.enums.UserStatus;
-import io.autoint.model.entity.User;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
+
+import io.autoint.enums.UserStatus;
+import io.autoint.model.entity.User;
 
 public interface UserRepository extends JpaRepository<User, UUID> {
 
@@ -31,4 +33,8 @@ public interface UserRepository extends JpaRepository<User, UUID> {
         """)
     List<User> searchByNameOrEmail(@Param("organizationId") UUID organizationId,
                                    @Param("keyword") String keyword);
+
+    Optional<User> findByUsername(String username);
+
+    Boolean existsByUsername(String username);
 }

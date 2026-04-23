@@ -21,13 +21,13 @@ import io.autoint.model.dto.TokenPair;
 @Slf4j
 public class JwtService {
 
-    @Value("${app.jwt.secret}")
+    @Value("${autoint.jwt.secret}")
     private String jwtSecret;
 
-    @Value("${app.jwt.expiration}")
+    @Value("${autoint.jwt.expiration}")
     private long jwtExpirationMs;
 
-    @Value("${app.jwt.refresh-expiration}")
+    @Value("${autoint.jwt.refresh-expiration}")
     private long refreshExpirationMs;
 
     public TokenPair generateTokenPair(Authentication authentication) {

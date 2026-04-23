@@ -268,7 +268,8 @@ public class UserService {
     }
 
     private boolean isAdmin(User user) {
-        return user.getRole() == UserRole.ADMIN || user.getRole() == UserRole.ORG_OWNER;
+        // TOFIX: check current user permissions instead of just role
+        return user.getRole() == UserRole.ADMIN;
     }
 
     private void assertCanManageUsers(User requester) {

@@ -200,7 +200,8 @@ public class InvitationService {
     }
 
     private void assertCanManageInvitations(User user) {
-        if (user.getRole() != UserRole.ADMIN && user.getRole() != UserRole.ORG_OWNER) {
+        // TOFIX: check current user permissions instead of just role
+        if (user.getRole() != UserRole.ADMIN ) {
             throw new ForbiddenActionException("Only admins can manage invitations.");
         }
     }

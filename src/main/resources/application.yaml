@@ -5,9 +5,10 @@ spring:
     url: ${DB_URL}
     username: ${DB_USERNAME}
     password: ${DB_PASSWORD}
+    driver-class-name: org.postgresql.Driver
   jpa:
     hibernate:
-      ddl-auto: update
+      ddl-auto: create
     show-sql: false
   mail:
     host: ${MAIL_HOST:localhost}
@@ -28,3 +29,10 @@ autoint:
   avatar:
     max-size-bytes: 5242880
     # ⚠️ REVIEW LATER: add storage config here once strategy is decided
+
+  jwt:
+    secret: JOwlB7EytFJ9CD4kQuVhpkNraUovyF1ENeFyYwjjk4=
+    # expired after 24 hour
+    expiration: 1440
+    # rember for 2 weeks
+    refresh-expiration: 20160
