@@ -3,7 +3,9 @@ package io.autoint.model.dto.request;
 import io.autoint.enums.UserRoleName;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
+import java.util.Set;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
@@ -22,7 +24,8 @@ public class InviteUserRequest {
     private String email;
 
     @NotNull
-    private UserRoleName role;          // review with auth module
+    @NotEmpty
+    private Set<UserRoleName> roles;
 
     private String customMessage;
 }

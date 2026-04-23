@@ -27,9 +27,7 @@ import io.autoint.repository.UserPreferencesRepository;
 import io.autoint.repository.UserRepository;
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.Set;
 import java.util.UUID;
-import java.util.stream.Collectors;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -78,7 +76,7 @@ public class InvitationService {
 
         Invitation invitation = Invitation.builder()
             .email(normalizedEmail)
-            .role(request.getRole())
+            .roles(request.getRoles())
             .organizationId(admin.getOrganizationId())
             .invitedByUserId(admin.getId())
             .customMessage(request.getCustomMessage())
@@ -111,7 +109,7 @@ public class InvitationService {
         return InvitationDetailResponse.builder()
             .id(invitation.getId())
             .email(invitation.getEmail())
-            .role(invitation.getRole())
+            .roles(invitation.getRoles())
             .organizationName(organizationName)
             .invitedBy(resolveInvitedBy(invitation.getInvitedByUserId()))
             .expiresAt(invitation.getExpiresAt())
@@ -169,9 +167,11 @@ public class InvitationService {
         // TOREVIEW: ROLES
         User user = User.builder()
             .email(invitation.getEmail())
+            .username(invitation.getEmail())
+            .password(passwordEncoder.encode(request.getPassword()))
             .firstName(request.getFirstName().trim())
             .lastName(request.getLastName().trim())
-            .roles(Set.of(invitation.getRole()))
+            .roles(invitation.getRoles())
             .status(UserStatus.ACTIVE)
             .organizationId(invitation.getOrganizationId())
             .emailVerified(true)
@@ -203,14 +203,7 @@ public class InvitationService {
     }
 
     private void assertCanManageInvitations(User user) {
-        List<UserRoleName> requiredRoles = List.of(UserRoleName.ADMIN);
-
-        boolean hasAllRoles = user.getRoles().stream()
-                .map(UserRoleName::getName)
-                .collect(Collectors.toSet())
-                .containsAll(requiredRoles);
-
-        if (!hasAllRoles) {
+        if (user.getRoles() == null || !user.getRoles().contains(UserRoleName.ADMIN)) {
             throw new ForbiddenActionException("Only admins can manage invitations.");
         }
     }
@@ -225,7 +218,7 @@ public class InvitationService {
         return InvitationResponse.builder()
             .id(invitation.getId())
             .email(invitation.getEmail())
-            .role(invitation.getRole())
+            .roles(invitation.getRoles())
             .invitedBy(resolveInvitedBy(invitation.getInvitedByUserId()))
             .createdAt(invitation.getCreatedAt())
             .expiresAt(invitation.getExpiresAt())

@@ -16,6 +16,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
 import io.autoint.model.dto.TokenPair;
+import io.autoint.enums.UserRoleName;
 import io.autoint.model.dto.request.LoginRequest;
 import io.autoint.model.dto.request.RefreshTokenRequest;
 import io.autoint.model.dto.request.RegisterRequest;
@@ -44,6 +45,7 @@ public class AuthService {
                 .builder()
                 .username(registerRequest.getUsername())
                 .password(passwordEncoder.encode(registerRequest.getPassword()))
+            .roles(Set.of(UserRoleName.USER))
                 .build();
 
         userRepository.save(user);

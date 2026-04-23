@@ -27,6 +27,7 @@ import io.autoint.repository.UserPreferencesRepository;
 import io.autoint.repository.UserRepository;
 
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -154,9 +155,11 @@ public class UserService {
 
         User user = User.builder()
                 .email(request.getEmail().trim().toLowerCase())
+            .username(request.getEmail().trim().toLowerCase())
+            .password(passwordEncoder.encode(UUID.randomUUID().toString()))
                 .firstName(request.getFirstName().trim())
                 .lastName(request.getLastName().trim())
-                .role(request.getRole())
+            .roles(request.getRoles())
                 .status(Boolean.TRUE.equals(request.getSendInvitation()) ? UserStatus.INVITED : UserStatus.ACTIVE)
                 .organizationId(admin.getOrganizationId())
                 .build();
@@ -183,7 +186,7 @@ public class UserService {
             throw new ForbiddenActionException("Cannot update user from another organization.");
         }
 
-        UserRoleName oldRole = target.getRole();
+        Set<UserRoleName> oldRoles = Set.copyOf(target.getRoles());
 
         if (request.getFirstName() != null && !request.getFirstName().isBlank()) {
             target.setFirstName(request.getFirstName().trim());
@@ -191,13 +194,13 @@ public class UserService {
         if (request.getLastName() != null && !request.getLastName().isBlank()) {
             target.setLastName(request.getLastName().trim());
         }
-        if (request.getRole() != null) {
-            target.setRole(request.getRole());
+        if (request.getRoles() != null && !request.getRoles().isEmpty()) {
+            target.setRoles(request.getRoles());
         }
 
         User updated = userRepository.save(target);
-        if (request.getRole() != null && oldRole != request.getRole()) {
-            emailService.sendRoleChangedEmail(updated.getEmail(), updated.getRole());
+        if (request.getRoles() != null && !request.getRoles().isEmpty() && !oldRoles.equals(updated.getRoles())) {
+            emailService.sendRoleChangedEmail(updated.getEmail(), updated.getRoles());
         }
 
         return toUserResponse(updated);
@@ -263,8 +266,7 @@ public class UserService {
     }
 
     private boolean isAdmin(User user) {
-        // TOFIX: check current user permissions instead of just role
-        return user.getRole() == UserRoleName.ADMIN;
+        return user.getRoles() != null && user.getRoles().contains(UserRoleName.ADMIN);
     }
 
     private void assertCanManageUsers(User requester) {
@@ -295,7 +297,7 @@ public class UserService {
                 .email(user.getEmail())
                 .firstName(user.getFirstName())
                 .lastName(user.getLastName())
-                .role(user.getRole())
+            .roles(user.getRoles())
                 .organizationId(user.getOrganizationId())
                 .organizationName(organizationName)
                 .avatarUrl(user.getAvatarUrl())
@@ -313,7 +315,7 @@ public class UserService {
                 .email(user.getEmail())
                 .firstName(user.getFirstName())
                 .lastName(user.getLastName())
-                .role(user.getRole())
+            .roles(user.getRoles())
                 .status(user.getStatus())
                 .lastLoginAt(user.getLastLoginAt())
                 .createdAt(user.getCreatedAt())

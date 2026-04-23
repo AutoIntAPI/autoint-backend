@@ -2,6 +2,7 @@ package io.autoint.model.dto.response;
 
 import io.autoint.enums.UserRoleName;
 import java.time.LocalDateTime;
+import java.util.Set;
 import java.util.UUID;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -20,7 +21,7 @@ public class UserResponse {
     private String email;
     private String firstName;
     private String lastName;
-    private UserRoleName role;
+    private Set<UserRoleName> roles;
     private UUID organizationId;
     private String organizationName;
     private String avatarUrl;

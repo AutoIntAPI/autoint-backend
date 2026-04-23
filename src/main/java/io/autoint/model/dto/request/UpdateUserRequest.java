@@ -1,6 +1,7 @@
 package io.autoint.model.dto.request;
 
 import io.autoint.enums.UserRoleName;
+import java.util.Set;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
@@ -16,6 +17,6 @@ public class UpdateUserRequest {
 
     private String firstName;
     private String lastName;
-    private UserRoleName role;
+    private Set<UserRoleName> roles;
     // ⚠️ REVIEW LATER: enforce role hierarchy here once roles are finalized, review with auth module
 }
