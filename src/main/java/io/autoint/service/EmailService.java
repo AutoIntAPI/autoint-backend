@@ -1,6 +1,6 @@
 package io.autoint.service;
 
-import io.autoint.enums.UserRole;
+import io.autoint.enums.UserRoleName;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.mail.MailException;
@@ -25,7 +25,7 @@ public class EmailService {
 
     // review with auth module - may not be needed
     @Async
-    public void sendRoleChangedEmail(String toEmail, UserRole newRole) {
+    public void sendRoleChangedEmail(String toEmail, UserRoleName newRole) {
         sendSimpleMessage(toEmail, "Role Updated", "Your role was changed to " + newRole + ".");
     }
 

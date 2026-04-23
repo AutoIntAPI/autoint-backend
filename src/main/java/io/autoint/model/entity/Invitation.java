@@ -1,7 +1,7 @@
 package io.autoint.model.entity;
 
 import io.autoint.enums.InvitationStatus;
-import io.autoint.enums.UserRole;
+import io.autoint.enums.UserRoleName;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -37,7 +37,7 @@ public class Invitation {
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
-    private UserRole role;            // review with auth module
+    private UserRoleName role;            // review with auth module
 
     @Column
     private UUID organizationId;

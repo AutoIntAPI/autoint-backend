@@ -1,6 +1,6 @@
 package io.autoint.enums;
 
-public enum UserRole {
+public enum UserRoleName {
     USER,
     ADMIN,
 }

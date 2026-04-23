@@ -1,6 +1,6 @@
 package io.autoint.model.dto.request;
 
-import io.autoint.enums.UserRole;
+import io.autoint.enums.UserRoleName;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -22,7 +22,7 @@ public class InviteUserRequest {
     private String email;
 
     @NotNull
-    private UserRole role;          // review with auth module
+    private UserRoleName role;          // review with auth module
 
     private String customMessage;
 }

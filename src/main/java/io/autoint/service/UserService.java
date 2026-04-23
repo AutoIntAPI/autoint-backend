@@ -2,7 +2,7 @@
 
 package io.autoint.service;
 
-import io.autoint.enums.UserRole;
+import io.autoint.enums.UserRoleName;
 import io.autoint.enums.UserStatus;
 import io.autoint.exception.ForbiddenActionException;
 import io.autoint.exception.InvalidPasswordException;
@@ -183,7 +183,7 @@ public class UserService {
             throw new ForbiddenActionException("Cannot update user from another organization.");
         }
 
-        UserRole oldRole = target.getRole();
+        UserRoleName oldRole = target.getRole();
 
         if (request.getFirstName() != null && !request.getFirstName().isBlank()) {
             target.setFirstName(request.getFirstName().trim());
@@ -264,7 +264,7 @@ public class UserService {
 
     private boolean isAdmin(User user) {
         // TOFIX: check current user permissions instead of just role
-        return user.getRole() == UserRole.ADMIN;
+        return user.getRole() == UserRoleName.ADMIN;
     }
 
     private void assertCanManageUsers(User requester) {

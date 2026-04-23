@@ -1,6 +1,6 @@
 package io.autoint.model.dto.request;
 
-import io.autoint.enums.UserRole;
+import io.autoint.enums.UserRoleName;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import lombok.AllArgsConstructor;
@@ -22,5 +22,4 @@ public class RegisterRequest {
     @Size(min = 3, message = "Password must be at least 3 characters")
     private String password;
 
-    private UserRole role;
 }

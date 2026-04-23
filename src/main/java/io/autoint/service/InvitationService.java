@@ -4,7 +4,7 @@ package io.autoint.service;
 
 import io.autoint.constant.UserConstants;
 import io.autoint.enums.InvitationStatus;
-import io.autoint.enums.UserRole;
+import io.autoint.enums.UserRoleName;
 import io.autoint.enums.UserStatus;
 import io.autoint.exception.ForbiddenActionException;
 import io.autoint.exception.InvitationAlreadyExistsException;
@@ -27,7 +27,10 @@ import io.autoint.repository.UserPreferencesRepository;
 import io.autoint.repository.UserRepository;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
+
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -163,11 +166,12 @@ public class InvitationService {
             throw new UserAlreadyExistsException("A user with this email already exists.");
         }
 
+        // TOREVIEW: ROLES
         User user = User.builder()
             .email(invitation.getEmail())
             .firstName(request.getFirstName().trim())
             .lastName(request.getLastName().trim())
-            .role(invitation.getRole())
+            .roles(Set.of(invitation.getRole()))
             .status(UserStatus.ACTIVE)
             .organizationId(invitation.getOrganizationId())
             .emailVerified(true)
@@ -199,8 +203,14 @@ public class InvitationService {
     }
 
     private void assertCanManageInvitations(User user) {
-        // TOFIX: check current user permissions instead of just role
-        if (user.getRole() != UserRole.ADMIN ) {
+        List<UserRoleName> requiredRoles = List.of(UserRoleName.ADMIN);
+
+        boolean hasAllRoles = user.getRoles().stream()
+                .map(UserRoleName::getName)
+                .collect(Collectors.toSet())
+                .containsAll(requiredRoles);
+
+        if (!hasAllRoles) {
             throw new ForbiddenActionException("Only admins can manage invitations.");
         }
     }
