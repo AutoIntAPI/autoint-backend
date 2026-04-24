@@ -7,8 +7,11 @@ import io.autoint.model.dto.response.AvatarUploadResponse;
 import io.autoint.service.AuthenticatedUserContextService;
 import io.autoint.service.AvatarService;
 import java.util.UUID;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -16,7 +19,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
 @RestController
-@RequestMapping("/users/me")
+@RequestMapping("/users")
 public class AvatarController {
 
     private final AvatarService avatarService;
@@ -36,16 +39,27 @@ public class AvatarController {
         //Remove manual X-User-Id from controllers
 
 
-    @PostMapping("/avatar")
+    @PostMapping("/me/avatar")
     public ResponseEntity<AvatarUploadResponse> uploadAvatar(@RequestParam("file") MultipartFile file) {
         UUID userId = authenticatedUserContextService.getCurrentUserId();
         return ResponseEntity.ok(avatarService.uploadAvatar(userId, file));
     }
 
-    @DeleteMapping("/avatar")
+    @DeleteMapping("/me/avatar")
     public ResponseEntity<Void> deleteAvatar() {
         UUID userId = authenticatedUserContextService.getCurrentUserId();
         avatarService.deleteAvatar(userId);
         return ResponseEntity.noContent().build();
+    }
+
+    @GetMapping("/avatar/image")
+    public ResponseEntity<byte[]> getAvatarImage() {
+        UUID userId = authenticatedUserContextService.getCurrentUserId();
+        byte[] image = avatarService.getAvatarImage(userId);
+        String contentType = avatarService.getAvatarContentType(userId);
+
+        return ResponseEntity.ok()
+            .header(HttpHeaders.CONTENT_TYPE, MediaType.parseMediaType(contentType).toString())
+            .body(image);
     }
 }

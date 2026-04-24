@@ -70,7 +70,15 @@ public class User {
 
     @Column
     private String avatarUrl;
-    // ⚠️ REVIEW LATER: avatarUrl storage — depends on storage strategy decision (S3/Cloudinary/local)
+
+    @Column(columnDefinition = "BYTEA")
+    private byte[] avatarData;
+
+    @Column
+    private String avatarContentType;
+
+    @Column
+    private String avatarFileName;
 
 //    @Builder.Default
 //    @Column(nullable = true)
