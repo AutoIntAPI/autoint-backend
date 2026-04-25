@@ -1,0 +1,6 @@
+package io.autoint.enums;
+
+public enum TokenType {
+    ACCESS,
+    REFRESH,
+}
