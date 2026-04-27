@@ -11,7 +11,7 @@ import io.autoint.model.dto.TokenPair;
 import io.autoint.model.dto.request.LoginRequest;
 import io.autoint.model.dto.request.RefreshTokenRequest;
 import io.autoint.model.dto.request.RegisterRequest;
-import io.autoint.service.AuthService;
+import io.autoint.security.auth.AuthService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 

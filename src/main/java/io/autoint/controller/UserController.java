@@ -13,7 +13,7 @@ import io.autoint.model.dto.response.MessageResponse;
 import io.autoint.model.dto.response.UserPreferencesResponse;
 import io.autoint.model.dto.response.UserResponse;
 import io.autoint.model.dto.response.UserSummaryResponse;
-import io.autoint.service.AuthenticatedUserContextService;
+import io.autoint.security.context.AuthenticatedUserContextService;
 import io.autoint.service.UserService;
 import jakarta.validation.Valid;
 import java.util.List;

@@ -1,4 +1,4 @@
-package io.autoint.service;
+package io.autoint.security.auth;
 
 import java.util.Collection;
 import java.util.stream.Collectors;
