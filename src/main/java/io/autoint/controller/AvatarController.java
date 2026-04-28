@@ -3,10 +3,8 @@
 
 package io.autoint.controller;
 
-import io.autoint.model.dto.response.AvatarUploadResponse;
-import io.autoint.security.context.AuthenticatedUserContextService;
-import io.autoint.service.AvatarService;
 import java.util.UUID;
+
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -17,6 +15,11 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
+
+import io.autoint.model.dto.response.AttachmentDownloadResult;
+import io.autoint.model.dto.response.AvatarUploadResponse;
+import io.autoint.security.context.AuthenticatedUserContextService;
+import io.autoint.service.AvatarService;
 
 @RestController
 @RequestMapping("/users")
@@ -55,11 +58,10 @@ public class AvatarController {
     @GetMapping("/avatar/image")
     public ResponseEntity<byte[]> getAvatarImage() {
         UUID userId = authenticatedUserContextService.getCurrentUserId();
-        byte[] image = avatarService.getAvatarImage(userId);
-        String contentType = avatarService.getAvatarContentType(userId);
+        AttachmentDownloadResult downloadResult = avatarService.getAvatarDownloadResult(userId);
 
         return ResponseEntity.ok()
-            .header(HttpHeaders.CONTENT_TYPE, MediaType.parseMediaType(contentType).toString())
-            .body(image);
+            .header(HttpHeaders.CONTENT_TYPE, MediaType.parseMediaType(downloadResult.mimeType()).toString())
+            .body(downloadResult.data());
     }
 }
