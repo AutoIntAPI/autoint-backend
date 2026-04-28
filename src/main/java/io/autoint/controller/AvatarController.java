@@ -4,7 +4,7 @@
 package io.autoint.controller;
 
 import io.autoint.model.dto.response.AvatarUploadResponse;
-import io.autoint.service.AuthenticatedUserContextService;
+import io.autoint.security.context.AuthenticatedUserContextService;
 import io.autoint.service.AvatarService;
 import java.util.UUID;
 import org.springframework.http.HttpHeaders;
