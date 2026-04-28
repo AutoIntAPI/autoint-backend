@@ -1,4 +1,4 @@
-package io.autoint.service;
+package io.autoint.security.auth;
 
 import jakarta.transaction.Transactional;
 import jakarta.validation.Valid;
@@ -22,6 +22,7 @@ import io.autoint.model.dto.request.RefreshTokenRequest;
 import io.autoint.model.dto.request.RegisterRequest;
 import io.autoint.model.entity.User;
 import io.autoint.repository.UserRepository;
+import io.autoint.security.jwt.JwtService;
 
 @Service
 @AllArgsConstructor

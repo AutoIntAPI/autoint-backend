@@ -6,7 +6,7 @@ import io.autoint.model.dto.request.OrgListParams;
 import io.autoint.model.dto.request.UpdateOrganizationRequest;
 import io.autoint.model.dto.response.OrganizationDetailResponse;
 import io.autoint.model.dto.response.OrganizationSummaryResponse;
-import io.autoint.service.AuthenticatedUserContextService;
+import io.autoint.security.context.AuthenticatedUserContextService;
 import io.autoint.service.OrganizationService;
 import jakarta.validation.Valid;
 import java.util.List;

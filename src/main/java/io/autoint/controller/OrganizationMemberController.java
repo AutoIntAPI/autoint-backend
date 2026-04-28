@@ -5,7 +5,7 @@ import io.autoint.model.dto.request.MemberListParams;
 import io.autoint.model.dto.request.UpdateOrganizationMemberRoleRequest;
 import io.autoint.model.dto.response.OrganizationMemberResponse;
 import io.autoint.model.dto.response.OrganizationMembershipResponse;
-import io.autoint.service.AuthenticatedUserContextService;
+import io.autoint.security.context.AuthenticatedUserContextService;
 import io.autoint.service.OrganizationMembershipService;
 import jakarta.validation.Valid;
 import java.util.List;

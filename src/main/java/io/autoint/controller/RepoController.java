@@ -2,7 +2,7 @@ package io.autoint.controller;
 
 import io.autoint.model.dto.request.UpdateRepoRequest;
 import io.autoint.model.dto.response.RepoDetailResponse;
-import io.autoint.service.AuthenticatedUserContextService;
+import io.autoint.security.context.AuthenticatedUserContextService;
 import io.autoint.service.RepoService;
 import jakarta.validation.Valid;
 import java.util.UUID;

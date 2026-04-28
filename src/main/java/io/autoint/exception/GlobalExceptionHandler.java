@@ -5,6 +5,8 @@ import java.time.LocalDateTime;
 import java.util.stream.Collectors;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
@@ -27,25 +29,25 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(InvitationNotFoundException.class)
     public ResponseEntity<ErrorResponse> handleInvitationNotFound(InvitationNotFoundException ex,
-                                                                  HttpServletRequest request) {
+            HttpServletRequest request) {
         return buildResponse(HttpStatus.NOT_FOUND, ex.getMessage(), request);
     }
 
     @ExceptionHandler(InvitationExpiredException.class)
     public ResponseEntity<ErrorResponse> handleInvitationExpired(InvitationExpiredException ex,
-                                                                 HttpServletRequest request) {
+            HttpServletRequest request) {
         return buildResponse(HttpStatus.BAD_REQUEST, ex.getMessage(), request);
     }
 
     @ExceptionHandler(InvitationAlreadyExistsException.class)
     public ResponseEntity<ErrorResponse> handleInvitationExists(InvitationAlreadyExistsException ex,
-                                                                HttpServletRequest request) {
+            HttpServletRequest request) {
         return buildResponse(HttpStatus.CONFLICT, ex.getMessage(), request);
     }
 
     @ExceptionHandler(InvalidPasswordException.class)
     public ResponseEntity<ErrorResponse> handleInvalidPassword(InvalidPasswordException ex,
-                                                               HttpServletRequest request) {
+            HttpServletRequest request) {
         return buildResponse(HttpStatus.BAD_REQUEST, ex.getMessage(), request);
     }
 
@@ -56,98 +58,38 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(AvatarNotFoundException.class)
     public ResponseEntity<ErrorResponse> handleAvatarNotFound(AvatarNotFoundException ex,
-                                                              HttpServletRequest request) {
+            HttpServletRequest request) {
         return buildResponse(HttpStatus.NOT_FOUND, ex.getMessage(), request);
-    }
-
-    @ExceptionHandler(OrganizationNotFoundException.class)
-    public ResponseEntity<ErrorResponse> handleOrganizationNotFound(OrganizationNotFoundException ex,
-                                                                    HttpServletRequest request) {
-        return buildResponse(HttpStatus.NOT_FOUND, ex.getMessage(), request);
-    }
-
-    @ExceptionHandler(NameMismatchException.class)
-    public ResponseEntity<ErrorResponse> handleNameMismatch(NameMismatchException ex,
-                                                            HttpServletRequest request) {
-        return buildResponse(HttpStatus.BAD_REQUEST, ex.getMessage(), request);
-    }
-
-    @ExceptionHandler(MemberAlreadyInOrganizationException.class)
-    public ResponseEntity<ErrorResponse> handleMemberAlreadyInOrg(MemberAlreadyInOrganizationException ex,
-                                                                  HttpServletRequest request) {
-        return buildResponse(HttpStatus.CONFLICT, ex.getMessage(), request);
-    }
-
-    @ExceptionHandler(OrganizationMembershipNotFoundException.class)
-    public ResponseEntity<ErrorResponse> handleOrganizationMembershipNotFound(OrganizationMembershipNotFoundException ex,
-                                                                              HttpServletRequest request) {
-        return buildResponse(HttpStatus.NOT_FOUND, ex.getMessage(), request);
-    }
-
-    @ExceptionHandler(RepoNotFoundException.class)
-    public ResponseEntity<ErrorResponse> handleRepoNotFound(RepoNotFoundException ex,
-                                                            HttpServletRequest request) {
-        return buildResponse(HttpStatus.NOT_FOUND, ex.getMessage(), request);
-    }
-
-    @ExceptionHandler(RepoAlreadyLinkedException.class)
-    public ResponseEntity<ErrorResponse> handleRepoAlreadyLinked(RepoAlreadyLinkedException ex,
-                                                                 HttpServletRequest request) {
-        return buildResponse(HttpStatus.CONFLICT, ex.getMessage(), request);
-    }
-
-    @ExceptionHandler(ProjectNotFoundException.class)
-    public ResponseEntity<ErrorResponse> handleProjectNotFound(ProjectNotFoundException ex,
-                                                               HttpServletRequest request) {
-        return buildResponse(HttpStatus.NOT_FOUND, ex.getMessage(), request);
-    }
-
-    @ExceptionHandler(ProjectMembershipNotFoundException.class)
-    public ResponseEntity<ErrorResponse> handleProjectMembershipNotFound(ProjectMembershipNotFoundException ex,
-                                                                         HttpServletRequest request) {
-        return buildResponse(HttpStatus.NOT_FOUND, ex.getMessage(), request);
-    }
-
-    @ExceptionHandler(ProjectRepoLinkNotFoundException.class)
-    public ResponseEntity<ErrorResponse> handleProjectRepoLinkNotFound(ProjectRepoLinkNotFoundException ex,
-                                                                       HttpServletRequest request) {
-        return buildResponse(HttpStatus.NOT_FOUND, ex.getMessage(), request);
-    }
-
-    @ExceptionHandler(RepoBelongsToDifferentOrganizationException.class)
-    public ResponseEntity<ErrorResponse> handleRepoBelongsToDifferentOrganization(RepoBelongsToDifferentOrganizationException ex,
-                                                                                  HttpServletRequest request) {
-        return buildResponse(HttpStatus.FORBIDDEN, ex.getMessage(), request);
     }
 
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<ErrorResponse> handleBadRequest(IllegalArgumentException ex,
-                                                          HttpServletRequest request) {
+            HttpServletRequest request) {
         return buildResponse(HttpStatus.BAD_REQUEST, ex.getMessage(), request);
     }
 
     @ExceptionHandler(MaxUploadSizeExceededException.class)
     public ResponseEntity<ErrorResponse> handleMaxUploadSizeExceeded(MaxUploadSizeExceededException ex,
-                                                                     HttpServletRequest request) {
+            HttpServletRequest request) {
         return buildResponse(HttpStatus.PAYLOAD_TOO_LARGE, "Avatar file exceeds 5MB limit.", request);
     }
 
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
     public ResponseEntity<ErrorResponse> handleTypeMismatch(MethodArgumentTypeMismatchException ex,
-                                                            HttpServletRequest request) {
+            HttpServletRequest request) {
         return buildResponse(HttpStatus.BAD_REQUEST,
-            "Invalid value for parameter '" + ex.getName() + "'.",
-            request);
+                "Invalid value for parameter '" + ex.getName() + "'.",
+                request);
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ErrorResponse> handleValidationErrors(MethodArgumentNotValidException ex,
-                                                                HttpServletRequest request) {
+            HttpServletRequest request) {
         String message = ex.getBindingResult()
-            .getFieldErrors()
-            .stream()
-            .map(this::formatFieldError)
-            .collect(Collectors.joining(", "));
+                .getFieldErrors()
+                .stream()
+                .map(this::formatFieldError)
+                .collect(Collectors.joining(", "));
 
         return buildResponse(HttpStatus.BAD_REQUEST, message, request);
     }
@@ -157,18 +99,28 @@ public class GlobalExceptionHandler {
         return buildResponse(HttpStatus.INTERNAL_SERVER_ERROR, "Unexpected error", request);
     }
 
+    @ExceptionHandler(BadCredentialsException.class)
+    public ResponseEntity<String> handleBadCredentials(BadCredentialsException ex) {
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("Invalid username or password");
+    }
+
+    @ExceptionHandler(UsernameNotFoundException.class)
+    public ResponseEntity<String> handleUserNotFound(UsernameNotFoundException ex) {
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("Invalid username or password");
+    }
+
     private String formatFieldError(FieldError fieldError) {
         return fieldError.getField() + " " + fieldError.getDefaultMessage();
     }
 
     private ResponseEntity<ErrorResponse> buildResponse(HttpStatus status, String message, HttpServletRequest request) {
         ErrorResponse response = ErrorResponse.builder()
-            .timestamp(LocalDateTime.now())
-            .status(status.value())
-            .error(status.getReasonPhrase())
-            .message(message)
-            .path(request.getRequestURI())
-            .build();
+                .timestamp(LocalDateTime.now())
+                .status(status.value())
+                .error(status.getReasonPhrase())
+                .message(message)
+                .path(request.getRequestURI())
+                .build();
 
         return ResponseEntity.status(status).body(response);
     }

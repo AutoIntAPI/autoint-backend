@@ -8,7 +8,7 @@ import io.autoint.model.dto.request.AddRepoToProjectRequest;
 import io.autoint.model.dto.response.ProjectDetailResponse;
 import io.autoint.model.dto.response.ProjectRepoResponse;
 import io.autoint.model.dto.response.ProjectSummaryResponse;
-import io.autoint.service.AuthenticatedUserContextService;
+import io.autoint.security.context.AuthenticatedUserContextService;
 import io.autoint.service.ProjectService;
 import io.autoint.service.RepoService;
 import jakarta.validation.Valid;

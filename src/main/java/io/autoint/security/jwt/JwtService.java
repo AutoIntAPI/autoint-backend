@@ -1,4 +1,4 @@
-package io.autoint.service;
+package io.autoint.security.jwt;
 
 import java.util.Date;
 import java.util.HashMap;

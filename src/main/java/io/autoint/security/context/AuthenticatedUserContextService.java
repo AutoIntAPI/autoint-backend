@@ -1,4 +1,4 @@
-package io.autoint.service;
+package io.autoint.security.context;
 
 import io.autoint.exception.ForbiddenActionException;
 import io.autoint.exception.UserNotFoundException;

@@ -3,7 +3,7 @@ package io.autoint.controller;
 import io.autoint.model.dto.request.SetProjectMemberRequest;
 import io.autoint.model.dto.response.ProjectMemberResponse;
 import io.autoint.model.dto.response.ProjectMembershipResponse;
-import io.autoint.service.AuthenticatedUserContextService;
+import io.autoint.security.context.AuthenticatedUserContextService;
 import io.autoint.service.ProjectMembershipService;
 import jakarta.validation.Valid;
 import java.util.List;

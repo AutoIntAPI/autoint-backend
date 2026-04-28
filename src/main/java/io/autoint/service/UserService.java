@@ -24,6 +24,7 @@ import io.autoint.model.entity.UserPreferences;
 import io.autoint.repository.OrganizationRepository;
 import io.autoint.repository.UserPreferencesRepository;
 import io.autoint.repository.UserRepository;
+import io.autoint.security.auth.SessionService;
 
 import java.util.List;
 import java.util.Set;

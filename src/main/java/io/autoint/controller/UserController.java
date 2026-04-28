@@ -13,7 +13,8 @@ import io.autoint.model.dto.response.MessageResponse;
 import io.autoint.model.dto.response.UserPreferencesResponse;
 import io.autoint.model.dto.response.UserResponse;
 import io.autoint.model.dto.response.UserSummaryResponse;
-import io.autoint.service.AuthenticatedUserContextService;
+import io.autoint.security.auth.CustomUserDetails;
+import io.autoint.security.context.AuthenticatedUserContextService;
 import io.autoint.service.UserService;
 import jakarta.validation.Valid;
 import java.util.List;
@@ -21,6 +22,7 @@ import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
@@ -44,10 +46,11 @@ public class UserController {
         this.authenticatedUserContextService = authenticatedUserContextService;
     }
 
-    @PreAuthorize("hasRole('USER')")
     @GetMapping("/me")
-    public ResponseEntity<UserResponse> getCurrentUser() {
-        UUID userId = authenticatedUserContextService.getCurrentUserId();
+    @PreAuthorize("hasRole('USER')")
+    public ResponseEntity<UserResponse> getCurrentUser(
+            @AuthenticationPrincipal CustomUserDetails userDetails) {
+        UUID userId = userDetails.getId();
         return ResponseEntity.ok(userService.getCurrentUser(userId));
     }
 
@@ -58,7 +61,8 @@ public class UserController {
     }
 
     @PatchMapping("/me/preferences")
-    public ResponseEntity<UserPreferencesResponse> updateUserPreferences(@Valid @RequestBody UpdateUserPreferencesRequest request) {
+    public ResponseEntity<UserPreferencesResponse> updateUserPreferences(
+            @Valid @RequestBody UpdateUserPreferencesRequest request) {
         UUID userId = authenticatedUserContextService.getCurrentUserId();
         return ResponseEntity.ok(userService.updateUserPreferences(userId, request));
     }
@@ -89,7 +93,7 @@ public class UserController {
 
     @PatchMapping("/{userId}")
     public ResponseEntity<UserResponse> updateUser(@PathVariable UUID userId,
-                                                   @Valid @RequestBody UpdateUserRequest request) {
+            @Valid @RequestBody UpdateUserRequest request) {
         UUID adminId = authenticatedUserContextService.getCurrentUserId();
         return ResponseEntity.ok(userService.updateUser(adminId, userId, request));
     }
@@ -108,7 +112,7 @@ public class UserController {
 
     @PostMapping("/{userId}/delete")
     public ResponseEntity<Void> deleteUser(@PathVariable UUID userId,
-                                           @Valid @RequestBody DeleteUserRequest request) {
+            @Valid @RequestBody DeleteUserRequest request) {
         UUID adminId = authenticatedUserContextService.getCurrentUserId();
         userService.deleteUser(adminId, userId, request);
         return ResponseEntity.noContent().build();
