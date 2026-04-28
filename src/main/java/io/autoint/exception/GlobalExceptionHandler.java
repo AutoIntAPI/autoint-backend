@@ -60,6 +60,66 @@ public class GlobalExceptionHandler {
         return buildResponse(HttpStatus.NOT_FOUND, ex.getMessage(), request);
     }
 
+    @ExceptionHandler(OrganizationNotFoundException.class)
+    public ResponseEntity<ErrorResponse> handleOrganizationNotFound(OrganizationNotFoundException ex,
+                                                                    HttpServletRequest request) {
+        return buildResponse(HttpStatus.NOT_FOUND, ex.getMessage(), request);
+    }
+
+    @ExceptionHandler(NameMismatchException.class)
+    public ResponseEntity<ErrorResponse> handleNameMismatch(NameMismatchException ex,
+                                                            HttpServletRequest request) {
+        return buildResponse(HttpStatus.BAD_REQUEST, ex.getMessage(), request);
+    }
+
+    @ExceptionHandler(MemberAlreadyInOrganizationException.class)
+    public ResponseEntity<ErrorResponse> handleMemberAlreadyInOrg(MemberAlreadyInOrganizationException ex,
+                                                                  HttpServletRequest request) {
+        return buildResponse(HttpStatus.CONFLICT, ex.getMessage(), request);
+    }
+
+    @ExceptionHandler(OrganizationMembershipNotFoundException.class)
+    public ResponseEntity<ErrorResponse> handleOrganizationMembershipNotFound(OrganizationMembershipNotFoundException ex,
+                                                                              HttpServletRequest request) {
+        return buildResponse(HttpStatus.NOT_FOUND, ex.getMessage(), request);
+    }
+
+    @ExceptionHandler(RepoNotFoundException.class)
+    public ResponseEntity<ErrorResponse> handleRepoNotFound(RepoNotFoundException ex,
+                                                            HttpServletRequest request) {
+        return buildResponse(HttpStatus.NOT_FOUND, ex.getMessage(), request);
+    }
+
+    @ExceptionHandler(RepoAlreadyLinkedException.class)
+    public ResponseEntity<ErrorResponse> handleRepoAlreadyLinked(RepoAlreadyLinkedException ex,
+                                                                 HttpServletRequest request) {
+        return buildResponse(HttpStatus.CONFLICT, ex.getMessage(), request);
+    }
+
+    @ExceptionHandler(ProjectNotFoundException.class)
+    public ResponseEntity<ErrorResponse> handleProjectNotFound(ProjectNotFoundException ex,
+                                                               HttpServletRequest request) {
+        return buildResponse(HttpStatus.NOT_FOUND, ex.getMessage(), request);
+    }
+
+    @ExceptionHandler(ProjectMembershipNotFoundException.class)
+    public ResponseEntity<ErrorResponse> handleProjectMembershipNotFound(ProjectMembershipNotFoundException ex,
+                                                                         HttpServletRequest request) {
+        return buildResponse(HttpStatus.NOT_FOUND, ex.getMessage(), request);
+    }
+
+    @ExceptionHandler(ProjectRepoLinkNotFoundException.class)
+    public ResponseEntity<ErrorResponse> handleProjectRepoLinkNotFound(ProjectRepoLinkNotFoundException ex,
+                                                                       HttpServletRequest request) {
+        return buildResponse(HttpStatus.NOT_FOUND, ex.getMessage(), request);
+    }
+
+    @ExceptionHandler(RepoBelongsToDifferentOrganizationException.class)
+    public ResponseEntity<ErrorResponse> handleRepoBelongsToDifferentOrganization(RepoBelongsToDifferentOrganizationException ex,
+                                                                                  HttpServletRequest request) {
+        return buildResponse(HttpStatus.FORBIDDEN, ex.getMessage(), request);
+    }
+
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<ErrorResponse> handleBadRequest(IllegalArgumentException ex,
                                                           HttpServletRequest request) {
