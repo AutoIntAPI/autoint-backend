@@ -7,7 +7,7 @@ import io.autoint.model.dto.request.InviteUserRequest;
 import io.autoint.model.dto.response.AcceptInvitationResponse;
 import io.autoint.model.dto.response.InvitationDetailResponse;
 import io.autoint.model.dto.response.InvitationResponse;
-import io.autoint.service.AuthenticatedUserContextService;
+import io.autoint.security.context.AuthenticatedUserContextService;
 import io.autoint.service.InvitationService;
 import jakarta.validation.Valid;
 
