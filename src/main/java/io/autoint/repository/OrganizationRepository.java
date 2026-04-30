@@ -8,5 +8,5 @@ import org.springframework.data.jpa.repository.JpaRepository;
 public interface OrganizationRepository extends JpaRepository<Organization, UUID> {
 
 
-    List<Organization> findAllByMemberships_UserId(UUID userId);
+    List<Organization> findAllByMembers_UserId(UUID userId);
 }

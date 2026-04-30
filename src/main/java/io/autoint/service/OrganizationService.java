@@ -15,9 +15,9 @@ import io.autoint.model.dto.request.UpdateOrganizationRequest;
 import io.autoint.model.dto.response.OrganizationDetailResponse;
 import io.autoint.model.dto.response.OrganizationSummaryResponse;
 import io.autoint.model.entity.Organization;
-import io.autoint.model.entity.OrganizationMembership;
+import io.autoint.model.entity.OrganizationMember;
 import io.autoint.model.entity.User;
-import io.autoint.repository.OrganizationMembershipRepository;
+import io.autoint.repository.OrganizationMemberRepository;
 import io.autoint.repository.OrganizationRepository;
 import io.autoint.repository.ProjectRepoRepository;
 import io.autoint.repository.UserRepository;
@@ -32,18 +32,18 @@ import org.springframework.transaction.annotation.Transactional;
 public class OrganizationService {
 
     private final OrganizationRepository organizationRepository;
-    private final OrganizationMembershipRepository organizationMembershipRepository;
+    private final OrganizationMemberRepository organizationMemberRepository;
     private final ProjectRepoRepository projectRepoRepository;
     private final UserRepository userRepository;
     private final ApplicationEventPublisher eventPublisher;
 
     public OrganizationService(OrganizationRepository organizationRepository,
-                               OrganizationMembershipRepository organizationMembershipRepository,
+                               OrganizationMemberRepository organizationMemberRepository,
                                ProjectRepoRepository projectRepoRepository,
                                UserRepository userRepository,
                                ApplicationEventPublisher eventPublisher) {
         this.organizationRepository = organizationRepository;
-        this.organizationMembershipRepository = organizationMembershipRepository;
+        this.organizationMemberRepository = organizationMemberRepository;
         this.projectRepoRepository = projectRepoRepository;
         this.userRepository = userRepository;
         this.eventPublisher = eventPublisher;
@@ -52,13 +52,13 @@ public class OrganizationService {
     @Transactional(readOnly = true)
     public List<OrganizationSummaryResponse> listMyOrganizations(UUID userId, OrgListParams params) {
         Comparator<Organization> comparator = buildComparator(params);
-        return organizationRepository.findAllByMemberships_UserId(userId)
+        return organizationRepository.findAllByMembers_UserId(userId)
             .stream()
             .filter(org -> matchesSearch(org, params))
-            .map(org -> new OrganizationWithMembership(org, findMembership(org.getId(), userId)))
-            .filter(item -> params == null || params.getRole() == null || item.membership().getRole() == params.getRole())
+            .map(org -> new OrganizationWithMember(org, findMember(org.getId(), userId)))
+            .filter(item -> params == null || params.getRole() == null || item.member().getRole() == params.getRole())
             .sorted((a, b) -> comparator.compare(a.organization(), b.organization()))
-            .map(item -> toSummary(item.organization(), item.membership()))
+            .map(item -> toSummary(item.organization(), item.member()))
             .toList();
     }
 
@@ -73,7 +73,7 @@ public class OrganizationService {
         Organization savedOrg = organizationRepository.save(organization);
         User creator = findUser(userId);
 
-        OrganizationMembership ownerMembership = OrganizationMembership.builder()
+        OrganizationMember ownerMember = OrganizationMember.builder()
             .organization(savedOrg)
             .userId(userId)
             .email(creator.getEmail())
@@ -81,7 +81,7 @@ public class OrganizationService {
             .role(OrgRole.ORG_OWNER)
             .status(OrgMemberStatus.ACTIVE)
             .build();
-        organizationMembershipRepository.save(ownerMembership);
+        organizationMemberRepository.save(ownerMember);
 
         // ⚠️ REVIEW LATER: listeners are not implemented yet; event is published for future integrations.
         eventPublisher.publishEvent(new OrganizationCreatedEvent(savedOrg.getId(), savedOrg.getName(), userId));
@@ -98,7 +98,7 @@ public class OrganizationService {
     @Transactional
     public OrganizationDetailResponse updateOrganization(UUID orgId, UUID userId, UpdateOrganizationRequest req) {
         Organization organization = findOrganization(orgId);
-        OrganizationMembership callerMembership = assertOrgAdminOrOwner(orgId, userId);
+        OrganizationMember callerMember = assertOrgAdminOrOwner(orgId, userId);
 
         if (req.getName() != null) {
             organization.setName(req.getName().trim());
@@ -109,14 +109,14 @@ public class OrganizationService {
 
         Organization updated = organizationRepository.save(organization);
         // ⚠️ REVIEW LATER: listeners are not implemented yet; event is published for future integrations.
-        eventPublisher.publishEvent(new OrganizationUpdatedEvent(updated.getId(), callerMembership.getUserId()));
+        eventPublisher.publishEvent(new OrganizationUpdatedEvent(updated.getId(), callerMember.getUserId()));
         return toDetail(updated);
     }
 
     @Transactional
     public void deleteOrganization(UUID orgId, UUID userId, DeleteOrganizationRequest req) {
         Organization organization = findOrganization(orgId);
-        OrganizationMembership callerMembership = assertOrgOwner(orgId, userId);
+        OrganizationMember callerMember = assertOrgOwner(orgId, userId);
 
         if (!organization.getName().equals(req.getConfirmOrganizationName().trim())) {
             throw new NameMismatchException("Organization name confirmation does not match.");
@@ -127,7 +127,7 @@ public class OrganizationService {
         eventPublisher.publishEvent(new OrganizationDeletedEvent(
             organization.getId(),
             organization.getName(),
-            callerMembership.getUserId(),
+            callerMember.getUserId(),
             trimToNull(req.getReason())
         ));
         // ⚠️ REVIEW LATER: async side effects (archive artifacts, remove webhooks) are not implemented yet.
@@ -143,42 +143,42 @@ public class OrganizationService {
             .orElseThrow(() -> new io.autoint.exception.UserNotFoundException("User not found: " + userId));
     }
 
-    private OrganizationMembership findMembership(UUID orgId, UUID userId) {
-        return organizationMembershipRepository.findByOrganizationIdAndUserId(orgId, userId)
+    private OrganizationMember findMember(UUID orgId, UUID userId) {
+        return organizationMemberRepository.findByOrganizationIdAndUserId(orgId, userId)
             .orElseThrow(() -> new ForbiddenActionException("You are not a member of this organization."));
     }
 
     private void assertIsOrgMember(UUID orgId, UUID userId) {
-        if (!organizationMembershipRepository.existsByOrganizationIdAndUserId(orgId, userId)) {
+        if (!organizationMemberRepository.existsByOrganizationIdAndUserId(orgId, userId)) {
             throw new ForbiddenActionException("You are not allowed to access this organization.");
         }
     }
 
-    private OrganizationMembership assertOrgAdminOrOwner(UUID orgId, UUID userId) {
-        OrganizationMembership membership = findMembership(orgId, userId);
-        if (membership.getRole() != OrgRole.ORG_OWNER && membership.getRole() != OrgRole.ORG_ADMIN) {
+    private OrganizationMember assertOrgAdminOrOwner(UUID orgId, UUID userId) {
+        OrganizationMember member = findMember(orgId, userId);
+        if (member.getRole() != OrgRole.ORG_OWNER && member.getRole() != OrgRole.ORG_ADMIN) {
             throw new ForbiddenActionException("Only organization owner or admin can perform this action.");
         }
-        return membership;
+        return member;
     }
 
-    private OrganizationMembership assertOrgOwner(UUID orgId, UUID userId) {
-        OrganizationMembership membership = findMembership(orgId, userId);
-        if (membership.getRole() != OrgRole.ORG_OWNER) {
+    private OrganizationMember assertOrgOwner(UUID orgId, UUID userId) {
+        OrganizationMember member = findMember(orgId, userId);
+        if (member.getRole() != OrgRole.ORG_OWNER) {
             throw new ForbiddenActionException("Only organization owner can perform this action.");
         }
-        return membership;
+        return member;
     }
 
-    private OrganizationSummaryResponse toSummary(Organization organization, OrganizationMembership myMembership) {
-        int memberCount = organizationMembershipRepository.findByOrganizationId(organization.getId()).size();
+    private OrganizationSummaryResponse toSummary(Organization organization, OrganizationMember myMember) {
+        int memberCount = organizationMemberRepository.findByOrganizationId(organization.getId()).size();
         int repositoryCount = (int) projectRepoRepository.countDistinctRepoByOrganizationId(organization.getId());
 
         return OrganizationSummaryResponse.builder()
             .id(organization.getId())
             .name(organization.getName())
             .description(organization.getDescription())
-            .myRole(myMembership.getRole().name())
+            .myRole(myMember.getRole().name())
             .memberCount(memberCount)
             .repositoryCount(repositoryCount)
             .createdAt(organization.getCreatedAt())
@@ -186,7 +186,7 @@ public class OrganizationService {
     }
 
     private OrganizationDetailResponse toDetail(Organization organization) {
-        int memberCount = organizationMembershipRepository.findByOrganizationId(organization.getId()).size();
+        int memberCount = organizationMemberRepository.findByOrganizationId(organization.getId()).size();
         int repositoryCount = (int) projectRepoRepository.countDistinctRepoByOrganizationId(organization.getId());
 
         return OrganizationDetailResponse.builder()
@@ -232,6 +232,6 @@ public class OrganizationService {
         return fullName.isEmpty() ? null : fullName;
     }
 
-    private record OrganizationWithMembership(Organization organization, OrganizationMembership membership) {
+    private record OrganizationWithMember(Organization organization, OrganizationMember member) {
     }
 }

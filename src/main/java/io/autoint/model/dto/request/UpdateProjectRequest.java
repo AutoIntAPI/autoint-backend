@@ -1,5 +1,6 @@
 package io.autoint.model.dto.request;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import io.autoint.constant.ProjectConstants;
 import jakarta.validation.constraints.Size;
 import lombok.AllArgsConstructor;
@@ -23,5 +24,6 @@ public class UpdateProjectRequest {
 
     private Boolean active;
 
+    @JsonProperty("isPublic")
     private Boolean isPublic;
 }

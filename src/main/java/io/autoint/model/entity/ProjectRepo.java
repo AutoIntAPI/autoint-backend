@@ -17,7 +17,6 @@ import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
-import org.hibernate.annotations.CreationTimestamp;
 
 @Entity
 @Table(name = "project_repos", uniqueConstraints = {
@@ -45,7 +44,6 @@ public class ProjectRepo {
     @Column(nullable = false)
     private UUID linkedBy;
 
-    @CreationTimestamp
     @Column(nullable = false, updatable = false)
     private Instant linkedAt;
 }

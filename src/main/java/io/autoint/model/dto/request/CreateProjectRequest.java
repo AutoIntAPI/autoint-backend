@@ -1,5 +1,6 @@
 package io.autoint.model.dto.request;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import io.autoint.constant.ProjectConstants;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
@@ -30,5 +31,6 @@ public class CreateProjectRequest {
     private List<ProjectMemberRequest> members;
 
     @Builder.Default
+    @JsonProperty("isPublic")
     private Boolean isPublic = Boolean.FALSE;
 }

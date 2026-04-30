@@ -15,20 +15,21 @@ import io.autoint.model.dto.request.AddRepoToProjectRequest;
 import io.autoint.model.dto.request.UpdateRepoRequest;
 import io.autoint.model.dto.response.ProjectRepoResponse;
 import io.autoint.model.dto.response.RepoDetailResponse;
-import io.autoint.model.entity.OrganizationMembership;
+import io.autoint.model.entity.OrganizationMember;
 import io.autoint.model.entity.Project;
 import io.autoint.model.entity.ProjectRepo;
 import io.autoint.model.entity.Repo;
-import io.autoint.repository.OrganizationMembershipRepository;
-import io.autoint.repository.ProjectMembershipRepository;
+import io.autoint.repository.OrganizationMemberRepository;
+import io.autoint.repository.ProjectMemberRepository;
 import io.autoint.repository.ProjectRepoRepository;
 import io.autoint.repository.ProjectRepository;
 import io.autoint.repository.RepoRepository;
+
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -37,21 +38,21 @@ public class RepoService {
 
     private final RepoRepository repoRepository;
     private final ProjectRepoRepository projectRepoRepository;
-    private final OrganizationMembershipRepository organizationMembershipRepository;
-    private final ProjectMembershipRepository projectMembershipRepository;
+    private final OrganizationMemberRepository organizationMemberRepository;
+    private final ProjectMemberRepository projectMemberRepository;
     private final ProjectRepository projectRepository;
     private final ApplicationEventPublisher eventPublisher;
 
     public RepoService(RepoRepository repoRepository,
                        ProjectRepoRepository projectRepoRepository,
-                       OrganizationMembershipRepository organizationMembershipRepository,
-                       ProjectMembershipRepository projectMembershipRepository,
+                       OrganizationMemberRepository organizationMemberRepository,
+                       ProjectMemberRepository projectMemberRepository,
                        ProjectRepository projectRepository,
                        ApplicationEventPublisher eventPublisher) {
         this.repoRepository = repoRepository;
         this.projectRepoRepository = projectRepoRepository;
-        this.organizationMembershipRepository = organizationMembershipRepository;
-        this.projectMembershipRepository = projectMembershipRepository;
+        this.organizationMemberRepository = organizationMemberRepository;
+        this.projectMemberRepository = projectMemberRepository;
         this.projectRepository = projectRepository;
         this.eventPublisher = eventPublisher;
     }
@@ -87,11 +88,12 @@ public class RepoService {
         }
 
         ProjectRepo savedLink = projectRepoRepository.save(
-            ProjectRepo.builder()
-                .project(project)
-                .repo(repo)
-                .linkedBy(callerId)
-                .build()
+                ProjectRepo.builder()
+                        .project(project)
+                        .repo(repo)
+                        .linkedBy(callerId)
+                        .linkedAt(Instant.now())
+                        .build()
         );
 
         // ⚠️ REVIEW LATER: verify_repository_access and start_initial_repository_scan async side effects not yet implemented.
@@ -111,12 +113,14 @@ public class RepoService {
     }
 
     @Transactional(readOnly = true)
-    public Page<ProjectRepoResponse> listReposByProject(UUID projectId, UUID callerId, Pageable pageable) {
+    public List<ProjectRepoResponse> listReposByProject(UUID projectId, UUID callerId) {
         Project project = findProject(projectId);
         assertOrgMember(project.getOrganization().getId(), callerId);
 
-        return projectRepoRepository.findByProjectId(projectId, pageable)
-            .map(this::toProjectRepoResponse);
+        return projectRepoRepository.findByProjectId(projectId)
+                .stream()
+                .map(this::toProjectRepoResponse)
+                .toList();
     }
 
     @Transactional(readOnly = true)
@@ -168,7 +172,7 @@ public class RepoService {
     }
 
     private UUID resolveAnyAccessibleOrgId(Repo repo, UUID callerId) {
-        if (organizationMembershipRepository.existsByOrganizationIdAndUserId(repo.getOrganizationId(), callerId)) {
+        if (organizationMemberRepository.existsByOrganizationIdAndUserId(repo.getOrganizationId(), callerId)) {
             return repo.getOrganizationId();
         }
         throw new ForbiddenActionException("You are not allowed to access this repository.");
@@ -186,7 +190,7 @@ public class RepoService {
     }
 
     private void assertOrgMember(UUID orgId, UUID userId) {
-        if (!organizationMembershipRepository.existsByOrganizationIdAndUserId(orgId, userId)) {
+        if (!organizationMemberRepository.existsByOrganizationIdAndUserId(orgId, userId)) {
             throw new ForbiddenActionException("You are not a member of this organization.");
         }
     }
@@ -198,22 +202,22 @@ public class RepoService {
     }
 
     private boolean canManageProject(Project project, UUID userId) {
-        boolean isOrgAdminOrOwner = organizationMembershipRepository.findByOrganizationIdAndUserId(
+        boolean isOrgAdminOrOwner = organizationMemberRepository.findByOrganizationIdAndUserId(
             project.getOrganization().getId(),
             userId
         )
             .map(this::isOrgAdminOrOwner)
             .orElse(false);
 
-        boolean isProjectAdmin = projectMembershipRepository.findByProjectIdAndUserId(project.getId(), userId)
+        boolean isProjectAdmin = projectMemberRepository.findByProjectIdAndUserId(project.getId(), userId)
             .map(m -> m.getProjectRole() == ProjectRole.PROJECT_ADMIN)
             .orElse(false);
 
         return isOrgAdminOrOwner || isProjectAdmin;
     }
 
-    private boolean isOrgAdminOrOwner(OrganizationMembership membership) {
-        return membership.getRole() == OrgRole.ORG_OWNER || membership.getRole() == OrgRole.ORG_ADMIN;
+    private boolean isOrgAdminOrOwner(OrganizationMember member) {
+        return member.getRole() == OrgRole.ORG_OWNER || member.getRole() == OrgRole.ORG_ADMIN;
     }
 
     private ProjectRepoResponse toProjectRepoResponse(ProjectRepo link) {

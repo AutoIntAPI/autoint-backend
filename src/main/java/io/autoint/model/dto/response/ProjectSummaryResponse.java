@@ -2,6 +2,8 @@ package io.autoint.model.dto.response;
 
 import java.time.Instant;
 import java.util.UUID;
+
+import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
@@ -20,6 +22,7 @@ public class ProjectSummaryResponse {
     private String name;
     private String description;
     private boolean active;
+    @JsonProperty("isPublic")
     private boolean isPublic;
     private int memberCount;
     private Instant createdAt;

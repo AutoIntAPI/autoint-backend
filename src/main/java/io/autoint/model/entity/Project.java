@@ -1,5 +1,6 @@
 package io.autoint.model.entity;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -52,6 +53,7 @@ public class Project {
 
     @Builder.Default
     @Column(name = "is_public", nullable = false)
+    @JsonProperty("isPublic")
     private boolean isPublic = false;
 
     @Column(nullable = false)
@@ -65,10 +67,9 @@ public class Project {
     @Column(nullable = false)
     private Instant updatedAt;
 
-    // rename to members
     @Builder.Default
     @OneToMany(mappedBy = "project", cascade = CascadeType.ALL, orphanRemoval = true)
-    private List<ProjectMembership> memberships = new ArrayList<>();
+    private List<ProjectMember> members = new ArrayList<>();
 
     @Builder.Default
     @OneToMany(mappedBy = "project", cascade = CascadeType.ALL, orphanRemoval = true)

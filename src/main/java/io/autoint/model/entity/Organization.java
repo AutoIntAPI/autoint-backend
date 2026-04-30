@@ -50,11 +50,9 @@ public class Organization {
     @Column(nullable = false)
     private Instant updatedAt;
 
-
-    // rename to members
     @Builder.Default
     @OneToMany(mappedBy = "organization", cascade = CascadeType.ALL, orphanRemoval = true)
-    private List<OrganizationMembership> memberships = new ArrayList<>();
+    private List<OrganizationMember> members = new ArrayList<>();
 
     @Builder.Default
     @OneToMany(mappedBy = "organization", cascade = CascadeType.ALL, orphanRemoval = true)

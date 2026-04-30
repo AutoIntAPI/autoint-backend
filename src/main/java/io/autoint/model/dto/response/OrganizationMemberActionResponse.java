@@ -1,7 +1,5 @@
 package io.autoint.model.dto.response;
 
-import java.time.Instant;
-import java.util.List;
 import java.util.UUID;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -14,12 +12,12 @@ import lombok.Setter;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-public class ProjectMembershipResponse {
+public class OrganizationMemberActionResponse {
 
-    private UUID membershipId;
-    private UUID projectId;
+    private UUID memberId;
+    private UUID organizationId;
     private UUID userId;
-    private String projectRole;
-    private List<String> permissions;
-    private Instant updatedAt;
+    private String email;
+    private String role;
+    private String status;
 }

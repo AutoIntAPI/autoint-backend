@@ -1,9 +1,8 @@
 package io.autoint.model.entity;
 
-import io.autoint.enums.ProjectRole;
-import jakarta.persistence.CollectionTable;
+import io.autoint.enums.OrgMemberStatus;
+import io.autoint.enums.OrgRole;
 import jakarta.persistence.Column;
-import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -16,11 +15,8 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 import java.time.Instant;
-import java.util.ArrayList;
-import java.util.List;
 import java.util.UUID;
 import org.hibernate.annotations.CreationTimestamp;
-import org.hibernate.annotations.UpdateTimestamp;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
@@ -28,51 +24,47 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 @Entity
-@Table(name = "project_memberships", uniqueConstraints = {
-    @UniqueConstraint(columnNames = {"project_id", "user_id"})
+@Table(name = "organization_members", uniqueConstraints = {
+        @UniqueConstraint(columnNames = {"organization_id", "user_id"})
 })
 @Getter
 @Setter
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-public class ProjectMembership {
+public class OrganizationMember {
 
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "project_id", nullable = false)
-    private Project project;
+    @JoinColumn(name = "organization_id", nullable = false)
+    private Organization organization;
 
     @Column(nullable = false)
     private UUID userId;
 
-    // ⚠️ REVIEW LATER: decide whether to always source email from user service instead of storing snapshot.
-    @Column
+    @Column(nullable = false)
     private String email;
 
-    // ⚠️ REVIEW LATER: decide whether to always source fullName from user service instead of storing snapshot.
+    // ⚠️ REVIEW LATER: fullName is stored at invite time. Decide if it should sync with user profile updates.
+    // If a user can have multiple roles in the same org,
+    // the current unique constraint (organization_id, user_id) would prevent that —
+    // it only allows one record per user per org. This needs a decision before moving forward.
     @Column
     private String fullName;
 
+    // review: user may have more than one role in same organization
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
-    private ProjectRole projectRole;
+    private OrgRole role;
 
-    // ⚠️ REVIEW LATER: granular permissions model is not finalized. Align with auth module before expanding usage.
-    @Builder.Default
-    @ElementCollection
-    @CollectionTable(name = "project_membership_permissions", joinColumns = @JoinColumn(name = "project_membership_id"))
-    @Column(name = "permission")
-    private List<String> permissions = new ArrayList<>();
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private OrgMemberStatus status;
 
     @CreationTimestamp
     @Column(nullable = false, updatable = false)
     private Instant joinedAt;
-
-    @UpdateTimestamp
-    @Column(nullable = false)
-    private Instant updatedAt;
 }

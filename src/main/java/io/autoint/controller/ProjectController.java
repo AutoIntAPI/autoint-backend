@@ -14,8 +14,6 @@ import io.autoint.service.RepoService;
 import jakarta.validation.Valid;
 import java.util.List;
 import java.util.UUID;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.annotation.Validated;
@@ -87,10 +85,9 @@ public class ProjectController {
     }
 
     @GetMapping("/projects/{projectId}/repos")
-    public ResponseEntity<Page<ProjectRepoResponse>> listReposByProject(@PathVariable UUID projectId,
-                                                                        Pageable pageable) {
+    public ResponseEntity<List<ProjectRepoResponse>> listReposByProject(@PathVariable UUID projectId) {
         UUID userId = authenticatedUserContextService.getCurrentUserId();
-        return ResponseEntity.ok(repoService.listReposByProject(projectId, userId, pageable));
+        return ResponseEntity.ok(repoService.listReposByProject(projectId, userId));
     }
 
     @DeleteMapping("/projects/{projectId}/repos/{repoId}")
