@@ -41,6 +41,7 @@ public class SecurityConfiguration {
                 .authorizeHttpRequests(
                         req -> req
                                 .requestMatchers("/api/auth/**").permitAll()
+                                .requestMatchers("/api/attachments/**").permitAll()
                                 .anyRequest().authenticated())
                 .sessionManagement(
                         session -> session
