@@ -33,3 +33,5 @@ build/
 .vscode/
 
 out/
+
+PROJECT_SUMMARY.md
