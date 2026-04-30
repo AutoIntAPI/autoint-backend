@@ -1,0 +1,32 @@
+package io.autoint.model.dto.response;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.UUID;
+
+import com.fasterxml.jackson.annotation.JsonProperty;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+
+@Getter
+@Setter
+@NoArgsConstructor
+@AllArgsConstructor
+@Builder
+public class ProjectDetailResponse {
+
+    private UUID id;
+    private UUID organizationId;
+    private String name;
+    private String description;
+    private boolean active;
+    @JsonProperty("isPublic")
+    private boolean isPublic;
+    private List<ProjectMemberSummaryResponse> members;
+    private UUID createdBy;
+    private Instant createdAt;
+    private Instant updatedAt;
+}
