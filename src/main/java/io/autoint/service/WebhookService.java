@@ -68,8 +68,8 @@ public class WebhookService {
         Integer prNumber = extractJsonIntField(rawBody, "number");
         String prTitle = extractNestedJsonStringField(rawBody, "pull_request", "title");
         String author = extractNestedNestedStringField(rawBody, "pull_request", "user", "login");
-        String sourceBranch = extractNestedJsonStringField(rawBody, "pull_request", "head", "ref");
-        String targetBranch = extractNestedJsonStringField(rawBody, "pull_request", "base", "ref");
+        String sourceBranch = extractNestedNestedStringField(rawBody, "pull_request", "head", "ref");
+        String targetBranch = extractNestedNestedStringField(rawBody, "pull_request", "base", "ref");
 
         if (prNumber == null || prTitle == null) {
             log.warn("GitHub PR event missing required fields — skipping.");
