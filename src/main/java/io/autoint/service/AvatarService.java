@@ -1,5 +1,15 @@
 package io.autoint.service;
 
+import io.autoint.exception.AvatarNotFoundException;
+import io.autoint.exception.UserNotFoundException;
+import io.autoint.model.dto.response.AvatarUploadResponse;
+import io.autoint.model.entity.User;
+import io.autoint.repository.UserRepository;
+import java.io.IOException;
+import java.util.Set;
+import java.util.UUID;
+import org.springframework.stereotype.Service;
+import org.springframework.web.multipart.MultipartFile;
 import java.io.IOException;
 import java.net.URI;
 import java.util.Set;
