@@ -71,6 +71,10 @@ public class OrganizationMemberService {
             throw new MemberAlreadyInOrganizationException("User is already a member of this organization.");
         }
 
+        if (req.getRole() == OrgRole.ORG_OWNER) {
+            throw new ForbiddenActionException("An organization can only have one owner. Transfer ownership instead.");
+        }
+
         OrganizationMember member = OrganizationMember.builder()
             .organization(organization)
             .userId(targetUser.getId())
@@ -92,6 +96,10 @@ public class OrganizationMemberService {
                                                              UpdateOrganizationMemberRoleRequest req) {
         OrganizationMember callerMember = assertOrgAdminOrOwner(orgId, callerId);
         OrganizationMember targetMember = findMember(orgId, targetUserId);
+
+        if (req.getRole() == OrgRole.ORG_OWNER) {
+            throw new ForbiddenActionException("Cannot promote a member to owner. An organization can only have one owner.");
+        }
 
         if (callerId.equals(targetUserId)
             && callerMember.getRole() == OrgRole.ORG_OWNER

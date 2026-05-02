@@ -1,6 +1,10 @@
 package io.autoint.model.entity;
 
 import io.autoint.enums.RepoProvider;
+import io.autoint.enums.RepoStatus;
+import io.autoint.enums.Severity;
+import io.autoint.enums.WebhookStatus;
+import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -38,23 +42,63 @@ public class Repo {
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
 
+    @Column(name = "organization_id", nullable = false)
+    private UUID organizationId;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private RepoProvider provider;
 
-    @Column(name = "organization_id", nullable = false)
-    private UUID organizationId;
+    @Column(nullable = false)
+    private String name;
 
     @Column(name = "full_name", nullable = false)
     private String fullName;
 
-    // revise -> 3 new branches or one branch
     @Column(nullable = false)
-    private String defaultBranch;
+    private String repositoryUrl;
 
-    // ⚠️ REVIEW LATER: secret storage strategy is not decided. This stores only a reference, never a raw token.
+    @Builder.Default
+    @Column(nullable = false)
+    private String defaultBranch = "main";
+
+    // ⚠️ REVIEW LATER: encryption at rest for accessToken not yet decided — stored as plain string for now
     @Column
-    private String accessTokenRef;
+    private String accessToken;
+
+    @Column(nullable = false)
+    private String webhookSecret;
+
+    @Column(nullable = false)
+    private String webhookUrl;
+
+    @Builder.Default
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private WebhookStatus webhookStatus = WebhookStatus.ACTIVE;
+
+    @Builder.Default
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private RepoStatus status = RepoStatus.CONNECTED;
+
+    @Builder.Default
+    @Column(nullable = false)
+    private boolean autoAnalyze = true;
+
+    @Enumerated(EnumType.STRING)
+    @Column
+    private Severity severityThreshold;
+
+    // ⚠️ REVIEW LATER: requiredApprovals is an approval gate count — type is Integer to allow null (not configured)
+    @Column
+    private Integer requiredApprovals;
+
+    @Column
+    private Instant lastAnalyzedAt;
+
+    @Column(nullable = false)
+    private UUID connectedBy;
 
     @CreationTimestamp
     @Column(nullable = false, updatable = false)
@@ -68,4 +112,8 @@ public class Repo {
     @Builder.Default
     @OneToMany(mappedBy = "repo")
     private List<ProjectRepo> projectRepos = new ArrayList<>();
+
+    @Builder.Default
+    @OneToMany(mappedBy = "repo", cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<PullRequest> pullRequests = new ArrayList<>();
 }

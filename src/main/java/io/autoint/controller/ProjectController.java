@@ -4,20 +4,16 @@ import io.autoint.model.dto.request.CreateProjectRequest;
 import io.autoint.model.dto.request.DeleteProjectRequest;
 import io.autoint.model.dto.request.ProjectListParams;
 import io.autoint.model.dto.request.UpdateProjectRequest;
-import io.autoint.model.dto.request.AddRepoToProjectRequest;
 import io.autoint.model.dto.response.ProjectDetailResponse;
-import io.autoint.model.dto.response.ProjectRepoResponse;
 import io.autoint.model.dto.response.ProjectSummaryResponse;
 import io.autoint.security.context.AuthenticatedUserContextService;
 import io.autoint.service.ProjectService;
-import io.autoint.service.RepoService;
 import jakarta.validation.Valid;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.annotation.Validated;
-import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -31,14 +27,11 @@ import org.springframework.web.bind.annotation.RestController;
 public class ProjectController {
 
     private final ProjectService projectService;
-    private final RepoService repoService;
     private final AuthenticatedUserContextService authenticatedUserContextService;
 
     public ProjectController(ProjectService projectService,
-                             RepoService repoService,
                              AuthenticatedUserContextService authenticatedUserContextService) {
         this.projectService = projectService;
-        this.repoService = repoService;
         this.authenticatedUserContextService = authenticatedUserContextService;
     }
 
@@ -74,27 +67,6 @@ public class ProjectController {
                                               @Valid @RequestBody DeleteProjectRequest request) {
         UUID userId = authenticatedUserContextService.getCurrentUserId();
         projectService.deleteProject(projectId, userId, request);
-        return ResponseEntity.noContent().build();
-    }
-
-    @PostMapping("/projects/{projectId}/repos")
-    public ResponseEntity<ProjectRepoResponse> linkRepoToProject(@PathVariable UUID projectId,
-                                                                 @Valid @RequestBody AddRepoToProjectRequest request) {
-        UUID userId = authenticatedUserContextService.getCurrentUserId();
-        return ResponseEntity.status(HttpStatus.CREATED).body(repoService.linkRepoToProject(projectId, userId, request));
-    }
-
-    @GetMapping("/projects/{projectId}/repos")
-    public ResponseEntity<List<ProjectRepoResponse>> listReposByProject(@PathVariable UUID projectId) {
-        UUID userId = authenticatedUserContextService.getCurrentUserId();
-        return ResponseEntity.ok(repoService.listReposByProject(projectId, userId));
-    }
-
-    @DeleteMapping("/projects/{projectId}/repos/{repoId}")
-    public ResponseEntity<Void> unlinkRepoFromProject(@PathVariable UUID projectId,
-                                                      @PathVariable UUID repoId) {
-        UUID userId = authenticatedUserContextService.getCurrentUserId();
-        repoService.unlinkRepoFromProject(projectId, repoId, userId);
         return ResponseEntity.noContent().build();
     }
 }
