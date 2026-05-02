@@ -3,6 +3,8 @@ package io.autoint.exception;
 import jakarta.servlet.http.HttpServletRequest;
 import java.time.LocalDateTime;
 import java.util.stream.Collectors;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import java.time.LocalDateTime;
 import java.util.stream.Collectors;
 
@@ -39,25 +41,25 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(InvitationNotFoundException.class)
     public ResponseEntity<ErrorResponse> handleInvitationNotFound(InvitationNotFoundException ex,
-            HttpServletRequest request) {
+                                                                  HttpServletRequest request) {
         return buildResponse(HttpStatus.NOT_FOUND, ex.getMessage(), request);
     }
 
     @ExceptionHandler(InvitationExpiredException.class)
     public ResponseEntity<ErrorResponse> handleInvitationExpired(InvitationExpiredException ex,
-            HttpServletRequest request) {
+                                                                 HttpServletRequest request) {
         return buildResponse(HttpStatus.BAD_REQUEST, ex.getMessage(), request);
     }
 
     @ExceptionHandler(InvitationAlreadyExistsException.class)
     public ResponseEntity<ErrorResponse> handleInvitationExists(InvitationAlreadyExistsException ex,
-            HttpServletRequest request) {
+                                                                HttpServletRequest request) {
         return buildResponse(HttpStatus.CONFLICT, ex.getMessage(), request);
     }
 
     @ExceptionHandler(InvalidPasswordException.class)
     public ResponseEntity<ErrorResponse> handleInvalidPassword(InvalidPasswordException ex,
-            HttpServletRequest request) {
+                                                               HttpServletRequest request) {
         return buildResponse(HttpStatus.BAD_REQUEST, ex.getMessage(), request);
     }
 
@@ -68,8 +70,14 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(AvatarNotFoundException.class)
     public ResponseEntity<ErrorResponse> handleAvatarNotFound(AvatarNotFoundException ex,
-            HttpServletRequest request) {
+                                                              HttpServletRequest request) {
         return buildResponse(HttpStatus.NOT_FOUND, ex.getMessage(), request);
+    }
+
+    @ExceptionHandler(IllegalArgumentException.class)
+    public ResponseEntity<ErrorResponse> handleBadRequest(IllegalArgumentException ex,
+                                                          HttpServletRequest request) {
+        return buildResponse(HttpStatus.BAD_REQUEST, ex.getMessage(), request);
     }
 
     @ExceptionHandler(OrganizationNotFoundException.class)
@@ -144,15 +152,10 @@ public class GlobalExceptionHandler {
         return buildResponse(HttpStatus.FORBIDDEN, ex.getMessage(), request);
     }
 
-    @ExceptionHandler(IllegalArgumentException.class)
-    public ResponseEntity<ErrorResponse> handleBadRequest(IllegalArgumentException ex,
-            HttpServletRequest request) {
-        return buildResponse(HttpStatus.BAD_REQUEST, ex.getMessage(), request);
-    }
 
     @ExceptionHandler(MaxUploadSizeExceededException.class)
     public ResponseEntity<ErrorResponse> handleMaxUploadSizeExceeded(MaxUploadSizeExceededException ex,
-            HttpServletRequest request) {
+                                                                     HttpServletRequest request) {
         return buildResponse(HttpStatus.PAYLOAD_TOO_LARGE, "Avatar file exceeds 5MB limit.", request);
     }
 

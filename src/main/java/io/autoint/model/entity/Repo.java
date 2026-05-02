@@ -53,7 +53,6 @@ public class Repo {
     private String defaultBranch;
 
     // ⚠️ REVIEW LATER: secret storage strategy is not decided. This stores only a reference, never a raw token.
-    // check to remove
     @Column
     private String accessTokenRef;
 
