@@ -14,7 +14,7 @@ import io.autoint.enums.OrgRole;
 import io.autoint.enums.ProjectRole;
 import io.autoint.enums.RepoProvider;
 import io.autoint.model.dto.request.AddOrganizationMemberRequest;
-import io.autoint.model.dto.request.AddRepoToProjectRequest;
+import io.autoint.model.dto.request.ConnectRepoRequest;
 import io.autoint.model.dto.request.CreateOrganizationRequest;
 import io.autoint.model.dto.request.CreateProjectRequest;
 import io.autoint.model.dto.request.DeleteOrganizationRequest;
@@ -52,6 +52,8 @@ import org.springframework.test.web.servlet.MvcResult;
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 class OrganizationProjectRepoIntegrationTest {
+
+        private static final String TEST_ACCESS_TOKEN = "test-token";
 
     @Autowired
     private MockMvc mockMvc;
@@ -1063,20 +1065,20 @@ class OrganizationProjectRepoIntegrationTest {
                         .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(
-                                AddRepoToProjectRequest.builder()
+                                ConnectRepoRequest.builder()
                                         .provider(RepoProvider.GITHUB)
-                                        .fullName("octo/repo")
+                                        .repositoryUrl(repoUrl(RepoProvider.GITHUB, "octo/repo"))
+                                        .accessToken(TEST_ACCESS_TOKEN)
                                         .defaultBranch("main")
                                         .build())))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.id").exists())
-                .andExpect(jsonPath("$.repoId").exists())
-                .andExpect(jsonPath("$.projectId").value(projectId.toString()))
+                .andExpect(jsonPath("$.repositoryId").exists())
+                .andExpect(jsonPath("$.name").exists())
                 .andExpect(jsonPath("$.provider").value("GITHUB"))
-                .andExpect(jsonPath("$.fullName").value("octo/repo"))
-                .andExpect(jsonPath("$.defaultBranch").value("main"))
-                .andExpect(jsonPath("$.linkedBy").exists())
-                .andExpect(jsonPath("$.linkedAt").exists());
+                .andExpect(jsonPath("$.webhookUrl").exists())
+                .andExpect(jsonPath("$.webhookSecret").exists())
+                .andExpect(jsonPath("$.status").exists())
+                .andExpect(jsonPath("$.createdAt").exists());
     }
 
     @Test
@@ -1093,16 +1095,17 @@ class OrganizationProjectRepoIntegrationTest {
                         .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(
-                                AddRepoToProjectRequest.builder()
+                                ConnectRepoRequest.builder()
                                         .provider(RepoProvider.GITHUB)
-                                        .fullName("shared/repo")
+                                        .repositoryUrl(repoUrl(RepoProvider.GITHUB, "shared/repo"))
+                                        .accessToken(TEST_ACCESS_TOKEN)
                                         .defaultBranch("main")
                                         .build())))
                 .andExpect(status().isCreated())
                 .andReturn();
 
         JsonNode json = objectMapper.readTree(result.getResponse().getContentAsString());
-        UUID secondLinkRepoId = UUID.fromString(json.get("repoId").asText());
+        UUID secondLinkRepoId = UUID.fromString(json.get("repositoryId").asText());
 
         assert repoId.equals(secondLinkRepoId) : "Same repo entity should be reused";
     }
@@ -1120,9 +1123,10 @@ class OrganizationProjectRepoIntegrationTest {
                         .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(
-                                AddRepoToProjectRequest.builder()
+                                ConnectRepoRequest.builder()
                                         .provider(RepoProvider.GITHUB)
-                                        .fullName("octo/repo")
+                                        .repositoryUrl(repoUrl(RepoProvider.GITHUB, "octo/repo"))
+                                        .accessToken(TEST_ACCESS_TOKEN)
                                         .defaultBranch("main")
                                         .build())))
                 .andExpect(status().isConflict());
@@ -1144,16 +1148,17 @@ class OrganizationProjectRepoIntegrationTest {
                         .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(
-                                AddRepoToProjectRequest.builder()
+                                ConnectRepoRequest.builder()
                                         .provider(RepoProvider.GITHUB)
-                                        .fullName("shared/repo")
+                                        .repositoryUrl(repoUrl(RepoProvider.GITHUB, "shared/repo"))
+                                        .accessToken(TEST_ACCESS_TOKEN)
                                         .defaultBranch("main")
                                         .build())))
                 .andExpect(status().isForbidden());
     }
 
     @Test
-    @DisplayName("REPO-05: Link repo with invalid fullName format returns 400")
+    @DisplayName("REPO-05: Link repo with invalid repositoryUrl returns 400")
     void shouldRejectRepoWithInvalidFullName() throws Exception {
         String token = registerAndLogin("owner", "password");
         UUID orgId = createOrganization(token, "Org", null);
@@ -1163,9 +1168,10 @@ class OrganizationProjectRepoIntegrationTest {
                         .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(
-                                AddRepoToProjectRequest.builder()
+                                ConnectRepoRequest.builder()
                                         .provider(RepoProvider.GITHUB)
-                                        .fullName("invalidformat")
+                                        .repositoryUrl("not-a-url")
+                                        .accessToken(TEST_ACCESS_TOKEN)
                                         .build())))
                 .andExpect(status().isBadRequest());
     }
@@ -1180,7 +1186,7 @@ class OrganizationProjectRepoIntegrationTest {
         mockMvc.perform(post("/projects/{projectId}/repos", projectId)
                         .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"fullName\": \"owner/repo\"}"))
+                        .content("{\"repositoryUrl\": \"https://github.com/owner/repo\", \"accessToken\": \"test-token\"}"))
                 .andExpect(status().isBadRequest());
     }
 
@@ -1194,7 +1200,7 @@ class OrganizationProjectRepoIntegrationTest {
         mockMvc.perform(post("/projects/{projectId}/repos", projectId)
                         .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"provider\": \"GITHUB\"}"))
+                        .content("{\"provider\": \"GITHUB\", \"accessToken\": \"test-token\"}"))
                 .andExpect(status().isBadRequest());
     }
 
@@ -1464,7 +1470,48 @@ class OrganizationProjectRepoIntegrationTest {
     }
 
     @Test
-    @DisplayName("MEM-12: Cannot remove the last organization owner")
+    @DisplayName("MEM-12: Cannot add a member with ORG_OWNER role — org can only have one owner")
+    // ⚠️ REVIEW LATER: single-owner constraint may change once roles are finalised
+    void shouldRejectAddingMemberWithOwnerRole() throws Exception {
+        String ownerToken = registerAndLogin("owner", "password");
+        registerAndLogin("target", "password");
+        String targetEmail = getEmailForUser("target");
+        UUID orgId = createOrganization(ownerToken, "Org", null);
+
+        mockMvc.perform(post("/organizations/{orgId}/members", orgId)
+                        .header("Authorization", "Bearer " + ownerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(
+                                AddOrganizationMemberRequest.builder()
+                                        .email(targetEmail)
+                                        .role(OrgRole.ORG_OWNER)
+                                        .build())))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @DisplayName("MEM-13: Cannot promote a member to ORG_OWNER via role update")
+    // ⚠️ REVIEW LATER: single-owner constraint may change once roles are finalised
+    void shouldRejectPromotingMemberToOwner() throws Exception {
+        String ownerToken = registerAndLogin("owner", "password");
+        registerAndLogin("dev", "password");
+        String devEmail = getEmailForUser("dev");
+        UUID orgId = createOrganization(ownerToken, "Org", null);
+        addOrgMember(ownerToken, orgId, devEmail, OrgRole.DEVELOPER);
+        UUID devUserId = getMemberUserId(ownerToken, orgId, devEmail);
+
+        mockMvc.perform(put("/organizations/{orgId}/members/{userId}", orgId, devUserId)
+                        .header("Authorization", "Bearer " + ownerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(
+                                UpdateOrganizationMemberRoleRequest.builder()
+                                        .role(OrgRole.ORG_OWNER)
+                                        .build())))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @DisplayName("MEM-15: Cannot remove the last organization owner")
         // ⚠️ REVIEW LATER: owner-removal protection may change once roles are finalised
     void shouldRejectRemovalOfLastOrganizationOwner() throws Exception {
         String ownerToken = registerAndLogin("owner", "password");
@@ -1477,7 +1524,7 @@ class OrganizationProjectRepoIntegrationTest {
     }
 
     @Test
-    @DisplayName("MEM-13: Owner cannot downgrade their own role")
+    @DisplayName("MEM-16: Owner cannot downgrade their own role")
         // ⚠️ REVIEW LATER: role self-demotion rules may change once roles are finalised
     void shouldRejectOwnerDowngradingOwnRole() throws Exception {
         String ownerToken = registerAndLogin("owner", "password");
@@ -1503,9 +1550,10 @@ class OrganizationProjectRepoIntegrationTest {
                         .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(
-                                AddRepoToProjectRequest.builder()
+                                ConnectRepoRequest.builder()
                                         .provider(RepoProvider.GITHUB)
-                                        .fullName("owner/repo")
+                                        .repositoryUrl(repoUrl(RepoProvider.GITHUB, "owner/repo"))
+                                        .accessToken(TEST_ACCESS_TOKEN)
                                         .defaultBranch("main")
                                         .build())))
                 .andExpect(status().isNotFound());
@@ -1607,16 +1655,22 @@ class OrganizationProjectRepoIntegrationTest {
                         .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(
-                                AddRepoToProjectRequest.builder()
+                                ConnectRepoRequest.builder()
                                         .provider(provider)
-                                        .fullName(fullName)
+                                        .repositoryUrl(repoUrl(provider, fullName))
+                                        .accessToken(TEST_ACCESS_TOKEN)
                                         .defaultBranch(defaultBranch)
                                         .build())))
                 .andExpect(status().isCreated())
                 .andReturn();
 
         return UUID.fromString(objectMapper.readTree(
-                result.getResponse().getContentAsString()).get("repoId").asText());
+                result.getResponse().getContentAsString()).get("repositoryId").asText());
+    }
+
+    private String repoUrl(RepoProvider provider, String fullName) {
+        String baseUrl = provider == RepoProvider.GITLAB ? "https://gitlab.com/" : "https://github.com/";
+        return baseUrl + fullName;
     }
 
     private UUID addOrgMember(String token, UUID orgId, String email, OrgRole role) throws Exception {

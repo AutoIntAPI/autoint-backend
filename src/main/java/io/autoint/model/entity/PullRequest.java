@@ -44,8 +44,8 @@ public class PullRequest {
     private UUID id;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "connected_repo_id", nullable = false)
-    private ConnectedRepo connectedRepo;
+    @JoinColumn(name = "repo_id", nullable = false)
+    private Repo repo;
 
     @Column(nullable = false)
     private Integer prNumber;

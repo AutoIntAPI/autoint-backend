@@ -4,12 +4,12 @@ import io.autoint.enums.AnalysisStatus;
 import io.autoint.enums.PRStatus;
 import io.autoint.enums.RepoProvider;
 import io.autoint.event.WebhookReceivedEvent;
-import io.autoint.exception.ConnectedRepoNotFoundException;
 import io.autoint.exception.InvalidWebhookSignatureException;
-import io.autoint.model.entity.ConnectedRepo;
+import io.autoint.exception.RepoNotFoundException;
 import io.autoint.model.entity.PullRequest;
-import io.autoint.repository.ConnectedRepoRepository;
+import io.autoint.model.entity.Repo;
 import io.autoint.repository.PullRequestRepository;
+import io.autoint.repository.RepoRepository;
 import java.nio.charset.StandardCharsets;
 import java.security.InvalidKeyException;
 import java.security.MessageDigest;
@@ -28,14 +28,14 @@ public class WebhookService {
 
     private static final String HMAC_SHA256 = "HmacSHA256";
 
-    private final ConnectedRepoRepository connectedRepoRepository;
+    private final RepoRepository repoRepository;
     private final PullRequestRepository pullRequestRepository;
     private final ApplicationEventPublisher eventPublisher;
 
-    public WebhookService(ConnectedRepoRepository connectedRepoRepository,
+    public WebhookService(RepoRepository repoRepository,
                           PullRequestRepository pullRequestRepository,
                           ApplicationEventPublisher eventPublisher) {
-        this.connectedRepoRepository = connectedRepoRepository;
+        this.repoRepository = repoRepository;
         this.pullRequestRepository = pullRequestRepository;
         this.eventPublisher = eventPublisher;
     }
@@ -49,10 +49,8 @@ public class WebhookService {
         // Resolve repo from payload before signature check requires knowing the repo secret.
         // Strategy: extract fullName from payload, look up repo, then validate signature.
         String fullName = extractGitHubFullName(rawBody);
-        ConnectedRepo repo = connectedRepoRepository.findAll().stream()
-            .filter(r -> r.getProvider() == RepoProvider.GITHUB && r.getFullName().equals(fullName))
-            .findFirst()
-            .orElseThrow(() -> new ConnectedRepoNotFoundException(
+        Repo repo = repoRepository.findByProviderAndFullName(RepoProvider.GITHUB, fullName)
+            .orElseThrow(() -> new RepoNotFoundException(
                 "No connected GitHub repository found for: " + fullName));
 
         if (!validateGitHubSignature(rawBody, signatureHeader, repo.getWebhookSecret())) {
@@ -97,10 +95,8 @@ public class WebhookService {
         }
 
         String fullName = extractGitLabFullName(rawBody);
-        ConnectedRepo repo = connectedRepoRepository.findAll().stream()
-            .filter(r -> r.getProvider() == RepoProvider.GITLAB && r.getFullName().equals(fullName))
-            .findFirst()
-            .orElseThrow(() -> new ConnectedRepoNotFoundException(
+        Repo repo = repoRepository.findByProviderAndFullName(RepoProvider.GITLAB, fullName)
+            .orElseThrow(() -> new RepoNotFoundException(
                 "No connected GitLab repository found for: " + fullName));
 
         if (!validateGitLabToken(tokenHeader, repo.getWebhookSecret())) {
@@ -168,15 +164,15 @@ public class WebhookService {
 
     // ── private helpers ───────────────────────────────────────────────────────
 
-    private void upsertPullRequest(ConnectedRepo repo, int prNumber, String title,
+    private void upsertPullRequest(Repo repo, int prNumber, String title,
                                    String author, String sourceBranch, String targetBranch,
                                    PRStatus status) {
         PullRequest pr = pullRequestRepository
-            .findByConnectedRepoId(repo.getId()).stream()
+            .findByRepoId(repo.getId()).stream()
             .filter(p -> p.getPrNumber() == prNumber)
             .findFirst()
             .orElseGet(() -> PullRequest.builder()
-                .connectedRepo(repo)
+                .repo(repo)
                 .prNumber(prNumber)
                 .analysisStatus(AnalysisStatus.PENDING)
                 .build());
