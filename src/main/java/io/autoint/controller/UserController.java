@@ -76,8 +76,9 @@ public class UserController {
 
     @GetMapping
     public ResponseEntity<List<UserSummaryResponse>> listUsers(@Valid @ModelAttribute ListUsersParams params) {
+        UUID userId = authenticatedUserContextService.getCurrentUserId();
         UUID orgId = authenticatedUserContextService.getCurrentOrganizationId();
-        return ResponseEntity.ok(userService.listUsers(orgId, params));
+        return ResponseEntity.ok(userService.listUsers(userId, orgId, params));
     }
 
     @GetMapping("/{userId}")
@@ -90,13 +91,6 @@ public class UserController {
     public ResponseEntity<UserResponse> createUser(@Valid @RequestBody CreateUserRequest request) {
         UUID adminId = authenticatedUserContextService.getCurrentUserId();
         return ResponseEntity.status(HttpStatus.CREATED).body(userService.createUser(adminId, request));
-    }
-
-    @PatchMapping("/{userId}")
-    public ResponseEntity<UserResponse> updateUser(@PathVariable UUID userId,
-            @Valid @RequestBody UpdateUserRequest request) {
-        UUID adminId = authenticatedUserContextService.getCurrentUserId();
-        return ResponseEntity.ok(userService.updateUser(adminId, userId, request));
     }
 
     @PostMapping("/{userId}/deactivate")

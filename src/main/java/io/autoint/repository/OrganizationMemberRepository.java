@@ -21,4 +21,9 @@ public interface OrganizationMemberRepository extends JpaRepository<Organization
 
     @Query("SELECT m.role FROM OrganizationMember m WHERE m.organization.id = :orgId AND m.userId = :userId")
     Optional<OrgRole> findRoleByOrgIdAndUserId(@Param("orgId") UUID orgId, @Param("userId") UUID userId);
+    @Query("SELECT m.organization.id FROM OrganizationMember m WHERE m.user.id = :userId")
+    List<UUID> findOrganizationIdsByUserId(@Param("userId") UUID userId);
+
+    @Query("SELECT COUNT(m) > 0 FROM OrganizationMember m WHERE m.organization.id IN :organizationIds AND m.user.id = :userId")
+    boolean existsByOrganizationIdInAndUserId(@Param("organizationIds") List<UUID> organizationIds, @Param("userId") UUID userId);
 }

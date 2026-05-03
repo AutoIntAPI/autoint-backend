@@ -15,6 +15,7 @@ import io.autoint.repository.RepoRepository;
 import io.autoint.repository.UserRepository;
 import io.autoint.util.RoleHierarchyUtils;
 import java.util.Arrays;
+import java.util.List;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 
@@ -42,6 +43,30 @@ public class AuthorizationService {
         this.userRepo = userRepo;
     }
 
+    // ── Identity ────────────────────────────────────────────────────────
+
+    /**
+     * Throws ForbiddenActionException if the authenticated user's ID
+     * does not match the given targetUserId.
+     * System admins bypass this check.
+     */
+    public void requireSelf(UUID targetUserId, UUID callerId) {
+        if (isSystemAdmin(callerId)) {
+            return;
+        }
+        if (!callerId.equals(targetUserId)) {
+            throw new ForbiddenActionException("You are not allowed to perform this action on another user.");
+        }
+    }
+
+    /**
+     * Returns true if the authenticated user's ID matches the given targetUserId.
+     * System admins always return true.
+     */
+    public boolean isSelf(UUID targetUserId, UUID callerId) {
+        return isSystemAdmin(callerId) || callerId.equals(targetUserId);
+    }
+
     // ── System Admin ────────────────────────────────────────────────────
 
     /**
@@ -51,6 +76,15 @@ public class AuthorizationService {
         return userRepo.findById(userId)
             .map(u -> u.getRoles() != null && u.getRoles().contains(UserRoleName.ADMIN))
             .orElse(false);
+    }
+    
+    /**
+     * Throws ForbiddenActionException if the user is not a system admin.
+     */
+    public void requireSystemAdmin(UUID userId) {
+        if (!isSystemAdmin(userId)) {
+            throw new ForbiddenActionException("This action requires system administrator privileges.");
+        }
     }
 
     // ── Org-level ───────────────────────────────────────────────────────
@@ -94,6 +128,53 @@ public class AuthorizationService {
         requireOrgRole(orgId, userId, OrgRole.ORG_OWNER);
     }
 
+
+    /**
+     * Throws ForbiddenActionException if both users are not members of the same
+     * organization.
+     * System admins bypass this check.
+     */
+    public void requireSameOrganization(UUID callerId, UUID targetUserId) {
+        if (isSystemAdmin(callerId)) {
+            return;
+        }
+
+        List<UUID> callerOrgIds = orgMemberRepo.findOrganizationIdsByUserId(callerId);
+
+        if (callerOrgIds.isEmpty()) {
+            throw new ForbiddenActionException("You are not a member of any organization.");
+        }
+
+        boolean shareOrg = orgMemberRepo.existsByOrganizationIdInAndUserId(callerOrgIds, targetUserId);
+
+        if (!shareOrg) {
+            throw new ForbiddenActionException("You and the target user do not share a common organization.");
+        }
+    }
+
+    /**
+     * Throws ForbiddenActionException if the target user is not a member of the
+     * given organization.
+     * System admins bypass this check.
+     */
+    public void requireUserInOrg(UUID orgId, UUID targetUserId) {
+        if (isSystemAdmin(targetUserId)) {
+            return;
+        }
+        if (!orgMemberRepo.existsByOrganizationIdAndUserId(orgId, targetUserId)) {
+            throw new ForbiddenActionException("The target user is not a member of this organization.");
+        }
+    }
+
+    /**
+     * Throws ForbiddenActionException if caller and target are not both members
+     * of the given specific organization.
+     * System admins bypass this check.
+     */
+    public void requireBothInOrg(UUID orgId, UUID callerId, UUID targetUserId) {
+        requireOrgMembership(orgId, callerId);
+        requireUserInOrg(orgId, targetUserId);
+    }
     // ── Project-level ───────────────────────────────────────────────────
 
     /**
