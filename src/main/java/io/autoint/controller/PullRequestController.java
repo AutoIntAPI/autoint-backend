@@ -42,8 +42,9 @@ public class PullRequestController {
     }
 
     @PreAuthorize("hasRole('USER')")
-    @GetMapping("/repositories/{repositoryId}/pull-requests")
+    @GetMapping("/projects/{projectId}/repos/{repositoryId}/pull-requests")
     public ResponseEntity<List<PullRequestSummaryResponse>> listPullRequests(
+            @PathVariable UUID projectId,
             @PathVariable UUID repositoryId,
             @Valid @ModelAttribute PRListParams params) {
         UUID userId = authenticatedUserContextService.getCurrentUserId();

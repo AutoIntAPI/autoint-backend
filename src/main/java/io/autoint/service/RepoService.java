@@ -37,6 +37,7 @@ import io.autoint.model.dto.response.RepoDetailResponse;
 import io.autoint.model.dto.response.RepoSettingsResponse;
 import io.autoint.model.dto.response.RepoSummaryResponse;
 import io.autoint.model.entity.OrganizationMember;
+import io.autoint.model.entity.PullRequest;
 import io.autoint.model.entity.Project;
 import io.autoint.model.entity.ProjectRepo;
 import io.autoint.model.entity.Repo;
@@ -151,6 +152,8 @@ public class RepoService {
                 .linkedBy(callerId)
                 .linkedAt(Instant.now())
                 .build());
+
+        syncOpenPullRequests(saved);
 
         // ⚠️ REVIEW LATER: webhook_installation, initial_dependency_scan, send_repo_connected_notification not yet implemented
         eventPublisher.publishEvent(new RepoConnectedEvent(saved.getId(), orgId, callerId, saved.getProvider()));
@@ -284,6 +287,48 @@ public class RepoService {
                 (String) body.get("full_name"),
                 (String) body.get("default_branch"),
                 (String) body.get("html_url"));
+    }
+
+    private record GitHubPRInfo(int number, String title, String author,
+                               String sourceBranch, String targetBranch) {}
+
+    @SuppressWarnings("unchecked")
+    private void syncOpenPullRequests(Repo repo) {
+        try {
+            List<Map<String, Object>> prs = githubRestClient.get()
+                    .uri("/repos/" + repo.getFullName() + "/pulls?state=open&per_page=100")
+                    .header("Authorization", "Bearer " + repo.getAccessToken())
+                    .retrieve()
+                    .body(new ParameterizedTypeReference<>() {});
+
+            if (prs == null) return;
+
+            for (Map<String, Object> pr : prs) {
+                int prNumber = (Integer) pr.get("number");
+                if (pullRequestRepository.existsByRepoIdAndPrNumber(repo.getId(), prNumber)) continue;
+
+                String title  = (String) pr.get("title");
+                Map<String, Object> user = (Map<String, Object>) pr.get("user");
+                String author = user != null ? (String) user.get("login") : "unknown";
+                Map<String, Object> head = (Map<String, Object>) pr.get("head");
+                Map<String, Object> base = (Map<String, Object>) pr.get("base");
+                String sourceBranch = head != null ? (String) head.get("ref") : "";
+                String targetBranch = base != null ? (String) base.get("ref") : "";
+
+                pullRequestRepository.save(PullRequest.builder()
+                        .repo(repo)
+                        .prNumber(prNumber)
+                        .title(title != null ? title : "")
+                        .author(author)
+                        .sourceBranch(sourceBranch != null ? sourceBranch : "")
+                        .targetBranch(targetBranch != null ? targetBranch : "")
+                        .status(io.autoint.enums.PRStatus.OPEN)
+                        .analysisStatus(io.autoint.enums.AnalysisStatus.PENDING)
+                        .build());
+            }
+        } catch (Exception e) {
+            log.warn("Initial PR sync failed for repo {}: {}", repo.getFullName(), e.getMessage());
+        }
     }
 
     // ── Private helpers ───────────────────────────────────────────────────────
