@@ -2,6 +2,14 @@
 
 package io.autoint.service;
 
+import java.util.List;
+import java.util.Set;
+import java.util.UUID;
+
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
 import io.autoint.enums.UserRoleName;
 import io.autoint.enums.UserStatus;
 import io.autoint.exception.ForbiddenActionException;
@@ -25,14 +33,6 @@ import io.autoint.repository.OrganizationRepository;
 import io.autoint.repository.UserPreferencesRepository;
 import io.autoint.repository.UserRepository;
 import io.autoint.security.auth.SessionService;
-
-import java.util.List;
-import java.util.Set;
-import java.util.UUID;
-
-import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class UserService {
@@ -75,6 +75,13 @@ public class UserService {
         }
         if (request.getAvatarUrl() != null) {
             user.setAvatarUrl(request.getAvatarUrl().trim());
+        }
+        if (request.getEmail() != null && !request.getEmail().isBlank()) {
+            // review later email
+            // if (userRepository.existsByEmail(request.getEmail().trim().toLowerCase())) {
+            //     throw new UserAlreadyExistsException("A user with this email already exists.");
+            // }
+            user.setEmail(request.getEmail().trim().toLowerCase());
         }
 
         return toUserResponse(userRepository.save(user));
