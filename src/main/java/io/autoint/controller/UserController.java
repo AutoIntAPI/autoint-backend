@@ -55,6 +55,7 @@ public class UserController {
     }
 
     @PatchMapping("/me")
+    @PreAuthorize("hasRole('USER')")
     public ResponseEntity<UserResponse> updateCurrentUser(@Valid @RequestBody UpdateCurrentUserRequest request) {
         UUID userId = authenticatedUserContextService.getCurrentUserId();
         return ResponseEntity.ok(userService.updateCurrentUser(userId, request));
