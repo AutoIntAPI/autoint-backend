@@ -1,15 +1,8 @@
 package io.autoint.controller;
 
-import io.autoint.model.dto.request.ConnectRepoRequest;
-import io.autoint.model.dto.request.UpdateRepoRequest;
-import io.autoint.model.dto.response.ConnectRepoResponse;
-import io.autoint.model.dto.response.RepoDetailResponse;
-import io.autoint.model.dto.response.RepoSummaryResponse;
-import io.autoint.security.context.AuthenticatedUserContextService;
-import io.autoint.service.RepoService;
-import jakarta.validation.Valid;
 import java.util.List;
 import java.util.UUID;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -22,6 +15,15 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+
+import io.autoint.model.dto.request.ConnectRepoRequest;
+import io.autoint.model.dto.request.UpdateRepoRequest;
+import io.autoint.model.dto.response.ConnectRepoResponse;
+import io.autoint.model.dto.response.RepoDetailResponse;
+import io.autoint.model.dto.response.RepoSummaryResponse;
+import io.autoint.security.context.AuthenticatedUserContextService;
+import io.autoint.service.RepoService;
+import jakarta.validation.Valid;
 
 @RestController
 @Validated
@@ -81,5 +83,12 @@ public class RepoController {
         UUID userId = authenticatedUserContextService.getCurrentUserId();
         repoService.deleteRepo(repoId, projectId, userId, deleteAnalysisHistory);
         return ResponseEntity.noContent().build();
+    }
+
+    @PreAuthorize("hasRole('USER')")
+    @GetMapping("/repos/test-credentials")
+    public ResponseEntity<Boolean> checkRepoCredentials(
+            @Valid @RequestBody ConnectRepoRequest request) {
+        return ResponseEntity.ok(repoService.isValidRepoCredentials(request));
     }
 }
