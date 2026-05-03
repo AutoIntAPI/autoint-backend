@@ -946,7 +946,7 @@ class OrganizationProjectRepoIntegrationTest {
 
     @Test
     @DisplayName("PMEM-02: Update existing project member role (idempotent PUT)")
-        // ⚠️ REVIEW LATER: upgrades CONTRIBUTOR to MAINTAINER — revisit once roles are finalised
+        // ⚠️ REVIEW LATER: upgrades CONTRIBUTOR to MAINTAINER — revisit once roles are finalised TODO
     void shouldUpdateProjectMemberRole() throws Exception {
         String ownerToken = registerAndLogin("owner", "password");
         registerAndLogin("dev", "password");
@@ -965,7 +965,7 @@ class OrganizationProjectRepoIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(
                                 SetProjectMemberRequest.builder()
-                                        .projectRole(ProjectRole.MAINTAINER)
+                                        .projectRole(ProjectRole.PROJECT_ADMIN)
                                         .build())))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.projectRole").value("MAINTAINER"));

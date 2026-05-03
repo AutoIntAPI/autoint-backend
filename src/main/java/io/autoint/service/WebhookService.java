@@ -76,7 +76,7 @@ public class WebhookService {
 
         PRStatus prStatus = switch (action != null ? action : "") {
             case "closed" -> {
-                boolean merged = "true".equals(extractNestedJsonStringField(rawBody, "pull_request", "merged"));
+                boolean merged = extractNestedJsonBooleanField(rawBody, "pull_request", "merged");
                 yield merged ? PRStatus.MERGED : PRStatus.CLOSED;
             }
             default -> PRStatus.OPEN;
@@ -229,6 +229,28 @@ public class WebhookService {
         } catch (NumberFormatException e) {
             return null;
         }
+    }
+
+    private boolean extractJsonBooleanField(String json, String field) {
+        String key = "\"" + field + "\"";
+        int idx = json.indexOf(key);
+        if (idx < 0) return false;
+        int colon = json.indexOf(':', idx + key.length());
+        if (colon < 0) return false;
+        int start = colon + 1;
+        while (start < json.length() && Character.isWhitespace(json.charAt(start))) start++;
+        return json.startsWith("true", start);
+    }
+
+    private boolean extractNestedJsonBooleanField(String json, String parent, String field) {
+        String parentKey = "\"" + parent + "\"";
+        int parentIdx = json.indexOf(parentKey);
+        if (parentIdx < 0) return false;
+        int brace = json.indexOf('{', parentIdx);
+        if (brace < 0) return false;
+        int end = findClosingBrace(json, brace);
+        if (end < 0) return false;
+        return extractJsonBooleanField(json.substring(brace, end + 1), field);
     }
 
     private String extractNestedJsonStringField(String json, String parent, String field) {

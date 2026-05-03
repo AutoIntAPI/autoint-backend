@@ -13,6 +13,7 @@ import io.autoint.model.dto.response.PRCommentResponse;
 import io.autoint.model.dto.response.PullRequestDetailResponse;
 import io.autoint.model.dto.response.PullRequestSummaryResponse;
 import io.autoint.security.context.AuthenticatedUserContextService;
+import io.autoint.security.context.AuthorizationService;
 import io.autoint.service.PullRequestService;
 import jakarta.validation.Valid;
 import java.util.List;
@@ -34,80 +35,91 @@ public class PullRequestController {
 
     private final PullRequestService pullRequestService;
     private final AuthenticatedUserContextService authenticatedUserContextService;
+    private final AuthorizationService authorizationService;
 
     public PullRequestController(PullRequestService pullRequestService,
-                                 AuthenticatedUserContextService authenticatedUserContextService) {
+                                 AuthenticatedUserContextService authenticatedUserContextService,
+                                 AuthorizationService authorizationService) {
         this.pullRequestService = pullRequestService;
         this.authenticatedUserContextService = authenticatedUserContextService;
+        this.authorizationService = authorizationService;
     }
 
-    @PreAuthorize("hasRole('USER')")
+    @PreAuthorize("isAuthenticated()")
     @GetMapping("/projects/{projectId}/repos/{repositoryId}/pull-requests")
     public ResponseEntity<List<PullRequestSummaryResponse>> listPullRequests(
             @PathVariable UUID projectId,
             @PathVariable UUID repositoryId,
             @Valid @ModelAttribute PRListParams params) {
         UUID userId = authenticatedUserContextService.getCurrentUserId();
+        authorizationService.requireRepoAccess(repositoryId, userId);
         return ResponseEntity.ok(pullRequestService.listPullRequests(repositoryId, userId, params));
     }
 
-    @PreAuthorize("hasRole('USER')")
+    @PreAuthorize("isAuthenticated()")
     @GetMapping("/pull-requests/{prId}")
     public ResponseEntity<PullRequestDetailResponse> getPullRequestById(@PathVariable UUID prId) {
         UUID userId = authenticatedUserContextService.getCurrentUserId();
+        authorizationService.requirePRAccess(prId, userId);
         return ResponseEntity.ok(pullRequestService.getPullRequest(prId, userId));
     }
 
-    @PreAuthorize("hasRole('USER')")
+    @PreAuthorize("isAuthenticated()")
     @PostMapping("/pull-requests/{prId}/analyze")
     public ResponseEntity<AnalyzeQueuedResponse> analyzePullRequest(
             @PathVariable UUID prId,
             @RequestBody(required = false) AnalyzePRRequest request) {
         UUID userId = authenticatedUserContextService.getCurrentUserId();
+        authorizationService.requirePRWriteAccess(prId, userId);
         return ResponseEntity.status(HttpStatus.ACCEPTED)
                 .body(pullRequestService.analyzePullRequest(prId, userId, request));
     }
 
-    @PreAuthorize("hasRole('USER')")
+    @PreAuthorize("isAuthenticated()")
     @GetMapping("/pull-requests/{prId}/analysis/status")
     public ResponseEntity<AnalysisStatusResponse> getAnalysisStatus(@PathVariable UUID prId) {
         UUID userId = authenticatedUserContextService.getCurrentUserId();
+        authorizationService.requirePRAccess(prId, userId);
         return ResponseEntity.ok(pullRequestService.getAnalysisStatus(prId, userId));
     }
 
-    @PreAuthorize("hasRole('USER')")
+    @PreAuthorize("isAuthenticated()")
     @PostMapping("/pull-requests/{prId}/approve")
     public ResponseEntity<PRApprovalResponse> approvePullRequest(
             @PathVariable UUID prId,
             @Valid @RequestBody ApprovePRRequest request) {
         UUID userId = authenticatedUserContextService.getCurrentUserId();
+        authorizationService.requirePRWriteAccess(prId, userId);
         return ResponseEntity.ok(pullRequestService.approvePullRequest(prId, userId, request));
     }
 
-    @PreAuthorize("hasRole('USER')")
+    @PreAuthorize("isAuthenticated()")
     @PostMapping("/pull-requests/{prId}/block")
     public ResponseEntity<MessageResponse> blockPullRequest(
             @PathVariable UUID prId,
             @Valid @RequestBody BlockPRRequest request) {
         UUID userId = authenticatedUserContextService.getCurrentUserId();
+        authorizationService.requirePRWriteAccess(prId, userId);
         pullRequestService.blockPullRequest(prId, userId, request);
         return ResponseEntity.ok(MessageResponse.builder().message("Pull request blocked successfully.").build());
     }
 
-    @PreAuthorize("hasRole('USER')")
+    @PreAuthorize("isAuthenticated()")
     @PostMapping("/pull-requests/{prId}/comments")
     public ResponseEntity<PRCommentResponse> addPRComment(
             @PathVariable UUID prId,
             @Valid @RequestBody AddPRCommentRequest request) {
         UUID userId = authenticatedUserContextService.getCurrentUserId();
+        authorizationService.requirePRWriteAccess(prId, userId);
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(pullRequestService.addComment(prId, userId, request));
     }
 
-    @PreAuthorize("hasRole('USER')")
+    @PreAuthorize("isAuthenticated()")
     @GetMapping("/pull-requests/{prId}/comments")
     public ResponseEntity<List<PRCommentResponse>> listPRComments(@PathVariable UUID prId) {
         UUID userId = authenticatedUserContextService.getCurrentUserId();
+        authorizationService.requirePRAccess(prId, userId);
         return ResponseEntity.ok(pullRequestService.listComments(prId, userId));
     }
 }

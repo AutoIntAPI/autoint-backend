@@ -9,4 +9,5 @@ public interface ProjectRepository extends JpaRepository<Project, UUID> {
 
     List<Project> findByOrganizationId(UUID organizationId);
 
+    boolean existsByIdAndOrganization_Id(UUID id, UUID organizationId);
 }

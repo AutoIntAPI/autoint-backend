@@ -1,5 +1,6 @@
 package io.autoint.controller;
 
+import io.autoint.enums.OrgRole;
 import io.autoint.model.dto.request.CreateOrganizationRequest;
 import io.autoint.model.dto.request.DeleteOrganizationRequest;
 import io.autoint.model.dto.request.OrgListParams;
@@ -7,6 +8,7 @@ import io.autoint.model.dto.request.UpdateOrganizationRequest;
 import io.autoint.model.dto.response.OrganizationDetailResponse;
 import io.autoint.model.dto.response.OrganizationSummaryResponse;
 import io.autoint.security.context.AuthenticatedUserContextService;
+import io.autoint.security.context.AuthorizationService;
 import io.autoint.service.OrganizationService;
 import jakarta.validation.Valid;
 import java.util.List;
@@ -30,11 +32,14 @@ public class OrganizationController {
 
     private final OrganizationService organizationService;
     private final AuthenticatedUserContextService authenticatedUserContextService;
+    private final AuthorizationService authorizationService;
 
     public OrganizationController(OrganizationService organizationService,
-                                  AuthenticatedUserContextService authenticatedUserContextService) {
+                                  AuthenticatedUserContextService authenticatedUserContextService,
+                                  AuthorizationService authorizationService) {
         this.organizationService = organizationService;
         this.authenticatedUserContextService = authenticatedUserContextService;
+        this.authorizationService = authorizationService;
     }
 
     @GetMapping
@@ -52,6 +57,7 @@ public class OrganizationController {
     @GetMapping("/{organizationId}")
     public ResponseEntity<OrganizationDetailResponse> getOrganization(@PathVariable UUID organizationId) {
         UUID userId = authenticatedUserContextService.getCurrentUserId();
+        authorizationService.requireOrgMembership(organizationId, userId);
         return ResponseEntity.ok(organizationService.getOrganization(organizationId, userId));
     }
 
@@ -59,6 +65,7 @@ public class OrganizationController {
     public ResponseEntity<OrganizationDetailResponse> updateOrganization(@PathVariable UUID organizationId,
                                                                          @Valid @RequestBody UpdateOrganizationRequest request) {
         UUID userId = authenticatedUserContextService.getCurrentUserId();
+        authorizationService.requireOrgRole(organizationId, userId, OrgRole.ORG_ADMIN, OrgRole.ORG_OWNER);
         return ResponseEntity.ok(organizationService.updateOrganization(organizationId, userId, request));
     }
 
@@ -66,6 +73,7 @@ public class OrganizationController {
     public ResponseEntity<Void> deleteOrganization(@PathVariable UUID organizationId,
                                                    @Valid @RequestBody DeleteOrganizationRequest request) {
         UUID userId = authenticatedUserContextService.getCurrentUserId();
+        authorizationService.requireOrgOwner(organizationId, userId);
         organizationService.deleteOrganization(organizationId, userId, request);
         return ResponseEntity.noContent().build();
     }

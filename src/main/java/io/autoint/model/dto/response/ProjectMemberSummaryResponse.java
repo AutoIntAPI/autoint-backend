@@ -20,6 +20,7 @@ public class ProjectMemberSummaryResponse {
     private String email;
     private String fullName;
     private String projectRole;
-    private List<String> permissions;
+    private String status;
     private Instant joinedAt;
+    private List<String> permissions;
 }

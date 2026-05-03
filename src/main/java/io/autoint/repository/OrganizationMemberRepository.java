@@ -1,10 +1,13 @@
 package io.autoint.repository;
 
+import io.autoint.enums.OrgRole;
 import io.autoint.model.entity.OrganizationMember;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 public interface OrganizationMemberRepository extends JpaRepository<OrganizationMember, UUID> {
 
@@ -15,4 +18,7 @@ public interface OrganizationMemberRepository extends JpaRepository<Organization
     List<OrganizationMember> findByOrganizationId(UUID organizationId);
 
     List<OrganizationMember> findByUserId(UUID userId);
+
+    @Query("SELECT m.role FROM OrganizationMember m WHERE m.organization.id = :orgId AND m.userId = :userId")
+    Optional<OrgRole> findRoleByOrgIdAndUserId(@Param("orgId") UUID orgId, @Param("userId") UUID userId);
 }

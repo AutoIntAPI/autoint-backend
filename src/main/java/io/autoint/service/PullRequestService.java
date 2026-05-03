@@ -3,15 +3,12 @@ package io.autoint.service;
 import io.autoint.constant.PRConstants;
 import io.autoint.enums.AnalysisStatus;
 import io.autoint.enums.Severity;
-import io.autoint.enums.UserRoleName;
 import io.autoint.event.PRAnalysisQueuedEvent;
 import io.autoint.event.PRApprovedEvent;
 import io.autoint.event.PRBlockedEvent;
 import io.autoint.event.PRCommentAddedEvent;
 import io.autoint.exception.AnalysisAlreadyInProgressException;
 import io.autoint.exception.BreakingChangeAcknowledgmentRequiredException;
-import io.autoint.exception.ForbiddenActionException;
-import io.autoint.exception.RepoNotFoundException;
 import io.autoint.exception.PullRequestNotFoundException;
 import io.autoint.exception.UserNotFoundException;
 import io.autoint.model.dto.request.AddPRCommentRequest;
@@ -30,14 +27,11 @@ import io.autoint.model.dto.response.PullRequestDetailResponse;
 import io.autoint.model.dto.response.PullRequestSummaryResponse;
 import io.autoint.model.entity.BreakingChange;
 import io.autoint.model.entity.PRComment;
-import io.autoint.model.entity.Repo;
 import io.autoint.model.entity.PullRequest;
 import io.autoint.model.entity.User;
 import io.autoint.repository.BreakingChangeRepository;
-import io.autoint.repository.OrganizationMemberRepository;
 import io.autoint.repository.PRCommentRepository;
 import io.autoint.repository.PullRequestRepository;
-import io.autoint.repository.RepoRepository;
 import io.autoint.repository.UserRepository;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -52,34 +46,25 @@ import org.springframework.transaction.annotation.Transactional;
 public class PullRequestService {
 
     private final PullRequestRepository pullRequestRepository;
-    private final RepoRepository repoRepository;
     private final BreakingChangeRepository breakingChangeRepository;
     private final PRCommentRepository prCommentRepository;
-    private final OrganizationMemberRepository organizationMemberRepository;
     private final UserRepository userRepository;
     private final ApplicationEventPublisher eventPublisher;
 
     public PullRequestService(PullRequestRepository pullRequestRepository,
-                              RepoRepository repoRepository,
                               BreakingChangeRepository breakingChangeRepository,
                               PRCommentRepository prCommentRepository,
-                              OrganizationMemberRepository organizationMemberRepository,
                               UserRepository userRepository,
                               ApplicationEventPublisher eventPublisher) {
         this.pullRequestRepository = pullRequestRepository;
-        this.repoRepository = repoRepository;
         this.breakingChangeRepository = breakingChangeRepository;
         this.prCommentRepository = prCommentRepository;
-        this.organizationMemberRepository = organizationMemberRepository;
         this.userRepository = userRepository;
         this.eventPublisher = eventPublisher;
     }
 
     @Transactional(readOnly = true)
     public List<PullRequestSummaryResponse> listPullRequests(UUID repoId, UUID callerId, PRListParams params) {
-        Repo repo = findRepo(repoId);
-        assertOrgMember(repo.getOrganizationId(), callerId);
-
         List<PullRequest> prs = pullRequestRepository.findByRepoId(repoId);
 
         return prs.stream()
@@ -107,14 +92,12 @@ public class PullRequestService {
     @Transactional(readOnly = true)
     public PullRequestDetailResponse getPullRequest(UUID prId, UUID callerId) {
         PullRequest pr = findPullRequest(prId);
-        assertOrgMember(pr.getRepo().getOrganizationId(), callerId);
         return toDetailResponse(pr);
     }
 
     @Transactional
     public AnalyzeQueuedResponse analyzePullRequest(UUID prId, UUID callerId, AnalyzePRRequest req) {
         PullRequest pr = findPullRequest(prId);
-        assertOrgMember(pr.getRepo().getOrganizationId(), callerId);
 
         boolean forceReanalyze = req != null && Boolean.TRUE.equals(req.getForceReanalyze());
 
@@ -144,7 +127,6 @@ public class PullRequestService {
     @Transactional(readOnly = true)
     public AnalysisStatusResponse getAnalysisStatus(UUID prId, UUID callerId) {
         PullRequest pr = findPullRequest(prId);
-        assertOrgMember(pr.getRepo().getOrganizationId(), callerId);
 
         // ⚠️ REVIEW LATER: real-time progress tracking not yet implemented — progress is a static mapping by status
         int progress = switch (pr.getAnalysisStatus()) {
@@ -166,10 +148,7 @@ public class PullRequestService {
     @Transactional
     public PRApprovalResponse approvePullRequest(UUID prId, UUID callerId, ApprovePRRequest req) {
         User caller = findUser(callerId);
-        assertIsAdmin(caller);
-
         PullRequest pr = findPullRequest(prId);
-        assertOrgMember(pr.getRepo().getOrganizationId(), callerId);
 
         boolean hasBreakingChanges = !breakingChangeRepository.findByPullRequestId(prId).isEmpty();
         if (hasBreakingChanges && !Boolean.TRUE.equals(req.getAcknowledgeBreakingChanges())) {
@@ -199,11 +178,7 @@ public class PullRequestService {
 
     @Transactional
     public void blockPullRequest(UUID prId, UUID callerId, BlockPRRequest req) {
-        User caller = findUser(callerId);
-        assertIsAdmin(caller);
-
         PullRequest pr = findPullRequest(prId);
-        assertOrgMember(pr.getRepo().getOrganizationId(), callerId);
 
         Instant now = Instant.now();
         pr.setBlockedBy(callerId);
@@ -218,7 +193,6 @@ public class PullRequestService {
     @Transactional
     public PRCommentResponse addComment(UUID prId, UUID callerId, AddPRCommentRequest req) {
         PullRequest pr = findPullRequest(prId);
-        assertOrgMember(pr.getRepo().getOrganizationId(), callerId);
 
         PRComment comment = PRComment.builder()
             .pullRequest(pr)
@@ -238,7 +212,6 @@ public class PullRequestService {
     @Transactional(readOnly = true)
     public List<PRCommentResponse> listComments(UUID prId, UUID callerId) {
         PullRequest pr = findPullRequest(prId);
-        assertOrgMember(pr.getRepo().getOrganizationId(), callerId);
 
         return prCommentRepository.findByPullRequestIdOrderByCreatedAtAsc(prId)
             .stream()
@@ -253,26 +226,9 @@ public class PullRequestService {
             .orElseThrow(() -> new PullRequestNotFoundException("Pull request not found: " + prId));
     }
 
-    private Repo findRepo(UUID repoId) {
-        return repoRepository.findById(repoId)
-            .orElseThrow(() -> new RepoNotFoundException("Repository not found: " + repoId));
-    }
-
     private User findUser(UUID userId) {
         return userRepository.findById(userId)
             .orElseThrow(() -> new UserNotFoundException("User not found: " + userId));
-    }
-
-    private void assertIsAdmin(User user) {
-        if (user.getRoles() == null || !user.getRoles().contains(UserRoleName.ADMIN)) {
-            throw new ForbiddenActionException("Only admins can perform this action.");
-        }
-    }
-
-    private void assertOrgMember(UUID orgId, UUID userId) {
-        if (!organizationMemberRepository.existsByOrganizationIdAndUserId(orgId, userId)) {
-            throw new ForbiddenActionException("You are not a member of this organization.");
-        }
     }
 
     private Comparator<PullRequest> buildComparator(PRListParams params) {
