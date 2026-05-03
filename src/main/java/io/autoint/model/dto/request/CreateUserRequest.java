@@ -29,10 +29,4 @@ public class CreateUserRequest {
     @NotBlank
     private String lastName;
 
-    @NotNull
-    @NotEmpty
-    private Set<UserRoleName> roles;
-
-    @Builder.Default
-    private Boolean sendInvitation = true;
 }

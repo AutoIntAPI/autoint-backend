@@ -21,6 +21,8 @@ import io.autoint.repository.OrganizationMemberRepository;
 import io.autoint.repository.OrganizationRepository;
 import io.autoint.repository.ProjectRepoRepository;
 import io.autoint.repository.UserRepository;
+import lombok.AllArgsConstructor;
+
 import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
@@ -29,6 +31,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
+@AllArgsConstructor
 public class OrganizationService {
 
     private final OrganizationRepository organizationRepository;
@@ -37,17 +40,6 @@ public class OrganizationService {
     private final UserRepository userRepository;
     private final ApplicationEventPublisher eventPublisher;
 
-    public OrganizationService(OrganizationRepository organizationRepository,
-                               OrganizationMemberRepository organizationMemberRepository,
-                               ProjectRepoRepository projectRepoRepository,
-                               UserRepository userRepository,
-                               ApplicationEventPublisher eventPublisher) {
-        this.organizationRepository = organizationRepository;
-        this.organizationMemberRepository = organizationMemberRepository;
-        this.projectRepoRepository = projectRepoRepository;
-        this.userRepository = userRepository;
-        this.eventPublisher = eventPublisher;
-    }
 
     @Transactional(readOnly = true)
     public List<OrganizationSummaryResponse> listMyOrganizations(UUID userId, OrgListParams params) {
