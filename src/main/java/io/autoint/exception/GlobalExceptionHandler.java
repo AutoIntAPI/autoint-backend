@@ -116,6 +116,12 @@ public class GlobalExceptionHandler {
         return buildResponse(HttpStatus.CONFLICT, ex.getMessage(), request);
     }
 
+    @ExceptionHandler(MemberAlreadyInProjectException.class)
+    public ResponseEntity<ErrorResponse> handleMemberAlreadyInProject(
+            MemberAlreadyInProjectException ex, HttpServletRequest request) {
+        return buildResponse(HttpStatus.CONFLICT, ex.getMessage(), request);
+    }
+
     @ExceptionHandler(RepoAlreadyLinkedException.class)
     public ResponseEntity<ErrorResponse> handleRepoAlreadyLinked(RepoAlreadyLinkedException ex,
             HttpServletRequest request) {
@@ -188,6 +194,17 @@ public class GlobalExceptionHandler {
         return buildResponse(HttpStatus.UNPROCESSABLE_ENTITY, ex.getMessage(), request);
     }
 
+    @ExceptionHandler(InsufficientOrgRoleException.class)
+    public ResponseEntity<ErrorResponse> handleInsufficientOrgRole(InsufficientOrgRoleException ex,
+            HttpServletRequest request) {
+        return buildResponse(HttpStatus.FORBIDDEN, ex.getMessage(), request);
+    }
+
+    @ExceptionHandler(InsufficientProjectRoleException.class)
+    public ResponseEntity<ErrorResponse> handleInsufficientProjectRole(InsufficientProjectRoleException ex,
+            HttpServletRequest request) {
+        return buildResponse(HttpStatus.FORBIDDEN, ex.getMessage(), request);
+    }
 
     @ExceptionHandler(MaxUploadSizeExceededException.class)
     public ResponseEntity<ErrorResponse> handleMaxUploadSizeExceeded(MaxUploadSizeExceededException ex,

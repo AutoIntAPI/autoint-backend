@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
+import io.autoint.model.entity.UserRole;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -162,11 +163,11 @@ public class UserService {
 
         User user = User.builder()
                 .email(request.getEmail().trim().toLowerCase())
-            .username(request.getEmail().trim().toLowerCase())
-            .password(passwordEncoder.encode(UUID.randomUUID().toString()))
+                .username(request.getEmail().trim().toLowerCase())
+                .password(passwordEncoder.encode(UUID.randomUUID().toString()))
                 .firstName(request.getFirstName().trim())
                 .lastName(request.getLastName().trim())
-            .roles(request.getRoles())
+                .roles(Set.of(UserRoleName.USER))
                 .status(Boolean.TRUE.equals(request.getSendInvitation()) ? UserStatus.INVITED : UserStatus.ACTIVE)
                 .organizationId(admin.getOrganizationId())
                 .build();
@@ -200,9 +201,6 @@ public class UserService {
         }
         if (request.getLastName() != null && !request.getLastName().isBlank()) {
             target.setLastName(request.getLastName().trim());
-        }
-        if (request.getRoles() != null && !request.getRoles().isEmpty()) {
-            target.setRoles(request.getRoles());
         }
 
         User updated = userRepository.save(target);
@@ -272,21 +270,6 @@ public class UserService {
                 .orElseThrow(() -> new UserNotFoundException("User not found: " + userId));
     }
 
-    private boolean isAdmin(User user) {
-        return user.getRoles() != null && user.getRoles().contains(UserRoleName.ADMIN);
-    }
-
-    private void assertCanManageUsers(User requester) {
-        if (!isAdmin(requester)) {
-            throw new ForbiddenActionException("Only admins can perform this action.");
-        }
-    }
-
-    private boolean isSameOrganization(User requester, User target) {
-        return requester.getOrganizationId() != null
-                && requester.getOrganizationId().equals(target.getOrganizationId());
-    }
-
     private UserResponse toUserResponse(User user) {
         String organizationName = null;
         if (user.getOrganizationId() != null) {
@@ -304,7 +287,7 @@ public class UserService {
                 .email(user.getEmail())
                 .firstName(user.getFirstName())
                 .lastName(user.getLastName())
-            .roles(user.getRoles())
+                .roles(user.getRoles())
                 .organizationId(user.getOrganizationId())
                 .organizationName(organizationName)
                 .avatarUrl(user.getAvatarUrl())
@@ -322,7 +305,7 @@ public class UserService {
                 .email(user.getEmail())
                 .firstName(user.getFirstName())
                 .lastName(user.getLastName())
-            .roles(user.getRoles())
+                .roles(user.getRoles())
                 .status(user.getStatus())
                 .lastLoginAt(user.getLastLoginAt())
                 .createdAt(user.getCreatedAt())

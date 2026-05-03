@@ -1,5 +1,6 @@
 package io.autoint.model.entity;
 
+import io.autoint.enums.ProjectMemberStatus;
 import io.autoint.enums.ProjectRole;
 import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
@@ -62,6 +63,10 @@ public class ProjectMember {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private ProjectRole projectRole;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private ProjectMemberStatus status;
 
     // ⚠️ REVIEW LATER: granular permissions model is not finalized. Align with auth module before expanding usage.
     @Builder.Default

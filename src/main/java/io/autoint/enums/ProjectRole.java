@@ -1,10 +1,11 @@
-// review roles later
+// review later TODO
 
 package io.autoint.enums;
 
 public enum ProjectRole {
+    PROJECT_OWNER,
     PROJECT_ADMIN,
-    MAINTAINER,
     CONTRIBUTOR,
-    VIEWER
+    VIEWER,
+//    MAINTAINER
 }

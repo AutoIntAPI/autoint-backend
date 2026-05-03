@@ -1,5 +1,7 @@
 package io.autoint.controller;
 
+import io.autoint.enums.OrgRole;
+import io.autoint.enums.ProjectRole;
 import io.autoint.model.dto.request.CreateProjectRequest;
 import io.autoint.model.dto.request.DeleteProjectRequest;
 import io.autoint.model.dto.request.ProjectListParams;
@@ -7,6 +9,7 @@ import io.autoint.model.dto.request.UpdateProjectRequest;
 import io.autoint.model.dto.response.ProjectDetailResponse;
 import io.autoint.model.dto.response.ProjectSummaryResponse;
 import io.autoint.security.context.AuthenticatedUserContextService;
+import io.autoint.security.context.AuthorizationService;
 import io.autoint.service.ProjectService;
 import jakarta.validation.Valid;
 import java.util.List;
@@ -28,11 +31,14 @@ public class ProjectController {
 
     private final ProjectService projectService;
     private final AuthenticatedUserContextService authenticatedUserContextService;
+    private final AuthorizationService authorizationService;
 
     public ProjectController(ProjectService projectService,
-                             AuthenticatedUserContextService authenticatedUserContextService) {
+                             AuthenticatedUserContextService authenticatedUserContextService,
+                             AuthorizationService authorizationService) {
         this.projectService = projectService;
         this.authenticatedUserContextService = authenticatedUserContextService;
+        this.authorizationService = authorizationService;
     }
 
     @GetMapping("/organizations/{organizationId}/projects")
@@ -46,12 +52,14 @@ public class ProjectController {
     public ResponseEntity<ProjectDetailResponse> createProject(@PathVariable UUID organizationId,
                                                                @Valid @RequestBody CreateProjectRequest request) {
         UUID userId = authenticatedUserContextService.getCurrentUserId();
+        authorizationService.requireOrgRole(organizationId, userId, OrgRole.ORG_ADMIN, OrgRole.ORG_OWNER);
         return ResponseEntity.status(HttpStatus.CREATED).body(projectService.createProject(organizationId, userId, request));
     }
 
     @GetMapping("/projects/{projectId}")
     public ResponseEntity<ProjectDetailResponse> getProjectById(@PathVariable UUID projectId) {
         UUID userId = authenticatedUserContextService.getCurrentUserId();
+        authorizationService.requireProjectMembership(projectId, userId);
         return ResponseEntity.ok(projectService.getProject(projectId, userId));
     }
 
@@ -59,6 +67,7 @@ public class ProjectController {
     public ResponseEntity<ProjectDetailResponse> updateProject(@PathVariable UUID projectId,
                                                                @Valid @RequestBody UpdateProjectRequest request) {
         UUID userId = authenticatedUserContextService.getCurrentUserId();
+        authorizationService.requireProjectRole(projectId, userId, ProjectRole.PROJECT_ADMIN, ProjectRole.PROJECT_OWNER);
         return ResponseEntity.ok(projectService.updateProject(projectId, userId, request));
     }
 
@@ -66,6 +75,7 @@ public class ProjectController {
     public ResponseEntity<Void> deleteProject(@PathVariable UUID projectId,
                                               @Valid @RequestBody DeleteProjectRequest request) {
         UUID userId = authenticatedUserContextService.getCurrentUserId();
+        authorizationService.requireProjectOwner(projectId, userId);
         projectService.deleteProject(projectId, userId, request);
         return ResponseEntity.noContent().build();
     }

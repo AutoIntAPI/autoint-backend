@@ -21,7 +21,9 @@ import io.autoint.model.dto.request.UpdateRepoRequest;
 import io.autoint.model.dto.response.ConnectRepoResponse;
 import io.autoint.model.dto.response.RepoDetailResponse;
 import io.autoint.model.dto.response.RepoSummaryResponse;
+import io.autoint.enums.ProjectRole;
 import io.autoint.security.context.AuthenticatedUserContextService;
+import io.autoint.security.context.AuthorizationService;
 import io.autoint.service.RepoService;
 import jakarta.validation.Valid;
 
@@ -31,61 +33,69 @@ public class RepoController {
 
     private final RepoService repoService;
     private final AuthenticatedUserContextService authenticatedUserContextService;
+    private final AuthorizationService authorizationService;
 
     public RepoController(RepoService repoService,
-                          AuthenticatedUserContextService authenticatedUserContextService) {
+                          AuthenticatedUserContextService authenticatedUserContextService,
+                          AuthorizationService authorizationService) {
         this.repoService = repoService;
         this.authenticatedUserContextService = authenticatedUserContextService;
+        this.authorizationService = authorizationService;
     }
 
-    @PreAuthorize("hasRole('USER')")
+    @PreAuthorize("isAuthenticated()")
     @PostMapping("/projects/{projectId}/repos")
     public ResponseEntity<ConnectRepoResponse> connectRepo(
             @PathVariable UUID projectId,
             @Valid @RequestBody ConnectRepoRequest request) {
         UUID userId = authenticatedUserContextService.getCurrentUserId();
+        authorizationService.requireProjectRole(projectId, userId, ProjectRole.PROJECT_ADMIN, ProjectRole.PROJECT_OWNER);
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(repoService.connectRepo(projectId, userId, request));
     }
 
-    @PreAuthorize("hasRole('USER')")
+    @PreAuthorize("isAuthenticated()")
     @GetMapping("/projects/{projectId}/repos")
     public ResponseEntity<List<RepoSummaryResponse>> listRepos(@PathVariable UUID projectId) {
         UUID userId = authenticatedUserContextService.getCurrentUserId();
+        authorizationService.requireProjectMembership(projectId, userId);
         return ResponseEntity.ok(repoService.listRepos(projectId, userId));
     }
 
-    @PreAuthorize("hasRole('USER')")
+    @PreAuthorize("isAuthenticated()")
     @GetMapping("/projects/{projectId}/repos/{repoId}")
     public ResponseEntity<RepoDetailResponse> getRepo(
             @PathVariable UUID projectId,
             @PathVariable UUID repoId) {
         UUID userId = authenticatedUserContextService.getCurrentUserId();
+        authorizationService.requireRepoAccess(repoId, userId);
         return ResponseEntity.ok(repoService.getRepo(repoId, projectId, userId));
     }
 
-    @PreAuthorize("hasRole('USER')")
+    @PreAuthorize("isAuthenticated()")
     @PatchMapping("/projects/{projectId}/repos/{repoId}")
     public ResponseEntity<RepoDetailResponse> updateRepo(
             @PathVariable UUID projectId,
             @PathVariable UUID repoId,
             @Valid @RequestBody UpdateRepoRequest request) {
         UUID userId = authenticatedUserContextService.getCurrentUserId();
+        authorizationService.requireRepoWriteAccess(repoId, userId);
         return ResponseEntity.ok(repoService.updateRepo(repoId, projectId, userId, request));
     }
 
-    @PreAuthorize("hasRole('USER')")
+    @PreAuthorize("isAuthenticated()")
     @DeleteMapping("/projects/{projectId}/repos/{repoId}")
     public ResponseEntity<Void> deleteRepo(
             @PathVariable UUID projectId,
             @PathVariable UUID repoId,
             @RequestParam(required = false, defaultValue = "false") boolean deleteAnalysisHistory) {
         UUID userId = authenticatedUserContextService.getCurrentUserId();
+        authorizationService.requireRepoWriteAccess(repoId, userId);
         repoService.deleteRepo(repoId, projectId, userId, deleteAnalysisHistory);
         return ResponseEntity.noContent().build();
     }
 
-    @PreAuthorize("hasRole('USER')")
+    @PreAuthorize("isAuthenticated()")
     @GetMapping("/repos/test-credentials")
     public ResponseEntity<Boolean> checkRepoCredentials(
             @Valid @RequestBody ConnectRepoRequest request) {

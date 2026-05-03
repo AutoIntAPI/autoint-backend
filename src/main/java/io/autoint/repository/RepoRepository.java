@@ -7,6 +7,8 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 public interface RepoRepository extends JpaRepository<Repo, UUID> {
 
@@ -22,6 +24,8 @@ public interface RepoRepository extends JpaRepository<Repo, UUID> {
 
     boolean existsByOrganizationIdAndFullName(UUID orgId, String fullName);
 
-
     Optional<Repo> findByOrganizationIdAndFullName(UUID orgId, String fullName);
+
+    @Query("SELECT r.organizationId FROM Repo r WHERE r.id = :repoId")
+    Optional<UUID> findOrganizationIdById(@Param("repoId") UUID repoId);
 }
