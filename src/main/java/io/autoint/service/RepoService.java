@@ -154,6 +154,7 @@ public class RepoService {
                 .build());
 
         syncOpenPullRequests(saved);
+        installGitHubWebhook(saved);
 
         // ⚠️ REVIEW LATER: webhook_installation, initial_dependency_scan, send_repo_connected_notification not yet implemented
         eventPublisher.publishEvent(new RepoConnectedEvent(saved.getId(), orgId, callerId, saved.getProvider()));
@@ -287,6 +288,35 @@ public class RepoService {
                 (String) body.get("full_name"),
                 (String) body.get("default_branch"),
                 (String) body.get("html_url"));
+    }
+
+    private void installGitHubWebhook(Repo repo) {
+        log.info("[Webhook] Installing GitHub webhook for repo: {} → {}", repo.getFullName(), repo.getWebhookUrl());
+        try {
+            Map<String, Object> config = Map.of(
+                    "url", repo.getWebhookUrl(),
+                    "content_type", "json",
+                    "secret", repo.getWebhookSecret(),
+                    "insecure_ssl", "0"
+            );
+            Map<String, Object> body = Map.of(
+                    "name", "web",
+                    "active", true,
+                    "events", List.of("pull_request"),
+                    "config", config
+            );
+            log.debug("[Webhook] Sending POST /repos/{}/hooks with payload: {}", repo.getFullName(), body);
+            githubRestClient.post()
+                    .uri("/repos/" + repo.getFullName() + "/hooks")
+                    .header("Authorization", "Bearer " + repo.getAccessToken())
+                    .header("Content-Type", "application/json")
+                    .body(body)
+                    .retrieve()
+                    .toBodilessEntity();
+            log.info("[Webhook] Successfully installed GitHub webhook for repo: {}", repo.getFullName());
+        } catch (Exception e) {
+            log.error("[Webhook] GitHub webhook installation failed for repo: {} — {}", repo.getFullName(), e.getMessage(), e);
+        }
     }
 
     private record GitHubPRInfo(int number, String title, String author,
