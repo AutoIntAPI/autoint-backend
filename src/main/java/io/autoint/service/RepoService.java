@@ -1,5 +1,17 @@
 package io.autoint.service;
 
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.core.ParameterizedTypeReference;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.client.RestClient;
+
 import io.autoint.constant.RepoConstants;
 import io.autoint.enums.OrgRole;
 import io.autoint.enums.ProjectRole;
@@ -35,17 +47,7 @@ import io.autoint.repository.ProjectRepoRepository;
 import io.autoint.repository.ProjectRepository;
 import io.autoint.repository.PullRequestRepository;
 import io.autoint.repository.RepoRepository;
-import java.time.Instant;
-import java.util.List;
-import java.util.Map;
-import java.util.UUID;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.context.ApplicationEventPublisher;
-import org.springframework.core.ParameterizedTypeReference;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.client.RestClient;
 
 @Service
 @Slf4j
@@ -250,7 +252,9 @@ public class RepoService {
 
     private GitHubRepoInfo fetchGitHubRepo(String fullName, String accessToken) {
         Map<String, Object> body = githubRestClient.get()
-                .uri("/repos/{fullName}", fullName)
+                .uri(uriBuilder -> uriBuilder
+                        .path("/repos/" + fullName)
+                        .build(false) )
                 .header("Authorization", "Bearer " + accessToken)
                 .retrieve()
                 .onStatus(
