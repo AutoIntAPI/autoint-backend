@@ -166,6 +166,14 @@ public class RepoService {
                 .build();
     }
 
+    public Boolean isValidRepoCredentials(ConnectRepoRequest req) {
+        try {
+            fetchGitHubRepo(extractFullName(req.getRepositoryUrl()), req.getAccessToken());
+        } catch (InvalidRepoCredentialsException | RepoNotFoundException e) {
+            return false;
+        }
+        return true;
+    }
     @Transactional(readOnly = true)
     public List<RepoSummaryResponse> listRepos(UUID projectId, UUID callerId) {
         // ⚠️ REVIEW LATER: authorization checks not yet implemented
