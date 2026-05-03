@@ -34,7 +34,7 @@ autoint:
     max-size-bytes: 5242880
     # ⚠️ REVIEW LATER: add storage config here once strategy is decided
   webhook:
-    base-url: ${APP_BASE_URL:http://localhost:8080}
+    base-url: ${APP_BASE_URL:https://solid-moons-notice.loca.lt}
 
   jwt:
     secret: ZCDDa/o3qyLL7jS6n1+UpKIaWqihZulfPhbuB+vy07c=
@@ -51,3 +51,7 @@ springdoc:
     tags-sorter: alpha
     operations-sorter: alpha
   show-actuator: false
+
+logging:
+  level:
+    io.autoint: DEBUG
