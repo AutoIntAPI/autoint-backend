@@ -19,6 +19,7 @@ public class ProjectMemberSummaryResponse {
     private UUID userId;
     private String email;
     private String fullName;
+    private String avatarUrl;
     private String projectRole;
     private String status;
     private Instant joinedAt;

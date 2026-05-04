@@ -10,5 +10,5 @@ public interface OrganizationRepository extends JpaRepository<Organization, UUID
 
     Optional<Organization> findByName(String name);
 
-    List<Organization> findAllByMembers_UserId(UUID userId);
+
 }

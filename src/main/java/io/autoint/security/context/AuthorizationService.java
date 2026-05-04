@@ -1,13 +1,10 @@
 package io.autoint.security.context;
 
-import io.autoint.enums.OrgRole;
 import io.autoint.enums.ProjectRole;
 import io.autoint.enums.UserRoleName;
 import io.autoint.exception.ForbiddenActionException;
-import io.autoint.exception.InsufficientOrgRoleException;
 import io.autoint.exception.InsufficientProjectRoleException;
 import io.autoint.model.entity.PullRequest;
-import io.autoint.repository.OrganizationMemberRepository;
 import io.autoint.repository.ProjectMemberRepository;
 import io.autoint.repository.ProjectRepository;
 import io.autoint.repository.PullRequestRepository;
@@ -22,20 +19,17 @@ import org.springframework.stereotype.Service;
 @Service
 public class AuthorizationService {
 
-    private final OrganizationMemberRepository orgMemberRepo;
     private final ProjectMemberRepository projectMemberRepo;
     private final ProjectRepository projectRepo;
     private final RepoRepository repoRepo;
     private final PullRequestRepository pullRequestRepo;
     private final UserRepository userRepo;
 
-    public AuthorizationService(OrganizationMemberRepository orgMemberRepo,
-                               ProjectMemberRepository projectMemberRepo,
-                               ProjectRepository projectRepo,
-                               RepoRepository repoRepo,
-                               PullRequestRepository pullRequestRepo,
-                               UserRepository userRepo) {
-        this.orgMemberRepo = orgMemberRepo;
+    public AuthorizationService(ProjectMemberRepository projectMemberRepo,
+                                ProjectRepository projectRepo,
+                                RepoRepository repoRepo,
+                                PullRequestRepository pullRequestRepo,
+                                UserRepository userRepo) {
         this.projectMemberRepo = projectMemberRepo;
         this.projectRepo = projectRepo;
         this.repoRepo = repoRepo;
@@ -77,7 +71,7 @@ public class AuthorizationService {
             .map(u -> u.getRoles() != null && u.getRoles().contains(UserRoleName.ADMIN))
             .orElse(false);
     }
-    
+
     /**
      * Throws ForbiddenActionException if the user is not a system admin.
      */
@@ -88,50 +82,33 @@ public class AuthorizationService {
     }
 
     // ── Org-level ───────────────────────────────────────────────────────
+    // Org membership is derived entirely from project membership.
+    // A user is considered a member of an org if they belong to any project in that org.
 
     /**
-     * Throws ForbiddenActionException if user is not a member of the organization.
+     * Throws ForbiddenActionException if user is not a member of any project in the organization.
      * System admins bypass this check.
      */
     public void requireOrgMembership(UUID orgId, UUID userId) {
         if (isSystemAdmin(userId)) {
             return;
         }
-        if (!orgMemberRepo.existsByOrganizationIdAndUserId(orgId, userId)) {
+        if (!projectMemberRepo.existsByOrgIdAndUserId(orgId, userId)) {
             throw new ForbiddenActionException("You are not a member of this organization.");
         }
     }
 
     /**
-     * Throws InsufficientOrgRoleException if user doesn't have at least one of the minimum roles.
-     * System admins bypass this check.
+     * Returns true if user is a member of any project in the organization.
+     * System admins always return true.
      */
-    public void requireOrgRole(UUID orgId, UUID userId, OrgRole... minimumRoles) {
-        if (isSystemAdmin(userId)) {
-            return;
-        }
-        OrgRole actual = orgMemberRepo.findRoleByOrgIdAndUserId(orgId, userId)
-            .orElseThrow(() -> new ForbiddenActionException("You are not a member of this organization."));
-        for (OrgRole min : minimumRoles) {
-            if (RoleHierarchyUtils.hasMinimumOrgRole(actual, min)) {
-                return;
-            }
-        }
-        throw new InsufficientOrgRoleException(
-            "Insufficient organization role. Required one of: " + Arrays.toString(minimumRoles));
+    public boolean isOrgMember(UUID orgId, UUID userId) {
+        return isSystemAdmin(userId) || projectMemberRepo.existsByOrgIdAndUserId(orgId, userId);
     }
 
     /**
-     * Throws InsufficientOrgRoleException if user is not an ORG_OWNER.
-     */
-    public void requireOrgOwner(UUID orgId, UUID userId) {
-        requireOrgRole(orgId, userId, OrgRole.ORG_OWNER);
-    }
-
-
-    /**
-     * Throws ForbiddenActionException if both users are not members of the same
-     * organization.
+     * Throws ForbiddenActionException if both users do not share a common organization
+     * (via project membership).
      * System admins bypass this check.
      */
     public void requireSameOrganization(UUID callerId, UUID targetUserId) {
@@ -139,13 +116,13 @@ public class AuthorizationService {
             return;
         }
 
-        List<UUID> callerOrgIds = orgMemberRepo.findOrganizationIdsByUserId(callerId);
+        List<UUID> callerOrgIds = projectMemberRepo.findOrganizationIdsByUserId(callerId);
 
         if (callerOrgIds.isEmpty()) {
             throw new ForbiddenActionException("You are not a member of any organization.");
         }
 
-        boolean shareOrg = orgMemberRepo.existsByOrganizationIdInAndUserId(callerOrgIds, targetUserId);
+        boolean shareOrg = !projectMemberRepo.findOrganizationIdsSharedWithUser(targetUserId, callerOrgIds).isEmpty();
 
         if (!shareOrg) {
             throw new ForbiddenActionException("You and the target user do not share a common organization.");
@@ -153,28 +130,29 @@ public class AuthorizationService {
     }
 
     /**
-     * Throws ForbiddenActionException if the target user is not a member of the
-     * given organization.
+     * Throws ForbiddenActionException if the target user is not a member of any project
+     * in the given organization.
      * System admins bypass this check.
      */
     public void requireUserInOrg(UUID orgId, UUID targetUserId) {
         if (isSystemAdmin(targetUserId)) {
             return;
         }
-        if (!orgMemberRepo.existsByOrganizationIdAndUserId(orgId, targetUserId)) {
+        if (!projectMemberRepo.existsByOrgIdAndUserId(orgId, targetUserId)) {
             throw new ForbiddenActionException("The target user is not a member of this organization.");
         }
     }
 
     /**
      * Throws ForbiddenActionException if caller and target are not both members
-     * of the given specific organization.
+     * of the given specific organization (via project membership).
      * System admins bypass this check.
      */
     public void requireBothInOrg(UUID orgId, UUID callerId, UUID targetUserId) {
         requireOrgMembership(orgId, callerId);
         requireUserInOrg(orgId, targetUserId);
     }
+
     // ── Project-level ───────────────────────────────────────────────────
 
     /**
@@ -219,7 +197,7 @@ public class AuthorizationService {
     // ── Repo-level ──────────────────────────────────────────────────────
 
     /**
-     * Throws ForbiddenActionException if user is not a member of the organization
+     * Throws ForbiddenActionException if user is not a member of any project in the organization
      * that owns this repository.
      * System admins bypass this check.
      */
@@ -234,8 +212,8 @@ public class AuthorizationService {
     }
 
     /**
-     * Throws InsufficientOrgRoleException if user does not have ORG_ADMIN or ORG_OWNER
-     * in the organization that owns this repository.
+     * Throws InsufficientProjectRoleException if user does not have PROJECT_ADMIN or PROJECT_OWNER
+     * in any project within the organization that owns this repository.
      * System admins bypass this check.
      */
     public void requireRepoWriteAccess(UUID repoId, UUID userId) {
@@ -245,7 +223,7 @@ public class AuthorizationService {
         UUID orgId = repoRepo.findById(repoId)
             .map(r -> r.getOrganizationId())
             .orElseThrow(() -> new ForbiddenActionException("Repository not found."));
-        requireOrgRole(orgId, userId, OrgRole.ORG_ADMIN, OrgRole.ORG_OWNER);
+        requireOrgRole(orgId, userId, ProjectRole.PROJECT_ADMIN, ProjectRole.PROJECT_OWNER);
     }
 
     // ── Cross-entity ────────────────────────────────────────────────────
@@ -273,7 +251,7 @@ public class AuthorizationService {
     // ── PR-level ────────────────────────────────────────────────────────
 
     /**
-     * Throws ForbiddenActionException if user is not a member of the organization
+     * Throws ForbiddenActionException if user is not a member of any project in the organization
      * that owns the repository containing this PR.
      * System admins bypass this check.
      */
@@ -287,8 +265,8 @@ public class AuthorizationService {
     }
 
     /**
-     * Throws InsufficientOrgRoleException if user does not have at least DEVELOPER
-     * in the organization that owns the PR's repository.
+     * Throws InsufficientProjectRoleException if user does not have at least CONTRIBUTOR
+     * in any project within the organization that owns the PR's repository.
      * System admins bypass this check.
      */
     public void requirePRWriteAccess(UUID prId, UUID userId) {
@@ -297,6 +275,32 @@ public class AuthorizationService {
         }
         PullRequest pr = pullRequestRepo.findById(prId)
             .orElseThrow(() -> new ForbiddenActionException("Pull request not found."));
-        requireOrgRole(pr.getRepo().getOrganizationId(), userId, OrgRole.DEVELOPER, OrgRole.ORG_ADMIN, OrgRole.ORG_OWNER);
+        requireOrgRole(pr.getRepo().getOrganizationId(), userId, ProjectRole.CONTRIBUTOR, ProjectRole.PROJECT_ADMIN, ProjectRole.PROJECT_OWNER);
+    }
+
+    // ── Org-role helpers (derive org role from best project role in org) ─
+
+    /**
+     * Throws InsufficientProjectRoleException if the user doesn't hold at least one of the
+     * minimum project roles across any project in the given organization.
+     * System admins bypass this check.
+     */
+    public void requireOrgRole(UUID orgId, UUID userId, ProjectRole... minimumRoles) {
+        if (isSystemAdmin(userId)) {
+            return;
+        }
+        List<ProjectRole> roles = projectMemberRepo.findRolesByOrgIdAndUserId(orgId, userId);
+        if (roles.isEmpty()) {
+            throw new ForbiddenActionException("You are not a member of this organization.");
+        }
+        for (ProjectRole actual : roles) {
+            for (ProjectRole min : minimumRoles) {
+                if (RoleHierarchyUtils.hasMinimumProjectRole(actual, min)) {
+                    return;
+                }
+            }
+        }
+        throw new InsufficientProjectRoleException(
+            "Insufficient role. Required one of: " + Arrays.toString(minimumRoles));
     }
 }
