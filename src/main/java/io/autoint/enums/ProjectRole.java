@@ -3,9 +3,8 @@
 package io.autoint.enums;
 
 public enum ProjectRole {
-    PROJECT_OWNER,
-    PROJECT_ADMIN,
+    OWNER,
+    ADMIN,
     CONTRIBUTOR,
     VIEWER,
-//    MAINTAINER
 }

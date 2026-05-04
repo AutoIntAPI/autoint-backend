@@ -1,9 +1,17 @@
 package io.autoint.service;
 
+import java.util.Comparator;
+import java.util.List;
+import java.util.UUID;
+
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import io.autoint.enums.OrganizationMemberRole;
 import io.autoint.event.OrganizationCreatedEvent;
 import io.autoint.event.OrganizationDeletedEvent;
 import io.autoint.event.OrganizationUpdatedEvent;
-import io.autoint.exception.ForbiddenActionException;
 import io.autoint.exception.NameMismatchException;
 import io.autoint.exception.OrganizationNotFoundException;
 import io.autoint.model.dto.request.CreateOrganizationRequest;
@@ -15,17 +23,9 @@ import io.autoint.model.dto.response.OrganizationSummaryResponse;
 import io.autoint.model.entity.Organization;
 import io.autoint.repository.OrganizationRepository;
 import io.autoint.repository.ProjectMemberRepository;
-
 import io.autoint.repository.ProjectRepository;
 import io.autoint.security.context.AuthorizationService;
 import lombok.AllArgsConstructor;
-
-import java.util.Comparator;
-import java.util.List;
-import java.util.UUID;
-import org.springframework.context.ApplicationEventPublisher;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @AllArgsConstructor
@@ -56,7 +56,6 @@ public class OrganizationService {
         Organization organization = Organization.builder()
             .name(req.getName().trim())
             .description(trimToNull(req.getDescription()))
-            .createdBy(userId)
             .build();
 
         Organization savedOrg = organizationRepository.save(organization);
@@ -69,13 +68,25 @@ public class OrganizationService {
     @Transactional(readOnly = true)
     public OrganizationDetailResponse getOrganization(UUID orgId, UUID userId) {
         Organization organization = findOrganization(orgId);
-        authorizationService.requireOrgMembership(orgId, userId);
+        // check if user is member of org
+        authorizationService.requireRole(
+                userId,
+                orgId,
+                OrganizationMemberRole.OWNER,
+                OrganizationMemberRole.ADMIN,
+                OrganizationMemberRole.MEMBER);
         return toDetail(organization);
     }
 
     @Transactional
     public OrganizationDetailResponse updateOrganization(UUID orgId, UUID userId, UpdateOrganizationRequest req) {
         Organization organization = findOrganization(orgId);
+
+        authorizationService.requireRole(
+                userId,
+                orgId,
+                OrganizationMemberRole.OWNER,
+                OrganizationMemberRole.ADMIN);
 
         if (req.getName() != null) {
             organization.setName(req.getName().trim());
@@ -94,6 +105,8 @@ public class OrganizationService {
     public void deleteOrganization(UUID orgId, UUID userId, DeleteOrganizationRequest req) {
         Organization organization = findOrganization(orgId);
 
+        authorizationService.requireRole(userId,orgId, OrganizationMemberRole.OWNER);
+
         if (!organization.getName().equals(req.getConfirmOrganizationName().trim())) {
             throw new NameMismatchException("Organization name confirmation does not match.");
         }
@@ -109,7 +122,7 @@ public class OrganizationService {
         // ⚠️ REVIEW LATER: async side effects (archive artifacts, remove webhooks) are not implemented yet.
     }
 
-    private Organization findOrganization(UUID orgId) {
+    public Organization findOrganization(UUID orgId) {
         return organizationRepository.findById(orgId)
             .orElseThrow(() -> new OrganizationNotFoundException("Organization not found: " + orgId));
     }
@@ -140,7 +153,6 @@ public class OrganizationService {
             .memberCount(memberCount)
             .projectCount(projectIds.size())
             .projectIds(projectIds)
-            .createdBy(organization.getCreatedBy())
             .createdAt(organization.getCreatedAt())
             .updatedAt(organization.getUpdatedAt())
             .build();

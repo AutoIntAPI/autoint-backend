@@ -4,6 +4,19 @@ import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.when;
 
+import java.util.HashSet;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
 import io.autoint.enums.ProjectRole;
 import io.autoint.enums.UserRoleName;
 import io.autoint.exception.ForbiddenActionException;
@@ -16,16 +29,6 @@ import io.autoint.repository.ProjectRepository;
 import io.autoint.repository.PullRequestRepository;
 import io.autoint.repository.RepoRepository;
 import io.autoint.repository.UserRepository;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Optional;
-import java.util.Set;
-import java.util.UUID;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.Mock;
-import org.mockito.junit.jupiter.MockitoExtension;
 
 @ExtendWith(MockitoExtension.class)
 class AuthorizationServiceTest {
@@ -45,6 +48,7 @@ class AuthorizationServiceTest {
     @Mock
     private UserRepository userRepo;
 
+    @InjectMocks
     private AuthorizationService authorizationService;
 
     private UUID userId;
@@ -55,8 +59,6 @@ class AuthorizationServiceTest {
 
     @BeforeEach
     void setUp() {
-        authorizationService = new AuthorizationService(projectMemberRepo,
-            projectRepo, repoRepo, pullRequestRepo, userRepo);
         userId = UUID.randomUUID();
         orgId = UUID.randomUUID();
         projectId = UUID.randomUUID();
@@ -130,23 +132,23 @@ class AuthorizationServiceTest {
         when(projectMemberRepo.findRolesByOrgIdAndUserId(orgId, userId)).thenReturn(List.of(ProjectRole.CONTRIBUTOR));
 
         assertThrows(InsufficientProjectRoleException.class,
-            () -> authorizationService.requireOrgRole(orgId, userId, ProjectRole.PROJECT_ADMIN));
+            () -> authorizationService.requireOrgRole(orgId, userId, ProjectRole.ADMIN));
     }
 
     @Test
     void requireOrgRole_adminCanDoAdmin_succeeds() {
         when(userRepo.findById(userId)).thenReturn(Optional.of(User.builder().id(userId).roles(new HashSet<>()).build()));
-        when(projectMemberRepo.findRolesByOrgIdAndUserId(orgId, userId)).thenReturn(List.of(ProjectRole.PROJECT_ADMIN));
+        when(projectMemberRepo.findRolesByOrgIdAndUserId(orgId, userId)).thenReturn(List.of(ProjectRole.ADMIN));
 
-        assertDoesNotThrow(() -> authorizationService.requireOrgRole(orgId, userId, ProjectRole.PROJECT_ADMIN));
+        assertDoesNotThrow(() -> authorizationService.requireOrgRole(orgId, userId, ProjectRole.ADMIN));
     }
 
     @Test
     void requireOrgRole_ownerCanDoAdmin_succeeds() {
         when(userRepo.findById(userId)).thenReturn(Optional.of(User.builder().id(userId).roles(new HashSet<>()).build()));
-        when(projectMemberRepo.findRolesByOrgIdAndUserId(orgId, userId)).thenReturn(List.of(ProjectRole.PROJECT_OWNER));
+        when(projectMemberRepo.findRolesByOrgIdAndUserId(orgId, userId)).thenReturn(List.of(ProjectRole.OWNER));
 
-        assertDoesNotThrow(() -> authorizationService.requireOrgRole(orgId, userId, ProjectRole.PROJECT_ADMIN));
+        assertDoesNotThrow(() -> authorizationService.requireOrgRole(orgId, userId, ProjectRole.ADMIN));
     }
 
     @Test
@@ -163,7 +165,7 @@ class AuthorizationServiceTest {
         when(userRepo.findById(userId)).thenReturn(Optional.of(User.builder().id(userId).roles(new HashSet<>()).build()));
         when(projectMemberRepo.findRolesByOrgIdAndUserId(orgId, userId)).thenReturn(List.of(ProjectRole.CONTRIBUTOR));
 
-        assertDoesNotThrow(() -> authorizationService.requireOrgRole(orgId, userId, ProjectRole.PROJECT_ADMIN, ProjectRole.CONTRIBUTOR));
+        assertDoesNotThrow(() -> authorizationService.requireOrgRole(orgId, userId, ProjectRole.ADMIN, ProjectRole.CONTRIBUTOR));
     }
 
     @Test
@@ -202,29 +204,29 @@ class AuthorizationServiceTest {
         when(projectMemberRepo.findRoleByProjectIdAndUserId(projectId, userId)).thenReturn(Optional.of(ProjectRole.CONTRIBUTOR));
 
         assertThrows(InsufficientProjectRoleException.class,
-            () -> authorizationService.requireProjectRole(projectId, userId, ProjectRole.PROJECT_ADMIN));
+            () -> authorizationService.requireProjectRole(projectId, userId, ProjectRole.ADMIN));
     }
 
     @Test
     void requireProjectRole_adminCanDoAdmin_succeeds() {
         when(userRepo.findById(userId)).thenReturn(Optional.of(User.builder().id(userId).roles(new HashSet<>()).build()));
-        when(projectMemberRepo.findRoleByProjectIdAndUserId(projectId, userId)).thenReturn(Optional.of(ProjectRole.PROJECT_ADMIN));
+        when(projectMemberRepo.findRoleByProjectIdAndUserId(projectId, userId)).thenReturn(Optional.of(ProjectRole.ADMIN));
 
-        assertDoesNotThrow(() -> authorizationService.requireProjectRole(projectId, userId, ProjectRole.PROJECT_ADMIN));
+        assertDoesNotThrow(() -> authorizationService.requireProjectRole(projectId, userId, ProjectRole.ADMIN));
     }
 
     @Test
     void requireProjectRole_ownerCanDoAdmin_succeeds() {
         when(userRepo.findById(userId)).thenReturn(Optional.of(User.builder().id(userId).roles(new HashSet<>()).build()));
-        when(projectMemberRepo.findRoleByProjectIdAndUserId(projectId, userId)).thenReturn(Optional.of(ProjectRole.PROJECT_OWNER));
+        when(projectMemberRepo.findRoleByProjectIdAndUserId(projectId, userId)).thenReturn(Optional.of(ProjectRole.OWNER));
 
-        assertDoesNotThrow(() -> authorizationService.requireProjectRole(projectId, userId, ProjectRole.PROJECT_ADMIN));
+        assertDoesNotThrow(() -> authorizationService.requireProjectRole(projectId, userId, ProjectRole.ADMIN));
     }
 
     @Test
     void requireProjectOwner_ownerSucceeds() {
         when(userRepo.findById(userId)).thenReturn(Optional.of(User.builder().id(userId).roles(new HashSet<>()).build()));
-        when(projectMemberRepo.findRoleByProjectIdAndUserId(projectId, userId)).thenReturn(Optional.of(ProjectRole.PROJECT_OWNER));
+        when(projectMemberRepo.findRoleByProjectIdAndUserId(projectId, userId)).thenReturn(Optional.of(ProjectRole.OWNER));
 
         assertDoesNotThrow(() -> authorizationService.requireProjectOwner(projectId, userId));
     }
@@ -232,7 +234,7 @@ class AuthorizationServiceTest {
     @Test
     void requireProjectOwner_adminFails() {
         when(userRepo.findById(userId)).thenReturn(Optional.of(User.builder().id(userId).roles(new HashSet<>()).build()));
-        when(projectMemberRepo.findRoleByProjectIdAndUserId(projectId, userId)).thenReturn(Optional.of(ProjectRole.PROJECT_ADMIN));
+        when(projectMemberRepo.findRoleByProjectIdAndUserId(projectId, userId)).thenReturn(Optional.of(ProjectRole.ADMIN));
 
         assertThrows(InsufficientProjectRoleException.class,
             () -> authorizationService.requireProjectOwner(projectId, userId));
@@ -266,7 +268,7 @@ class AuthorizationServiceTest {
         Repo repo = Repo.builder().id(repoId).organizationId(orgId).build();
         when(userRepo.findById(userId)).thenReturn(Optional.of(User.builder().id(userId).roles(new HashSet<>()).build()));
         when(repoRepo.findById(repoId)).thenReturn(Optional.of(repo));
-        when(projectMemberRepo.findRolesByOrgIdAndUserId(orgId, userId)).thenReturn(List.of(ProjectRole.PROJECT_ADMIN));
+        when(projectMemberRepo.findRolesByOrgIdAndUserId(orgId, userId)).thenReturn(List.of(ProjectRole.ADMIN));
 
         assertDoesNotThrow(() -> authorizationService.requireRepoWriteAccess(repoId, userId));
     }

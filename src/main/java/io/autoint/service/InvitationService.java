@@ -1,5 +1,13 @@
 package io.autoint.service;
 
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.UUID;
+
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
 import io.autoint.constant.UserConstants;
 import io.autoint.enums.InvitationStatus;
 import io.autoint.enums.ProjectMemberStatus;
@@ -20,21 +28,11 @@ import io.autoint.model.entity.Project;
 import io.autoint.model.entity.ProjectMember;
 import io.autoint.model.entity.User;
 import io.autoint.repository.InvitationRepository;
-
 import io.autoint.repository.ProjectMemberRepository;
 import io.autoint.repository.ProjectRepository;
 import io.autoint.repository.UserRepository;
 import io.autoint.security.context.AuthorizationService;
 import io.autoint.security.jwt.JwtService;
-
-import java.time.LocalDateTime;
-import java.util.List;
-import java.util.UUID;
-
-import org.springframework.beans.factory.annotation.Value;
-
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class InvitationService {
@@ -71,7 +69,7 @@ public class InvitationService {
 
     @Transactional
     public InvitationResponse inviteUser(UUID callerId, UUID projectId, InviteUserRequest request) {
-        authorizationService.requireProjectRole(projectId, callerId, ProjectRole.PROJECT_ADMIN, ProjectRole.PROJECT_OWNER);
+        authorizationService.requireRole(callerId, projectId,  ProjectRole.ADMIN, ProjectRole.OWNER);
 
         Project project = findProject(projectId);
         String normalizedEmail = request.getEmail().trim().toLowerCase();
@@ -87,7 +85,7 @@ public class InvitationService {
             throw new InvitationAlreadyExistsException("A pending invitation already exists for this email on this project.");
         }
 
-        if (request.getProjectRole() == ProjectRole.PROJECT_OWNER) {
+        if (request.getProjectRole() == ProjectRole.OWNER) {
             throw new ForbiddenActionException("A project can only have one owner. Transfer ownership instead.");
         }
 
@@ -118,7 +116,7 @@ public class InvitationService {
 
     @Transactional(readOnly = true)
     public List<InvitationResponse> listPendingInvitations(UUID callerId, UUID projectId) {
-        authorizationService.requireProjectRole(projectId, callerId, ProjectRole.PROJECT_ADMIN, ProjectRole.PROJECT_OWNER);
+        authorizationService.requireRole(callerId, projectId, ProjectRole.ADMIN, ProjectRole.OWNER);
         return invitationRepository.findByProjectIdAndStatusOrderByCreatedAtDesc(projectId, InvitationStatus.PENDING)
             .stream()
             .map(this::toInvitationResponse)
@@ -128,7 +126,7 @@ public class InvitationService {
     @Transactional(readOnly = true)
     public InvitationDetailResponse getInvitationById(UUID callerId, UUID invitationId) {
         Invitation invitation = findInvitation(invitationId);
-        authorizationService.requireProjectRole(invitation.getProjectId(), callerId, ProjectRole.PROJECT_ADMIN, ProjectRole.PROJECT_OWNER);
+        authorizationService.requireRole(callerId,  invitation.getProjectId(), ProjectRole.ADMIN, ProjectRole.OWNER);
 
         String projectName = projectRepository.findById(invitation.getProjectId())
             .map(Project::getName)
@@ -150,7 +148,7 @@ public class InvitationService {
     @Transactional
     public void revokeInvitation(UUID callerId, UUID invitationId) {
         Invitation invitation = findInvitation(invitationId);
-        authorizationService.requireProjectRole(invitation.getProjectId(), callerId, ProjectRole.PROJECT_ADMIN, ProjectRole.PROJECT_OWNER);
+        authorizationService.requireRole(callerId, invitation.getProjectId(), ProjectRole.ADMIN, ProjectRole.OWNER);
 
         if (invitation.getStatus() != InvitationStatus.PENDING) {
             throw new InvitationExpiredException("Only pending invitations can be revoked.");
@@ -163,7 +161,7 @@ public class InvitationService {
     @Transactional
     public InvitationResponse resendInvitation(UUID callerId, UUID invitationId) {
         Invitation invitation = findInvitation(invitationId);
-        authorizationService.requireProjectRole(invitation.getProjectId(), callerId, ProjectRole.PROJECT_ADMIN, ProjectRole.PROJECT_OWNER);
+        authorizationService.requireRole(callerId, invitation.getProjectId(), ProjectRole.ADMIN, ProjectRole.OWNER);
 
         if (invitation.getStatus() != InvitationStatus.PENDING) {
             throw new InvitationExpiredException("Only pending invitations can be resent.");
@@ -248,8 +246,6 @@ public class InvitationService {
         ProjectMember member = ProjectMember.builder()
             .project(project)
             .userId(user.getId())
-            .email(user.getEmail())
-            .fullName(buildFullName(user))
             .projectRole(role)
             .status(ProjectMemberStatus.ACTIVE)
             .build();

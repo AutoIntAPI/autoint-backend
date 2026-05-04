@@ -765,7 +765,7 @@
 //                        .contentType(MediaType.APPLICATION_JSON)
 //                        .content(objectMapper.writeValueAsString(
 //                                SetProjectMemberRequest.builder()
-//                                        .projectRole(ProjectRole.PROJECT_ADMIN)
+//                                        .projectRole(ProjectRole.ADMIN)
 //                                        .build())))
 //                .andExpect(status().isOk())
 //                .andExpect(jsonPath("$.projectRole").value("MAINTAINER"));
@@ -1245,8 +1245,8 @@
 //    }
 //
 //    @Test
-//    @DisplayName("MEM-11: ORG_ADMIN can add members to organization")
-//        // ⚠️ REVIEW LATER: asserts ORG_ADMIN is permitted — revisit once roles are finalised
+//    @DisplayName("MEM-11: ADMIN can add members to organization")
+//        // ⚠️ REVIEW LATER: asserts ADMIN is permitted — revisit once roles are finalised
 //    void shouldAllowOrgAdminToAddMember() throws Exception {
 //        String ownerToken = registerAndLogin("owner", "password");
 //        String adminToken = registerAndLogin("admin", "password");
@@ -1256,7 +1256,7 @@
 //        String targetEmail = getEmailForUser("target");
 //
 //        UUID orgId = createOrganization(ownerToken, "Org", null);
-//        addOrgMember(ownerToken, orgId, adminEmail, OrgRole.ORG_ADMIN);
+//        addOrgMember(ownerToken, orgId, adminEmail, OrgRole.ADMIN);
 //
 //        mockMvc.perform(post("/organizations/{orgId}/members", orgId)
 //                        .header("Authorization", "Bearer " + adminToken)
@@ -1270,7 +1270,7 @@
 //    }
 //
 //    @Test
-//    @DisplayName("MEM-12: Cannot add a member with ORG_OWNER role — org can only have one owner")
+//    @DisplayName("MEM-12: Cannot add a member with OWNER role — org can only have one owner")
 //    // ⚠️ REVIEW LATER: single-owner constraint may change once roles are finalised
 //    void shouldRejectAddingMemberWithOwnerRole() throws Exception {
 //        String ownerToken = registerAndLogin("owner", "password");
@@ -1284,13 +1284,13 @@
 //                        .content(objectMapper.writeValueAsString(
 //                                AddOrganizationMemberRequest.builder()
 //                                        .email(targetEmail)
-//                                        .role(OrgRole.ORG_OWNER)
+//                                        .role(OrgRole.OWNER)
 //                                        .build())))
 //                .andExpect(status().isForbidden());
 //    }
 //
 //    @Test
-//    @DisplayName("MEM-13: Cannot promote a member to ORG_OWNER via role update")
+//    @DisplayName("MEM-13: Cannot promote a member to OWNER via role update")
 //    // ⚠️ REVIEW LATER: single-owner constraint may change once roles are finalised
 //    void shouldRejectPromotingMemberToOwner() throws Exception {
 //        String ownerToken = registerAndLogin("owner", "password");
@@ -1305,7 +1305,7 @@
 //                        .contentType(MediaType.APPLICATION_JSON)
 //                        .content(objectMapper.writeValueAsString(
 //                                UpdateOrganizationMemberRoleRequest.builder()
-//                                        .role(OrgRole.ORG_OWNER)
+//                                        .role(OrgRole.OWNER)
 //                                        .build())))
 //                .andExpect(status().isForbidden());
 //    }

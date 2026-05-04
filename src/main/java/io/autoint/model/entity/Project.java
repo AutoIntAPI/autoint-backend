@@ -56,9 +56,6 @@ public class Project {
     @JsonProperty("isPublic")
     private boolean isPublic = false;
 
-    @Column(nullable = false)
-    private UUID createdBy;
-
     @CreationTimestamp
     @Column(nullable = false, updatable = false)
     private Instant createdAt;

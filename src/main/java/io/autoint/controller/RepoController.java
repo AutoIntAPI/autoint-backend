@@ -16,12 +16,12 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import io.autoint.enums.ProjectRole;
 import io.autoint.model.dto.request.ConnectRepoRequest;
 import io.autoint.model.dto.request.UpdateRepoRequest;
 import io.autoint.model.dto.response.ConnectRepoResponse;
 import io.autoint.model.dto.response.RepoDetailResponse;
 import io.autoint.model.dto.response.RepoSummaryResponse;
-import io.autoint.enums.ProjectRole;
 import io.autoint.security.context.AuthenticatedUserContextService;
 import io.autoint.security.context.AuthorizationService;
 import io.autoint.service.RepoService;
@@ -49,7 +49,7 @@ public class RepoController {
             @PathVariable UUID projectId,
             @Valid @RequestBody ConnectRepoRequest request) {
         UUID userId = authenticatedUserContextService.getCurrentUserId();
-        authorizationService.requireProjectRole(projectId, userId, ProjectRole.PROJECT_ADMIN, ProjectRole.PROJECT_OWNER);
+        authorizationService.requireRole(userId,projectId,  ProjectRole.ADMIN, ProjectRole.OWNER);
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(repoService.connectRepo(projectId, userId, request));
     }
@@ -58,7 +58,7 @@ public class RepoController {
     @GetMapping("/projects/{projectId}/repos")
     public ResponseEntity<List<RepoSummaryResponse>> listRepos(@PathVariable UUID projectId) {
         UUID userId = authenticatedUserContextService.getCurrentUserId();
-        authorizationService.requireProjectMembership(projectId, userId);
+        authorizationService.requireRole(userId, projectId, ProjectRole.ADMIN, ProjectRole.OWNER, ProjectRole.CONTRIBUTOR, ProjectRole.VIEWER);
         return ResponseEntity.ok(repoService.listRepos(projectId, userId));
     }
 
