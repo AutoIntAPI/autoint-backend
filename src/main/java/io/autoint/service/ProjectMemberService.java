@@ -66,6 +66,23 @@ public class ProjectMemberService {
         Project project = assertProjectExists(projectId);
         authorizationService.requireProjectRole(projectId, callerId, ProjectRole.PROJECT_ADMIN, ProjectRole.PROJECT_OWNER);
 
+        // member exist just use his username
+        // member newer to our system, member need ivitation email to join the project, so we need to find user by email
+        // link redirct to current project 
+
+        // create a new user with the provided email, add user to organization, then add user to project with project role and send invitation email to user
+        // constraint email should be unique in the system, if email already exist, just add user to organization, add user to project with project role and send invitation email to user
+
+        // username is used to be login credential
+        // user add more than one email in his profile, but he should have only 
+
+
+        // another solution
+        // new entity have email and required actions after user receive the email, he can accept the invitation and link his account with the email, if email already exist in the system, just link the invitation with the existing user account, then add user to organization, add user to project with project role and send invitation email to user
+
+        // i can write email of target user i want to add to project and if this user is exist in the system, he will receive an email to notify him that he has been added to the project, if this user is not exist in the system, he will receive an email to notify him that he has been invited to join the project and he need to create an account with the email to join the project 
+
+        // user after get invitation email should click the link in the email to accept the invitation, if user already have an account with the email, he can login and accept the invitation, if user don't have an account with the email, he need to create an account with the email and then accept the invitation, after user accept the invitation, he will be added to the project with the project role
         String normalizedEmail = req.getEmail().trim().toLowerCase();
         User targetUser = userRepository.findByEmail(normalizedEmail)
             .orElseThrow(() -> new io.autoint.exception.UserNotFoundException("User not found by email: " + normalizedEmail));
