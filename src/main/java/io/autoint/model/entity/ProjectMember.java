@@ -52,14 +52,6 @@ public class ProjectMember {
     @Column(nullable = false)
     private UUID userId;
 
-    // ⚠️ REVIEW LATER: decide whether to always source email from user service instead of storing snapshot.
-    @Column
-    private String email;
-
-    // ⚠️ REVIEW LATER: decide whether to always source fullName from user service instead of storing snapshot.
-    @Column
-    private String fullName;
-
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private ProjectRole projectRole;
@@ -67,13 +59,6 @@ public class ProjectMember {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private ProjectMemberStatus status;
-
-    // ⚠️ REVIEW LATER: granular permissions model is not finalized. Align with auth module before expanding usage.
-    @Builder.Default
-    @ElementCollection
-    @CollectionTable(name = "project_member_permissions", joinColumns = @JoinColumn(name = "project_member_id"))
-    @Column(name = "permission")
-    private List<String> permissions = new ArrayList<>();
 
     @CreationTimestamp
     @Column(nullable = false, updatable = false)

@@ -39,9 +39,6 @@ public class Organization {
     @Column(length = 1000)
     private String description;
 
-    @Column(nullable = false)
-    private UUID createdBy;
-
     @CreationTimestamp
     @Column(nullable = false, updatable = false)
     private Instant createdAt;

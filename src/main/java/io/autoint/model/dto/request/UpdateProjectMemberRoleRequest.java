@@ -19,8 +19,8 @@ public class UpdateProjectMemberRoleRequest {
     @NotNull
     private ProjectRole role;
 
-    @AssertTrue(message = "role must be PROJECT_ADMIN, CONTRIBUTOR, or VIEWER")
+    @AssertTrue(message = "role must be ADMIN, CONTRIBUTOR, or VIEWER")
     public boolean isAssignableRole() {
-        return role == null || role != ProjectRole.PROJECT_OWNER;
+        return role == null || role != ProjectRole.OWNER;
     }
 }
