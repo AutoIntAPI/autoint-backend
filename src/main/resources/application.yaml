@@ -34,7 +34,7 @@ autoint:
     max-size-bytes: 5242880
     # ⚠️ REVIEW LATER: add storage config here once strategy is decided
   webhook:
-    base-url: ${APP_BASE_URL:http://localhost:8080}
+    base-url: ${APP_BASE_URL:https://good-beds-agree.loca.lt}
 
   jwt:
     secret: ZCDDa/o3qyLL7jS6n1+UpKIaWqihZulfPhbuB+vy07c=
@@ -42,3 +42,16 @@ autoint:
     expiration: 86400
     # rember for 2 weeks
     refresh-expiration: 604800
+
+springdoc:
+  api-docs:
+    path: /api-docs        # raw OpenAPI JSON → import this into Postman
+  swagger-ui:
+    path: /swagger-ui.html # interactive browser UI
+    tags-sorter: alpha
+    operations-sorter: alpha
+  show-actuator: false
+
+logging:
+  level:
+    io.autoint: DEBUG

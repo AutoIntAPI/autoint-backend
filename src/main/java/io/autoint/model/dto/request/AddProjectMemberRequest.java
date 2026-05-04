@@ -1,9 +1,10 @@
 package io.autoint.model.dto.request;
 
+import io.autoint.enums.ProjectRole;
 import jakarta.validation.constraints.AssertTrue;
+import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Size;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
@@ -15,20 +16,17 @@ import lombok.Setter;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-public class AcceptInvitationRequest {
+public class AddProjectMemberRequest {
 
     @NotBlank
-    private String firstName;
-
-    @NotBlank
-    private String lastName;
-
-    @NotBlank
-    @Size(min = 8)
-    private String password;
+    @Email
+    private String email;
 
     @NotNull
-    @AssertTrue
-    private Boolean acceptedTerms;
-    // ⚠️ REVIEW LATER: token generation in response — review with auth module
+    private ProjectRole role;
+
+    @AssertTrue(message = "role must be PROJECT_ADMIN, CONTRIBUTOR, or VIEWER")
+    public boolean isAssignableRole() {
+        return role == null || role != ProjectRole.PROJECT_OWNER;
+    }
 }

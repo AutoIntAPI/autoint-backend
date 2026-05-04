@@ -1,7 +1,7 @@
 package io.autoint.model.dto.request;
 
-import io.autoint.enums.OrgMemberStatus;
-import io.autoint.enums.OrgRole;
+import io.autoint.enums.ProjectMemberStatus;
+import io.autoint.enums.ProjectRole;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
@@ -13,8 +13,8 @@ import lombok.Setter;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-public class MemberListParams {
+public class ProjectMemberListParams {
 
-    private OrgRole role;
-    private OrgMemberStatus status;
+    private ProjectRole role;
+    private ProjectMemberStatus status;
 }

@@ -2,6 +2,14 @@
 
 package io.autoint.service;
 
+import java.util.List;
+import java.util.Set;
+import java.util.UUID;
+
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import io.autoint.enums.ProjectRole;
 import io.autoint.enums.UserRoleName;
 import io.autoint.enums.UserStatus;
 import io.autoint.exception.ForbiddenActionException;
@@ -13,49 +21,33 @@ import io.autoint.model.dto.request.ListUsersParams;
 import io.autoint.model.dto.request.SelfDeactivateRequest;
 import io.autoint.model.dto.request.UpdateCurrentUserRequest;
 import io.autoint.model.dto.request.UpdateUserPreferencesRequest;
-import io.autoint.model.dto.request.UpdateUserRequest;
 import io.autoint.model.dto.response.MessageResponse;
 import io.autoint.model.dto.response.UserPreferencesResponse;
+import io.autoint.model.dto.response.UserProjectRoleResponse;
 import io.autoint.model.dto.response.UserResponse;
 import io.autoint.model.dto.response.UserSummaryResponse;
 import io.autoint.model.entity.Organization;
+import io.autoint.model.entity.ProjectMember;
 import io.autoint.model.entity.User;
 import io.autoint.model.entity.UserPreferences;
 import io.autoint.repository.OrganizationRepository;
+import io.autoint.repository.ProjectMemberRepository;
 import io.autoint.repository.UserPreferencesRepository;
 import io.autoint.repository.UserRepository;
 import io.autoint.security.auth.SessionService;
-
-import java.util.List;
-import java.util.Set;
-import java.util.UUID;
-
-import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import io.autoint.security.context.AuthorizationService;
+import lombok.AllArgsConstructor;
 
 @Service
+@AllArgsConstructor
 public class UserService {
     private final UserRepository userRepository;
     private final UserPreferencesRepository userPreferencesRepository;
     private final OrganizationRepository organizationRepository;
-    private final PasswordEncoder passwordEncoder;
+    private final ProjectMemberRepository projectMemberRepository;
     private final EmailService emailService;
     private final SessionService sessionService;
-
-    public UserService(UserRepository userRepository,
-                       UserPreferencesRepository userPreferencesRepository,
-                       OrganizationRepository organizationRepository,
-                       PasswordEncoder passwordEncoder,
-                       EmailService emailService,
-                       SessionService sessionService) {
-        this.userRepository = userRepository;
-        this.userPreferencesRepository = userPreferencesRepository;
-        this.organizationRepository = organizationRepository;
-        this.passwordEncoder = passwordEncoder;
-        this.emailService = emailService;
-        this.sessionService = sessionService;
-    }
+    private final AuthorizationService authorizationService;
 
     @Transactional(readOnly = true)
     public UserResponse getCurrentUser(UUID userId) {
@@ -65,6 +57,7 @@ public class UserService {
 
     @Transactional
     public UserResponse updateCurrentUser(UUID userId, UpdateCurrentUserRequest request) {
+        authorizationService.requireSelf(userId, userId);
         User user = findUserById(userId);
 
         if (request.getFirstName() != null && !request.getFirstName().isBlank()) {
@@ -76,12 +69,20 @@ public class UserService {
         if (request.getAvatarUrl() != null) {
             user.setAvatarUrl(request.getAvatarUrl().trim());
         }
+        if (request.getEmail() != null && !request.getEmail().isBlank()) {
+            // review later email
+            // if (userRepository.existsByEmail(request.getEmail().trim().toLowerCase())) {
+            //     throw new UserAlreadyExistsException("A user with this email already exists.");
+            // }
+            user.setEmail(request.getEmail().trim().toLowerCase());
+        }
 
         return toUserResponse(userRepository.save(user));
     }
 
     @Transactional
     public UserPreferencesResponse updateUserPreferences(UUID userId, UpdateUserPreferencesRequest request) {
+        authorizationService.requireSelf(userId, userId);
         findUserById(userId);
 
         UserPreferences preferences = userPreferencesRepository.findByUserId(userId)
@@ -108,10 +109,12 @@ public class UserService {
 
     @Transactional
     public MessageResponse selfDeactivate(UUID userId, SelfDeactivateRequest request) {
+        authorizationService.requireSelf(userId, userId);
         User user = findUserById(userId);
 
         user.setStatus(UserStatus.INACTIVE);
         userRepository.save(user);
+        // review
         sessionService.revokeAllUserSessions(user.getId());
         emailService.sendAccountDeactivatedEmail(user.getEmail());
 
@@ -119,8 +122,10 @@ public class UserService {
     }
 
     @Transactional(readOnly = true)
-    public List<UserSummaryResponse> listUsers(UUID orgId, ListUsersParams params) {
+    public List<UserSummaryResponse> listUsers(UUID userId, UUID orgId, ListUsersParams params) {
+        authorizationService.requireSelf(userId, userId);
         List<User> users;
+        // REVIWE
         if (params.getSearch() != null && !params.getSearch().isBlank()) {
             users = userRepository.searchByNameOrEmail(orgId, params.getSearch().trim());
         } else if (params.getStatus() != null) {
@@ -134,88 +139,44 @@ public class UserService {
 
     @Transactional(readOnly = true)
     public UserResponse getUserById(UUID requesterId, UUID targetUserId) {
-        User requester = findUserById(requesterId);
+        authorizationService.requireSelf(requesterId, targetUserId);
+        
         User target = findUserById(targetUserId);
-
-        if (!requester.getId().equals(target.getId()) && !isAdmin(requester)) {
-            throw new ForbiddenActionException("You are not allowed to view this user.");
-        }
 
         return toUserResponse(target);
     }
 
     @Transactional
     public UserResponse createUser(UUID adminId, CreateUserRequest request) {
-        User admin = findUserById(adminId);
-        assertCanManageUsers(admin);
-
+        authorizationService.requireProjectRole(adminId, null, ProjectRole.PROJECT_ADMIN, ProjectRole.PROJECT_OWNER); 
+        
         if (userRepository.existsByEmail(request.getEmail())) {
             throw new UserAlreadyExistsException("A user with this email already exists.");
         }
 
         User user = User.builder()
                 .email(request.getEmail().trim().toLowerCase())
-            .username(request.getEmail().trim().toLowerCase())
-            .password(passwordEncoder.encode(UUID.randomUUID().toString()))
                 .firstName(request.getFirstName().trim())
                 .lastName(request.getLastName().trim())
-            .roles(request.getRoles())
-                .status(Boolean.TRUE.equals(request.getSendInvitation()) ? UserStatus.INVITED : UserStatus.ACTIVE)
-                .organizationId(admin.getOrganizationId())
+                .roles(Set.of(UserRoleName.USER))
+                .status(UserStatus.INVITED)
                 .build();
 
         User saved = userRepository.save(user);
         userPreferencesRepository.save(UserPreferences.builder().userId(saved.getId()).build());
 
-        if (Boolean.TRUE.equals(request.getSendInvitation())) {
-            emailService.sendInvitationEmail(saved.getEmail(), "Pending auth module", null);
-        } else {
-            emailService.sendWelcomeEmail(saved.getEmail(), saved.getFirstName());
-        }
+        // todo send invitation email with magic link to set password and activate account
+        emailService.sendInvitationEmail(saved.getEmail(), "Pending auth module", null);
 
         return toUserResponse(saved);
     }
 
     @Transactional
-    public UserResponse updateUser(UUID adminId, UUID targetUserId, UpdateUserRequest request) {
-        User admin = findUserById(adminId);
-        assertCanManageUsers(admin);
-
-        User target = findUserById(targetUserId);
-        if (!isSameOrganization(admin, target)) {
-            throw new ForbiddenActionException("Cannot update user from another organization.");
-        }
-
-        Set<UserRoleName> oldRoles = Set.copyOf(target.getRoles());
-
-        if (request.getFirstName() != null && !request.getFirstName().isBlank()) {
-            target.setFirstName(request.getFirstName().trim());
-        }
-        if (request.getLastName() != null && !request.getLastName().isBlank()) {
-            target.setLastName(request.getLastName().trim());
-        }
-        if (request.getRoles() != null && !request.getRoles().isEmpty()) {
-            target.setRoles(request.getRoles());
-        }
-
-        User updated = userRepository.save(target);
-        if (request.getRoles() != null && !request.getRoles().isEmpty() && !oldRoles.equals(updated.getRoles())) {
-            emailService.sendRoleChangedEmail(updated.getEmail(), updated.getRoles());
-        }
-
-        return toUserResponse(updated);
-    }
-
-    @Transactional
     public MessageResponse deactivateUser(UUID adminId, UUID targetUserId) {
-        User admin = findUserById(adminId);
-        assertCanManageUsers(admin);
-
+        authorizationService.requireSelf(adminId, targetUserId);
+        authorizationService.requireSameOrganization(adminId, targetUserId);
+        
         User target = findUserById(targetUserId);
-        if (!isSameOrganization(admin, target)) {
-            throw new ForbiddenActionException("Cannot deactivate user from another organization.");
-        }
-
         target.setStatus(UserStatus.INACTIVE);
         userRepository.save(target);
         sessionService.revokeAllUserSessions(target.getId());
@@ -226,14 +187,9 @@ public class UserService {
 
     @Transactional
     public MessageResponse reactivateUser(UUID adminId, UUID targetUserId) {
-        User admin = findUserById(adminId);
-        assertCanManageUsers(admin);
-
+        authorizationService.requireSelf(adminId, targetUserId);
         User target = findUserById(targetUserId);
-        if (!isSameOrganization(admin, target)) {
-            throw new ForbiddenActionException("Cannot reactivate user from another organization.");
-        }
-
+        
         target.setStatus(UserStatus.ACTIVE);
         userRepository.save(target);
         emailService.sendAccountReactivatedEmail(target.getEmail());
@@ -243,13 +199,10 @@ public class UserService {
 
     @Transactional
     public void deleteUser(UUID adminId, UUID targetUserId, DeleteUserRequest request) {
-        User admin = findUserById(adminId);
-        assertCanManageUsers(admin);
-
+        authorizationService.requireSelf(adminId, targetUserId);
+        authorizationService.requireSameOrganization(adminId, targetUserId);
+        
         User target = findUserById(targetUserId);
-        if (!isSameOrganization(admin, target)) {
-            throw new ForbiddenActionException("Cannot delete user from another organization.");
-        }
 
         if (!target.getEmail().equalsIgnoreCase(request.getConfirmEmail())) {
             throw new ForbiddenActionException("Email confirmation does not match the target user.");
@@ -265,21 +218,6 @@ public class UserService {
                 .orElseThrow(() -> new UserNotFoundException("User not found: " + userId));
     }
 
-    private boolean isAdmin(User user) {
-        return user.getRoles() != null && user.getRoles().contains(UserRoleName.ADMIN);
-    }
-
-    private void assertCanManageUsers(User requester) {
-        if (!isAdmin(requester)) {
-            throw new ForbiddenActionException("Only admins can perform this action.");
-        }
-    }
-
-    private boolean isSameOrganization(User requester, User target) {
-        return requester.getOrganizationId() != null
-                && requester.getOrganizationId().equals(target.getOrganizationId());
-    }
-
     private UserResponse toUserResponse(User user) {
         String organizationName = null;
         if (user.getOrganizationId() != null) {
@@ -292,15 +230,18 @@ public class UserService {
                 .map(this::toPreferencesResponse)
                 .orElse(null);
 
+        List<UserProjectRoleResponse> projectRoles = resolveProjectRoles(user.getId());
+
         return UserResponse.builder()
                 .id(user.getId())
                 .email(user.getEmail())
                 .firstName(user.getFirstName())
                 .lastName(user.getLastName())
-            .roles(user.getRoles())
+                .roles(user.getRoles())
                 .organizationId(user.getOrganizationId())
                 .organizationName(organizationName)
                 .avatarUrl(user.getAvatarUrl())
+                .projectRoles(projectRoles)
 //            .mfaEnabled(user.isMfaEnabled())
                 .emailVerified(user.isEmailVerified())
                 .createdAt(user.getCreatedAt())
@@ -310,16 +251,29 @@ public class UserService {
     }
 
     private UserSummaryResponse toSummaryResponse(User user) {
+        List<UserProjectRoleResponse> projectRoles = resolveProjectRoles(user.getId());
         return UserSummaryResponse.builder()
                 .id(user.getId())
                 .email(user.getEmail())
                 .firstName(user.getFirstName())
                 .lastName(user.getLastName())
-            .roles(user.getRoles())
+                .roles(user.getRoles())
                 .status(user.getStatus())
+                .projectRoles(projectRoles)
                 .lastLoginAt(user.getLastLoginAt())
                 .createdAt(user.getCreatedAt())
                 .build();
+    }
+
+    private List<UserProjectRoleResponse> resolveProjectRoles(UUID userId) {
+        return projectMemberRepository.findByUserId(userId).stream()
+                .map(member -> UserProjectRoleResponse.builder()
+                        .projectId(member.getProject().getId())
+                        .projectName(member.getProject().getName())
+                        .organizationId(member.getProject().getOrganization().getId())
+                        .projectRole(member.getProjectRole())
+                        .build())
+                .toList();
     }
 
     private UserPreferencesResponse toPreferencesResponse(UserPreferences preferences) {

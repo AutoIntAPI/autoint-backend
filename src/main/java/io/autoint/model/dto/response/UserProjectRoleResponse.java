@@ -1,5 +1,6 @@
 package io.autoint.model.dto.response;
 
+import io.autoint.enums.ProjectRole;
 import java.util.UUID;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -12,12 +13,10 @@ import lombok.Setter;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-public class OrganizationMemberActionResponse {
+public class UserProjectRoleResponse {
 
-    private UUID memberId;
+    private UUID projectId;
+    private String projectName;
     private UUID organizationId;
-    private UUID userId;
-    private String email;
-    private String role;
-    private String status;
+    private ProjectRole projectRole;
 }

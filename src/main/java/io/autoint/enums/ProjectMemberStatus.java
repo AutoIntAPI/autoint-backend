@@ -1,6 +1,8 @@
+// review
+
 package io.autoint.enums;
 
-public enum OrgMemberStatus {
+public enum ProjectMemberStatus {
     ACTIVE,
     INVITED,
     SUSPENDED

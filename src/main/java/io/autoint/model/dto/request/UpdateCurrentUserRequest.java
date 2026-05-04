@@ -1,5 +1,6 @@
 package io.autoint.model.dto.request;
 
+import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.Size;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -22,5 +23,9 @@ public class UpdateCurrentUserRequest {
 
     @Size(max = 2048)
     private String avatarUrl;
+
+
+    @Email
+    private String email;
     // ⚠️ REVIEW LATER: avatarUrl here will be removed once avatar upload endpoint handles this
 }
