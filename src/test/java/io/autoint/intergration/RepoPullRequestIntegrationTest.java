@@ -29,7 +29,6 @@ import io.autoint.model.entity.Repo;
 import io.autoint.model.entity.User;
 import io.autoint.enums.UserRoleName;
 import io.autoint.repository.BreakingChangeRepository;
-import io.autoint.repository.OrganizationMemberRepository;
 import io.autoint.repository.OrganizationRepository;
 import io.autoint.repository.PRCommentRepository;
 import io.autoint.repository.ProjectMemberRepository;
@@ -62,7 +61,6 @@ class RepoPullRequestIntegrationTest {
 
     @Autowired private UserRepository userRepository;
     @Autowired private OrganizationRepository organizationRepository;
-    @Autowired private OrganizationMemberRepository organizationMemberRepository;
     @Autowired private ProjectRepository projectRepository;
     @Autowired private ProjectMemberRepository projectMemberRepository;
     @Autowired private RepoRepository repoRepository;
@@ -80,7 +78,6 @@ class RepoPullRequestIntegrationTest {
         projectMemberRepository.deleteAll();
         projectRepository.deleteAll();
         repoRepository.deleteAll();
-        organizationMemberRepository.deleteAll();
         organizationRepository.deleteAll();
         userRepository.deleteAll();
     }
@@ -825,7 +822,7 @@ class RepoPullRequestIntegrationTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(new RegisterRequest(username, password))));
 
-        // Patch email so OrganizationMember.email (NOT NULL) is satisfied
+        // Patch email so ProjectMember.email is populated
         User user = userRepository.findByUsername(username).orElseThrow();
         user.setEmail(username + "@test.com");
         userRepository.save(user);

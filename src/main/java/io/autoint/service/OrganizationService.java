@@ -1,7 +1,5 @@
 package io.autoint.service;
 
-import io.autoint.enums.OrgMemberStatus;
-import io.autoint.enums.OrgRole;
 import io.autoint.event.OrganizationCreatedEvent;
 import io.autoint.event.OrganizationDeletedEvent;
 import io.autoint.event.OrganizationUpdatedEvent;
@@ -15,12 +13,11 @@ import io.autoint.model.dto.request.UpdateOrganizationRequest;
 import io.autoint.model.dto.response.OrganizationDetailResponse;
 import io.autoint.model.dto.response.OrganizationSummaryResponse;
 import io.autoint.model.entity.Organization;
-import io.autoint.model.entity.OrganizationMember;
-import io.autoint.model.entity.User;
-import io.autoint.repository.OrganizationMemberRepository;
 import io.autoint.repository.OrganizationRepository;
-import io.autoint.repository.ProjectRepoRepository;
-import io.autoint.repository.UserRepository;
+import io.autoint.repository.ProjectMemberRepository;
+
+import io.autoint.repository.ProjectRepository;
+import io.autoint.security.context.AuthorizationService;
 import lombok.AllArgsConstructor;
 
 import java.util.Comparator;
@@ -35,22 +32,22 @@ import org.springframework.transaction.annotation.Transactional;
 public class OrganizationService {
 
     private final OrganizationRepository organizationRepository;
-    private final OrganizationMemberRepository organizationMemberRepository;
-    private final ProjectRepoRepository projectRepoRepository;
-    private final UserRepository userRepository;
+    private final ProjectMemberRepository projectMemberRepository;
+
+    private final ProjectRepository projectRepository;
     private final ApplicationEventPublisher eventPublisher;
+    private final AuthorizationService authorizationService;
 
 
     @Transactional(readOnly = true)
     public List<OrganizationSummaryResponse> listMyOrganizations(UUID userId, OrgListParams params) {
         Comparator<Organization> comparator = buildComparator(params);
-        return organizationRepository.findAllByMembers_UserId(userId)
+        List<UUID> myOrgIds = projectMemberRepository.findOrganizationIdsByUserId(userId);
+        return organizationRepository.findAllById(myOrgIds)
             .stream()
             .filter(org -> matchesSearch(org, params))
-            .map(org -> new OrganizationWithMember(org, findMember(org.getId(), userId)))
-            .filter(item -> params == null || params.getRole() == null || item.member().getRole() == params.getRole())
-            .sorted((a, b) -> comparator.compare(a.organization(), b.organization()))
-            .map(item -> toSummary(item.organization(), item.member()))
+            .sorted(comparator)
+            .map(org -> toSummary(org, userId))
             .toList();
     }
 
@@ -63,17 +60,6 @@ public class OrganizationService {
             .build();
 
         Organization savedOrg = organizationRepository.save(organization);
-        User creator = findUser(userId);
-
-        OrganizationMember ownerMember = OrganizationMember.builder()
-            .organization(savedOrg)
-            .userId(userId)
-            .email(creator.getEmail())
-            .fullName(buildFullName(creator))
-            .role(OrgRole.ORG_OWNER)
-            .status(OrgMemberStatus.ACTIVE)
-            .build();
-        organizationMemberRepository.save(ownerMember);
 
         // ⚠️ REVIEW LATER: listeners are not implemented yet; event is published for future integrations.
         eventPublisher.publishEvent(new OrganizationCreatedEvent(savedOrg.getId(), savedOrg.getName(), userId));
@@ -83,14 +69,13 @@ public class OrganizationService {
     @Transactional(readOnly = true)
     public OrganizationDetailResponse getOrganization(UUID orgId, UUID userId) {
         Organization organization = findOrganization(orgId);
-        assertIsOrgMember(orgId, userId);
+        authorizationService.requireOrgMembership(orgId, userId);
         return toDetail(organization);
     }
 
     @Transactional
     public OrganizationDetailResponse updateOrganization(UUID orgId, UUID userId, UpdateOrganizationRequest req) {
         Organization organization = findOrganization(orgId);
-        OrganizationMember callerMember = assertOrgAdminOrOwner(orgId, userId);
 
         if (req.getName() != null) {
             organization.setName(req.getName().trim());
@@ -101,14 +86,13 @@ public class OrganizationService {
 
         Organization updated = organizationRepository.save(organization);
         // ⚠️ REVIEW LATER: listeners are not implemented yet; event is published for future integrations.
-        eventPublisher.publishEvent(new OrganizationUpdatedEvent(updated.getId(), callerMember.getUserId()));
+        eventPublisher.publishEvent(new OrganizationUpdatedEvent(updated.getId(), userId));
         return toDetail(updated);
     }
 
     @Transactional
     public void deleteOrganization(UUID orgId, UUID userId, DeleteOrganizationRequest req) {
         Organization organization = findOrganization(orgId);
-        OrganizationMember callerMember = assertOrgOwner(orgId, userId);
 
         if (!organization.getName().equals(req.getConfirmOrganizationName().trim())) {
             throw new NameMismatchException("Organization name confirmation does not match.");
@@ -119,7 +103,7 @@ public class OrganizationService {
         eventPublisher.publishEvent(new OrganizationDeletedEvent(
             organization.getId(),
             organization.getName(),
-            callerMember.getUserId(),
+            userId,
             trimToNull(req.getReason())
         ));
         // ⚠️ REVIEW LATER: async side effects (archive artifacts, remove webhooks) are not implemented yet.
@@ -130,63 +114,32 @@ public class OrganizationService {
             .orElseThrow(() -> new OrganizationNotFoundException("Organization not found: " + orgId));
     }
 
-    private User findUser(UUID userId) {
-        return userRepository.findById(userId)
-            .orElseThrow(() -> new io.autoint.exception.UserNotFoundException("User not found: " + userId));
-    }
-
-    private OrganizationMember findMember(UUID orgId, UUID userId) {
-        return organizationMemberRepository.findByOrganizationIdAndUserId(orgId, userId)
-            .orElseThrow(() -> new ForbiddenActionException("You are not a member of this organization."));
-    }
-
-    private void assertIsOrgMember(UUID orgId, UUID userId) {
-        if (!organizationMemberRepository.existsByOrganizationIdAndUserId(orgId, userId)) {
-            throw new ForbiddenActionException("You are not allowed to access this organization.");
-        }
-    }
-
-    private OrganizationMember assertOrgAdminOrOwner(UUID orgId, UUID userId) {
-        OrganizationMember member = findMember(orgId, userId);
-        if (member.getRole() != OrgRole.ORG_OWNER && member.getRole() != OrgRole.ORG_ADMIN) {
-            throw new ForbiddenActionException("Only organization owner or admin can perform this action.");
-        }
-        return member;
-    }
-
-    private OrganizationMember assertOrgOwner(UUID orgId, UUID userId) {
-        OrganizationMember member = findMember(orgId, userId);
-        if (member.getRole() != OrgRole.ORG_OWNER) {
-            throw new ForbiddenActionException("Only organization owner can perform this action.");
-        }
-        return member;
-    }
-
-    private OrganizationSummaryResponse toSummary(Organization organization, OrganizationMember myMember) {
-        int memberCount = organizationMemberRepository.findByOrganizationId(organization.getId()).size();
-        int repositoryCount = (int) projectRepoRepository.countDistinctRepoByOrganizationId(organization.getId());
+    private OrganizationSummaryResponse toSummary(Organization organization, UUID userId) {
+        int memberCount = (int) projectMemberRepository.countDistinctMembersByOrgId(organization.getId());
 
         return OrganizationSummaryResponse.builder()
             .id(organization.getId())
             .name(organization.getName())
             .description(organization.getDescription())
-            .myRole(myMember.getRole().name())
             .memberCount(memberCount)
-            .repositoryCount(repositoryCount)
             .createdAt(organization.getCreatedAt())
             .build();
     }
 
     private OrganizationDetailResponse toDetail(Organization organization) {
-        int memberCount = organizationMemberRepository.findByOrganizationId(organization.getId()).size();
-        int repositoryCount = (int) projectRepoRepository.countDistinctRepoByOrganizationId(organization.getId());
+        int memberCount = (int) projectMemberRepository.countDistinctMembersByOrgId(organization.getId());
+        List<UUID> projectIds = projectRepository.findByOrganizationId(organization.getId())
+                .stream()
+                .map(p -> p.getId())
+                .toList();
 
         return OrganizationDetailResponse.builder()
             .id(organization.getId())
             .name(organization.getName())
             .description(organization.getDescription())
             .memberCount(memberCount)
-            .repositoryCount(repositoryCount)
+            .projectCount(projectIds.size())
+            .projectIds(projectIds)
             .createdBy(organization.getCreatedBy())
             .createdAt(organization.getCreatedAt())
             .updatedAt(organization.getUpdatedAt())
@@ -204,9 +157,8 @@ public class OrganizationService {
 
     private Comparator<Organization> buildComparator(OrgListParams params) {
         // Sorting is fixed: always order by creation date descending.
-        Comparator<Organization> comparator = Comparator.comparing(Organization::getCreatedAt, Comparator.nullsLast(Comparator.naturalOrder()))
+        return Comparator.comparing(Organization::getCreatedAt, Comparator.nullsLast(Comparator.naturalOrder()))
                 .reversed();
-        return comparator;
     }
 
     private String trimToNull(String value) {
@@ -215,15 +167,5 @@ public class OrganizationService {
         }
         String trimmed = value.trim();
         return trimmed.isEmpty() ? null : trimmed;
-    }
-
-    private String buildFullName(User user) {
-        String firstName = user.getFirstName() == null ? "" : user.getFirstName().trim();
-        String lastName = user.getLastName() == null ? "" : user.getLastName().trim();
-        String fullName = (firstName + " " + lastName).trim();
-        return fullName.isEmpty() ? null : fullName;
-    }
-
-    private record OrganizationWithMember(Organization organization, OrganizationMember member) {
     }
 }

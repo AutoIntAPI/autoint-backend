@@ -74,6 +74,7 @@ public class UserController {
         return ResponseEntity.ok(userService.selfDeactivate(userId, request));
     }
 
+    // TODO project level not org level
     @GetMapping
     public ResponseEntity<List<UserSummaryResponse>> listUsers(@Valid @ModelAttribute ListUsersParams params) {
         UUID userId = authenticatedUserContextService.getCurrentUserId();
@@ -87,29 +88,4 @@ public class UserController {
         return ResponseEntity.ok(userService.getUserById(requesterId, userId));
     }
 
-    @PostMapping
-    public ResponseEntity<UserResponse> createUser(@Valid @RequestBody CreateUserRequest request) {
-        UUID adminId = authenticatedUserContextService.getCurrentUserId();
-        return ResponseEntity.status(HttpStatus.CREATED).body(userService.createUser(adminId, request));
-    }
-
-    @PostMapping("/{userId}/deactivate")
-    public ResponseEntity<MessageResponse> deactivateUser(@PathVariable UUID userId) {
-        UUID adminId = authenticatedUserContextService.getCurrentUserId();
-        return ResponseEntity.ok(userService.deactivateUser(adminId, userId));
-    }
-
-    @PostMapping("/{userId}/reactivate")
-    public ResponseEntity<MessageResponse> reactivateUser(@PathVariable UUID userId) {
-        UUID adminId = authenticatedUserContextService.getCurrentUserId();
-        return ResponseEntity.ok(userService.reactivateUser(adminId, userId));
-    }
-
-    @PostMapping("/{userId}/delete")
-    public ResponseEntity<Void> deleteUser(@PathVariable UUID userId,
-            @Valid @RequestBody DeleteUserRequest request) {
-        UUID adminId = authenticatedUserContextService.getCurrentUserId();
-        userService.deleteUser(adminId, userId, request);
-        return ResponseEntity.noContent().build();
-    }
 }

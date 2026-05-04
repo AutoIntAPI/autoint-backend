@@ -13,8 +13,6 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.client.RestClient;
 
 import io.autoint.constant.RepoConstants;
-import io.autoint.enums.OrgRole;
-import io.autoint.enums.ProjectRole;
 import io.autoint.enums.RepoProvider;
 import io.autoint.enums.RepoStatus;
 import io.autoint.enums.WebhookStatus;
@@ -23,7 +21,6 @@ import io.autoint.event.RepoDisconnectedEvent;
 import io.autoint.event.RepoReconnectedEvent;
 import io.autoint.event.RepoUpdatedEvent;
 import io.autoint.event.WebhookRefreshedEvent;
-import io.autoint.exception.ForbiddenActionException;
 import io.autoint.exception.InvalidRepoCredentialsException;
 import io.autoint.exception.ProjectNotFoundException;
 import io.autoint.exception.ProjectRepoLinkNotFoundException;
@@ -36,13 +33,11 @@ import io.autoint.model.dto.response.ConnectRepoResponse;
 import io.autoint.model.dto.response.RepoDetailResponse;
 import io.autoint.model.dto.response.RepoSettingsResponse;
 import io.autoint.model.dto.response.RepoSummaryResponse;
-import io.autoint.model.entity.OrganizationMember;
 import io.autoint.model.entity.PullRequest;
 import io.autoint.model.entity.Project;
 import io.autoint.model.entity.ProjectRepo;
 import io.autoint.model.entity.Repo;
 import io.autoint.repository.BreakingChangeRepository;
-import io.autoint.repository.OrganizationMemberRepository;
 import io.autoint.repository.ProjectMemberRepository;
 import io.autoint.repository.ProjectRepoRepository;
 import io.autoint.repository.ProjectRepository;
@@ -58,7 +53,6 @@ public class RepoService {
     private final ProjectRepoRepository projectRepoRepository;
     private final PullRequestRepository pullRequestRepository;
     private final BreakingChangeRepository breakingChangeRepository;
-    private final OrganizationMemberRepository organizationMemberRepository;
     private final ProjectMemberRepository projectMemberRepository;
     private final ProjectRepository projectRepository;
     private final ApplicationEventPublisher eventPublisher;
@@ -70,7 +64,6 @@ public class RepoService {
                        ProjectRepoRepository projectRepoRepository,
                        PullRequestRepository pullRequestRepository,
                        BreakingChangeRepository breakingChangeRepository,
-                       OrganizationMemberRepository organizationMemberRepository,
                        ProjectMemberRepository projectMemberRepository,
                        ProjectRepository projectRepository,
                        ApplicationEventPublisher eventPublisher,
@@ -79,7 +72,6 @@ public class RepoService {
         this.projectRepoRepository = projectRepoRepository;
         this.pullRequestRepository = pullRequestRepository;
         this.breakingChangeRepository = breakingChangeRepository;
-        this.organizationMemberRepository = organizationMemberRepository;
         this.projectMemberRepository = projectMemberRepository;
         this.projectRepository = projectRepository;
         this.eventPublisher = eventPublisher;
@@ -397,35 +389,6 @@ public class RepoService {
             repo.setRequiredApprovals(req.getRequiredApprovals());
         }
         // ⚠️ REVIEW LATER: enableAutoMergeBlock is stored implicitly via severityThreshold; revisit if a dedicated flag is needed
-    }
-
-    // ── Auth helpers (not yet called — authorization will be wired up later) ──
-
-    private void assertOrgMember(UUID orgId, UUID userId) {
-        if (!organizationMemberRepository.existsByOrganizationIdAndUserId(orgId, userId)) {
-            throw new ForbiddenActionException("You are not a member of this organization.");
-        }
-    }
-
-    private void assertOrgOwnerOrAdminOrProjectAdmin(Project project, UUID userId) {
-        if (!canManageProject(project, userId)) {
-            throw new ForbiddenActionException("Only organization owner/admin or project admin can perform this action.");
-        }
-    }
-
-    private boolean canManageProject(Project project, UUID userId) {
-        boolean isOrgAdminOrOwner = organizationMemberRepository
-                .findByOrganizationIdAndUserId(project.getOrganization().getId(), userId)
-                .map(this::isOrgAdminOrOwner)
-                .orElse(false);
-        boolean isProjectAdmin = projectMemberRepository.findByProjectIdAndUserId(project.getId(), userId)
-                .map(m -> m.getProjectRole() == ProjectRole.PROJECT_ADMIN)
-                .orElse(false);
-        return isOrgAdminOrOwner || isProjectAdmin;
-    }
-
-    private boolean isOrgAdminOrOwner(OrganizationMember member) {
-        return member.getRole() == OrgRole.ORG_OWNER || member.getRole() == OrgRole.ORG_ADMIN;
     }
 
     // ── Mapping helpers ───────────────────────────────────────────────────────

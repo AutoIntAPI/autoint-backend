@@ -92,12 +92,6 @@ public class GlobalExceptionHandler {
         return buildResponse(HttpStatus.NOT_FOUND, ex.getMessage(), request);
     }
 
-    @ExceptionHandler(OrganizationMemberNotFoundException.class)
-    public ResponseEntity<ErrorResponse> handleOrganizationMemberNotFound(
-            OrganizationMemberNotFoundException ex, HttpServletRequest request) {
-        return buildResponse(HttpStatus.NOT_FOUND, ex.getMessage(), request);
-    }
-
     @ExceptionHandler(ProjectMemberNotFoundException.class)
     public ResponseEntity<ErrorResponse> handleProjectMemberNotFound(ProjectMemberNotFoundException ex,
             HttpServletRequest request) {
@@ -108,12 +102,6 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponse> handleProjectRepoLinkNotFound(ProjectRepoLinkNotFoundException ex,
             HttpServletRequest request) {
         return buildResponse(HttpStatus.NOT_FOUND, ex.getMessage(), request);
-    }
-
-    @ExceptionHandler(MemberAlreadyInOrganizationException.class)
-    public ResponseEntity<ErrorResponse> handleMemberAlreadyInOrganization(
-            MemberAlreadyInOrganizationException ex, HttpServletRequest request) {
-        return buildResponse(HttpStatus.CONFLICT, ex.getMessage(), request);
     }
 
     @ExceptionHandler(MemberAlreadyInProjectException.class)
@@ -192,12 +180,6 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponse> handleBreakingChangeAcknowledgmentRequired(
             BreakingChangeAcknowledgmentRequiredException ex, HttpServletRequest request) {
         return buildResponse(HttpStatus.UNPROCESSABLE_ENTITY, ex.getMessage(), request);
-    }
-
-    @ExceptionHandler(InsufficientOrgRoleException.class)
-    public ResponseEntity<ErrorResponse> handleInsufficientOrgRole(InsufficientOrgRoleException ex,
-            HttpServletRequest request) {
-        return buildResponse(HttpStatus.FORBIDDEN, ex.getMessage(), request);
     }
 
     @ExceptionHandler(InsufficientProjectRoleException.class)

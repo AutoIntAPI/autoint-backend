@@ -1,8 +1,8 @@
 package io.autoint.controller;
 
-import io.autoint.enums.OrgRole;
 import io.autoint.enums.ProjectRole;
 import io.autoint.model.dto.request.CreateProjectRequest;
+import io.autoint.repository.OrganizationRepository;
 import io.autoint.model.dto.request.DeleteProjectRequest;
 import io.autoint.model.dto.request.ProjectListParams;
 import io.autoint.model.dto.request.UpdateProjectRequest;
@@ -32,19 +32,29 @@ public class ProjectController {
     private final ProjectService projectService;
     private final AuthenticatedUserContextService authenticatedUserContextService;
     private final AuthorizationService authorizationService;
+    private final OrganizationRepository organizationRepository;
 
     public ProjectController(ProjectService projectService,
                              AuthenticatedUserContextService authenticatedUserContextService,
-                             AuthorizationService authorizationService) {
+                             AuthorizationService authorizationService,
+                             OrganizationRepository organizationRepository) {
         this.projectService = projectService;
         this.authenticatedUserContextService = authenticatedUserContextService;
         this.authorizationService = authorizationService;
+        this.organizationRepository = organizationRepository;
     }
 
     @GetMapping("/organizations/{organizationId}/projects")
     public ResponseEntity<List<ProjectSummaryResponse>> listProjects(@PathVariable UUID organizationId,
                                                                      @Valid @ModelAttribute ProjectListParams params) {
         UUID userId = authenticatedUserContextService.getCurrentUserId();
+        // Org creator can always list their org's projects; otherwise must be a project member in this org
+        boolean isOrgCreator = organizationRepository.findById(organizationId)
+                .map(org -> userId.equals(org.getCreatedBy()))
+                .orElse(false);
+        if (!isOrgCreator) {
+            authorizationService.requireOrgMembership(organizationId, userId);
+        }
         return ResponseEntity.ok(projectService.listProjects(organizationId, userId, params));
     }
 
@@ -52,7 +62,14 @@ public class ProjectController {
     public ResponseEntity<ProjectDetailResponse> createProject(@PathVariable UUID organizationId,
                                                                @Valid @RequestBody CreateProjectRequest request) {
         UUID userId = authenticatedUserContextService.getCurrentUserId();
-        authorizationService.requireOrgRole(organizationId, userId, OrgRole.ORG_ADMIN, OrgRole.ORG_OWNER);
+        // Allow the org creator to create the first project (bootstrapping).
+        // Once they have a project, they will be PROJECT_OWNER and subsequent calls pass via requireOrgRole.
+        boolean isOrgCreator = organizationRepository.findById(organizationId)
+                .map(org -> userId.equals(org.getCreatedBy()))
+                .orElse(false);
+        if (!isOrgCreator) {
+            authorizationService.requireOrgRole(organizationId, userId, ProjectRole.PROJECT_ADMIN, ProjectRole.PROJECT_OWNER);
+        }
         return ResponseEntity.status(HttpStatus.CREATED).body(projectService.createProject(organizationId, userId, request));
     }
 
