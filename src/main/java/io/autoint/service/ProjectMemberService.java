@@ -65,18 +65,6 @@ public class ProjectMemberService {
     public ProjectMemberActionResponse addMember(UUID projectId, UUID callerId, AddProjectMemberRequest req) {
         Project project = assertProjectExists(projectId);
         authorizationService.requireProjectRole(projectId, callerId, ProjectRole.PROJECT_ADMIN, ProjectRole.PROJECT_OWNER);
-
-        // member exist just use his username
-        // member newer to our system, member need ivitation email to join the project, so we need to find user by email
-        // link redirct to current project 
-
-        // create a new user with the provided email, add user to organization, then add user to project with project role and send invitation email to user
-        // constraint email should be unique in the system, if email already exist, just add user to organization, add user to project with project role and send invitation email to user
-
-        // username is used to be login credential
-        // user add more than one email in his profile, but he should have only 
-
-
         // another solution
         // new entity have email and required actions after user receive the email, he can accept the invitation and link his account with the email, if email already exist in the system, just link the invitation with the existing user account, then add user to organization, add user to project with project role and send invitation email to user
 
