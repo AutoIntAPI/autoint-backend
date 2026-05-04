@@ -23,12 +23,15 @@ import io.autoint.model.dto.request.UpdateCurrentUserRequest;
 import io.autoint.model.dto.request.UpdateUserPreferencesRequest;
 import io.autoint.model.dto.response.MessageResponse;
 import io.autoint.model.dto.response.UserPreferencesResponse;
+import io.autoint.model.dto.response.UserProjectRoleResponse;
 import io.autoint.model.dto.response.UserResponse;
 import io.autoint.model.dto.response.UserSummaryResponse;
 import io.autoint.model.entity.Organization;
+import io.autoint.model.entity.ProjectMember;
 import io.autoint.model.entity.User;
 import io.autoint.model.entity.UserPreferences;
 import io.autoint.repository.OrganizationRepository;
+import io.autoint.repository.ProjectMemberRepository;
 import io.autoint.repository.UserPreferencesRepository;
 import io.autoint.repository.UserRepository;
 import io.autoint.security.auth.SessionService;
@@ -41,6 +44,7 @@ public class UserService {
     private final UserRepository userRepository;
     private final UserPreferencesRepository userPreferencesRepository;
     private final OrganizationRepository organizationRepository;
+    private final ProjectMemberRepository projectMemberRepository;
     private final EmailService emailService;
     private final SessionService sessionService;
     private final AuthorizationService authorizationService;
@@ -226,6 +230,8 @@ public class UserService {
                 .map(this::toPreferencesResponse)
                 .orElse(null);
 
+        List<UserProjectRoleResponse> projectRoles = resolveProjectRoles(user.getId());
+
         return UserResponse.builder()
                 .id(user.getId())
                 .email(user.getEmail())
@@ -235,6 +241,7 @@ public class UserService {
                 .organizationId(user.getOrganizationId())
                 .organizationName(organizationName)
                 .avatarUrl(user.getAvatarUrl())
+                .projectRoles(projectRoles)
 //            .mfaEnabled(user.isMfaEnabled())
                 .emailVerified(user.isEmailVerified())
                 .createdAt(user.getCreatedAt())
@@ -244,6 +251,7 @@ public class UserService {
     }
 
     private UserSummaryResponse toSummaryResponse(User user) {
+        List<UserProjectRoleResponse> projectRoles = resolveProjectRoles(user.getId());
         return UserSummaryResponse.builder()
                 .id(user.getId())
                 .email(user.getEmail())
@@ -251,9 +259,21 @@ public class UserService {
                 .lastName(user.getLastName())
                 .roles(user.getRoles())
                 .status(user.getStatus())
+                .projectRoles(projectRoles)
                 .lastLoginAt(user.getLastLoginAt())
                 .createdAt(user.getCreatedAt())
                 .build();
+    }
+
+    private List<UserProjectRoleResponse> resolveProjectRoles(UUID userId) {
+        return projectMemberRepository.findByUserId(userId).stream()
+                .map(member -> UserProjectRoleResponse.builder()
+                        .projectId(member.getProject().getId())
+                        .projectName(member.getProject().getName())
+                        .organizationId(member.getProject().getOrganization().getId())
+                        .projectRole(member.getProjectRole())
+                        .build())
+                .toList();
     }
 
     private UserPreferencesResponse toPreferencesResponse(UserPreferences preferences) {

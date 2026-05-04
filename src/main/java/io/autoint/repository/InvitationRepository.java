@@ -13,9 +13,9 @@ public interface InvitationRepository extends JpaRepository<Invitation, UUID> {
 
     List<Invitation> findByEmail(String email);
 
-    List<Invitation> findByOrganizationIdAndStatusOrderByCreatedAtDesc(UUID organizationId, InvitationStatus status);
+    List<Invitation> findByProjectIdAndStatusOrderByCreatedAtDesc(UUID projectId, InvitationStatus status);
 
-    Optional<Invitation> findByEmailAndStatus(String email, InvitationStatus status);
+    boolean existsByProjectIdAndEmailAndStatus(UUID projectId, String email, InvitationStatus status);
 
-    boolean existsByEmailAndStatus(String email, InvitationStatus status);
+    Optional<Invitation> findByProjectIdAndEmail(UUID projectId, String email);
 }

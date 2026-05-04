@@ -1,9 +1,8 @@
 package io.autoint.model.dto.response;
 
 import io.autoint.enums.InvitationStatus;
-import io.autoint.enums.UserRoleName;
+import io.autoint.enums.ProjectRole;
 import java.time.LocalDateTime;
-import java.util.Set;
 import java.util.UUID;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -20,7 +19,8 @@ public class InvitationResponse {
 
     private UUID id;
     private String email;
-    private Set<UserRoleName> roles;
+    private UUID projectId;
+    private ProjectRole projectRole;
     private String invitedBy;
     private LocalDateTime createdAt;
     private LocalDateTime expiresAt;
