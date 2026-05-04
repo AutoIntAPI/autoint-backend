@@ -8,8 +8,12 @@ import io.autoint.model.dto.response.ProjectMemberActionResponse;
 import io.autoint.security.context.AuthenticatedUserContextService;
 import io.autoint.service.ProjectMemberService;
 import jakarta.validation.Valid;
+import lombok.AllArgsConstructor;
+
 import java.util.List;
 import java.util.UUID;
+
+import org.hibernate.internal.build.AllowNonPortable;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -27,19 +31,13 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/projects/{projectId}/members")
 @Validated
+@AllArgsConstructor
 public class ProjectMemberController {
 
     private final ProjectMemberService projectMemberService;
     private final AuthenticatedUserContextService authenticatedUserContextService;
 
-    public ProjectMemberController(ProjectMemberService projectMemberService,
-                                   AuthenticatedUserContextService authenticatedUserContextService) {
-        this.projectMemberService = projectMemberService;
-        this.authenticatedUserContextService = authenticatedUserContextService;
-    }
-
     @GetMapping
-    @PreAuthorize("isAuthenticated()")
     public ResponseEntity<List<ProjectMemberSummaryResponse>> listProjectMembers(@PathVariable UUID projectId,
                                                                                  @Valid @ModelAttribute ProjectMemberListParams params) {
         UUID userId = authenticatedUserContextService.getCurrentUserId();
@@ -47,7 +45,6 @@ public class ProjectMemberController {
     }
 
     @PostMapping
-    @PreAuthorize("isAuthenticated()")
     public ResponseEntity<ProjectMemberActionResponse> addProjectMember(@PathVariable UUID projectId,
                                                                         @Valid @RequestBody AddProjectMemberRequest request) {
         UUID userId = authenticatedUserContextService.getCurrentUserId();
@@ -56,7 +53,6 @@ public class ProjectMemberController {
     }
 
     @PatchMapping("/{userId}")
-    @PreAuthorize("isAuthenticated()")
     public ResponseEntity<ProjectMemberActionResponse> updateProjectMemberRole(@PathVariable UUID projectId,
                                                                                @PathVariable UUID userId,
                                                                                @Valid @RequestBody UpdateProjectMemberRoleRequest request) {
@@ -65,7 +61,6 @@ public class ProjectMemberController {
     }
 
     @DeleteMapping("/{userId}")
-    @PreAuthorize("isAuthenticated()")
     public ResponseEntity<Void> removeProjectMember(@PathVariable UUID projectId,
                                                     @PathVariable UUID userId) {
         UUID callerId = authenticatedUserContextService.getCurrentUserId();
