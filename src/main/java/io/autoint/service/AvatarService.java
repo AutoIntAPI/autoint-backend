@@ -1,21 +1,28 @@
 package io.autoint.service;
 
-import io.autoint.exception.NotFoundException;
-import io.autoint.model.dto.response.AvatarUploadResponse;
-import io.autoint.model.entity.User;
-import io.autoint.repository.UserRepository;
 import java.io.IOException;
+import java.net.URI;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
-import java.net.URI;
+
 import io.autoint.enums.AttachmentServiceOwner;
+import io.autoint.exception.NotFoundException;
 import io.autoint.model.dto.request.AttachmentUploadRequest;
 import io.autoint.model.dto.response.AttachmentDownloadResult;
 import io.autoint.model.dto.response.AttachmentResponse;
+import io.autoint.model.dto.response.AvatarUploadResponse;
+import io.autoint.model.entity.Attachment;
+import io.autoint.model.entity.User;
+import io.autoint.repository.AttachmentRepository;
+import io.autoint.repository.UserRepository;
+import lombok.RequiredArgsConstructor;
 
 @Service
+@RequiredArgsConstructor
 public class AvatarService {
 
     private static final long MAX_AVATAR_SIZE_BYTES = 5L * 1024 * 1024;
@@ -23,11 +30,8 @@ public class AvatarService {
 
     private final UserRepository userRepository;
     private final AttachmentService attachmentService;
+    private final AttachmentRepository attachmentRepository;
 
-    public AvatarService(UserRepository userRepository, AttachmentService attachmentService) {
-        this.userRepository = userRepository;
-        this.attachmentService = attachmentService;
-    }
 
     public AvatarUploadResponse uploadAvatar(UUID userId, MultipartFile file) {
         validateFile(file);
@@ -75,6 +79,12 @@ public class AvatarService {
         User user = userRepository.findById(userId)
             .orElseThrow(() -> new NotFoundException("User not found: " + userId));
 
+        List<Attachment> attachments = attachmentRepository.findByOwnerIdAndServiceOwner(userId, AttachmentServiceOwner.USER_AVATAR);
+
+        if(attachments.size() == 0){
+            throw new NotFoundException("Avatar not found for user: " + userId);
+        }
+        
         attachmentService.deleteByOwner(userId, AttachmentServiceOwner.USER_AVATAR);
         user.setAvatarData(null);
         user.setAvatarContentType(null);
