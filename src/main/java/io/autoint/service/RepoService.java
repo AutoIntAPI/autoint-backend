@@ -53,7 +53,6 @@ public class RepoService {
     private final ProjectRepoRepository projectRepoRepository;
     private final PullRequestRepository pullRequestRepository;
     private final BreakingChangeRepository breakingChangeRepository;
-    private final ProjectMemberRepository projectMemberRepository;
     private final ProjectRepository projectRepository;
     private final ApplicationEventPublisher eventPublisher;
     private final String webhookBaseUrl;
@@ -72,7 +71,6 @@ public class RepoService {
         this.projectRepoRepository = projectRepoRepository;
         this.pullRequestRepository = pullRequestRepository;
         this.breakingChangeRepository = breakingChangeRepository;
-        this.projectMemberRepository = projectMemberRepository;
         this.projectRepository = projectRepository;
         this.eventPublisher = eventPublisher;
         this.webhookBaseUrl = webhookBaseUrl;
