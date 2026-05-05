@@ -15,10 +15,11 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
-import org.springframework.transaction.annotation.Transactional;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -56,14 +57,14 @@ import io.autoint.service.GitHubApiClient;
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
-@Transactional
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_EACH_TEST_METHOD)
 public abstract class ControllerTestBase {
 
     @Autowired
     protected ObjectMapper objectMapper;
 
     @Autowired
-    protected org.springframework.test.web.servlet.MockMvc mockMvc;
+    protected MockMvc mockMvc;
 
     @Autowired
     protected UserRepository userRepository;
@@ -105,7 +106,7 @@ public abstract class ControllerTestBase {
     void stubExternalClients() {
         given(gitHubApiClient.listOpenPullRequests(anyString(), anyString())).willReturn(List.of());
         doNothing().when(gitHubApiClient)
-            .installWebhook(anyString(), anyString(), anyString(), anyString());
+                .installWebhook(anyString(), anyString(), anyString(), anyString());
     }
 
     protected String toJson(Object value) throws JsonProcessingException {
@@ -115,18 +116,26 @@ public abstract class ControllerTestBase {
     protected String registerAndLogin(String username, String password) throws Exception {
         mockMvc.perform(post("/api/auth/register")
                 .contentType(APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(new RegisterRequest(username, password))));
+                .content(objectMapper.writeValueAsString(new RegisterRequest(username, password))))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk());
 
+        // Fetch the managed entity and set email
+        // Use saveAndFlush to ensure the update is visible to subsequent requests
         User user = userRepository.findByUsername(username).orElseThrow();
         user.setEmail(username + "@test.com");
-        userRepository.save(user);
+        // Defensive mutable copy — avoids UnsupportedOperationException from
+        // Hibernate trying to clear() an immutable Set.of(...) during merge
+        if (user.getRoles() != null) {
+            user.setRoles(new HashSet<>(user.getRoles()));
+        }
+        userRepository.saveAndFlush(user);
 
         String response = mockMvc.perform(post("/api/auth/login")
                 .contentType(APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(new LoginRequest(username, password))))
-            .andReturn()
-            .getResponse()
-            .getContentAsString();
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
 
         return objectMapper.readTree(response).get("accessToken").asText();
     }
@@ -134,22 +143,25 @@ public abstract class ControllerTestBase {
     protected String registerAndLoginAsAdmin(String username, String password) throws Exception {
         mockMvc.perform(post("/api/auth/register")
                 .contentType(APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(new RegisterRequest(username, password))));
+                .content(objectMapper.writeValueAsString(new RegisterRequest(username, password))))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk());
 
         User user = userRepository.findByUsername(username).orElseThrow();
         user.setEmail(username + "@test.com");
-        HashSet<UserRoleName> roles = new HashSet<>();
+        // Always start from a mutable copy of existing roles before adding ADMIN
+        HashSet<UserRoleName> roles = new HashSet<>(
+                user.getRoles() != null ? user.getRoles() : List.of());
         roles.add(UserRoleName.USER);
         roles.add(UserRoleName.ADMIN);
         user.setRoles(roles);
-        userRepository.save(user);
+        userRepository.saveAndFlush(user);
 
         String response = mockMvc.perform(post("/api/auth/login")
                 .contentType(APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(new LoginRequest(username, password))))
-            .andReturn()
-            .getResponse()
-            .getContentAsString();
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
 
         return objectMapper.readTree(response).get("accessToken").asText();
     }
@@ -159,11 +171,10 @@ public abstract class ControllerTestBase {
                 .header("Authorization", "Bearer " + token)
                 .contentType(APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(
-                    CreateOrganizationRequest.builder().name(name).build())))
-            .andReturn();
-
+                        CreateOrganizationRequest.builder().name(name).build())))
+                .andReturn();
         return UUID.fromString(objectMapper.readTree(
-            result.getResponse().getContentAsString()).get("id").asText());
+                result.getResponse().getContentAsString()).get("id").asText());
     }
 
     protected UUID createProject(String token, UUID orgId, String name) throws Exception {
@@ -171,28 +182,27 @@ public abstract class ControllerTestBase {
                 .header("Authorization", "Bearer " + token)
                 .contentType(APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(
-                    CreateProjectRequest.builder().name(name).isPublic(false).build())))
-            .andReturn();
-
+                        CreateProjectRequest.builder().name(name).isPublic(false).build())))
+                .andReturn();
         return UUID.fromString(objectMapper.readTree(
-            result.getResponse().getContentAsString()).get("id").asText());
+                result.getResponse().getContentAsString()).get("id").asText());
     }
 
     protected Repo createRepo(Project project, UUID connectedBy, String fullName, RepoProvider provider) {
         return repoRepository.save(Repo.builder()
-            .project(project)
-            .provider(provider)
-            .name(fullName.contains("/") ? fullName.split("/")[1] : fullName)
-            .fullName(fullName)
-            .repositoryUrl("https://github.com/" + fullName)
-            .accessToken("test-token")
-            .webhookSecret(UUID.randomUUID().toString())
-            .webhookUrl("http://localhost:8080/webhooks/github")
-            .webhookStatus(WebhookStatus.ACTIVE)
-            .status(RepoStatus.CONNECTED)
-            .defaultBranch("main")
-            .connectedBy(connectedBy)
-            .build());
+                .project(project)
+                .provider(provider)
+                .name(fullName.contains("/") ? fullName.split("/")[1] : fullName)
+                .fullName(fullName)
+                .repositoryUrl("https://github.com/" + fullName)
+                .accessToken("test-token")
+                .webhookSecret(UUID.randomUUID().toString())
+                .webhookUrl("http://localhost:8080/webhooks/github")
+                .webhookStatus(WebhookStatus.ACTIVE)
+                .status(RepoStatus.CONNECTED)
+                .defaultBranch("main")
+                .connectedBy(connectedBy)
+                .build());
     }
 
     protected PullRequest seedPullRequest(UUID repoId, int prNumber, String title, PRStatus status) {
@@ -200,41 +210,47 @@ public abstract class ControllerTestBase {
     }
 
     protected PullRequest seedPullRequest(UUID repoId, int prNumber, String title,
-                                          PRStatus status, AnalysisStatus analysisStatus, String author) {
+            PRStatus status, AnalysisStatus analysisStatus, String author) {
         Repo repo = repoRepository.findById(repoId).orElseThrow();
         return pullRequestRepository.save(PullRequest.builder()
-            .repo(repo)
-            .prNumber(prNumber)
-            .title(title)
-            .author(author)
-            .sourceBranch("feature-branch")
-            .targetBranch("main")
-            .status(status)
-            .analysisStatus(analysisStatus)
-            .build());
+                .repo(repo)
+                .prNumber(prNumber)
+                .title(title)
+                .author(author)
+                .sourceBranch("feature-branch")
+                .targetBranch("main")
+                .status(status)
+                .analysisStatus(analysisStatus)
+                .build());
     }
 
     protected BreakingChange seedBreakingChange(PullRequest pr, Severity severity) {
         return breakingChangeRepository.save(BreakingChange.builder()
-            .pullRequest(pr)
-            .type(BreakingChangeType.MAJOR)
-            .severity(severity)
-            .apiEndpoint("/api/v1/resource")
-            .description("Removed required field")
-            .recommendation("Add backward-compatible default")
-            .build());
+                .pullRequest(pr)
+                .type(BreakingChangeType.MAJOR)
+                .severity(severity)
+                .apiEndpoint("/api/v1/resource")
+                .description("Removed required field")
+                .recommendation("Add backward-compatible default")
+                .build());
     }
 
     protected ResultActions assertErrorEnvelope(ResultActions actions,
-                                                org.springframework.http.HttpStatus status,
-                                                String path) throws Exception {
+            org.springframework.http.HttpStatus status,
+            String path) throws Exception {
         return actions
-            .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().is(status.value()))
-            .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.status").value(status.value()))
-            .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.error").value(status.getReasonPhrase()))
-            .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.message").exists())
-            .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.path").value(path))
-            .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.timestamp").exists());
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
+                        .status().is(status.value()))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
+                        .jsonPath("$.status").value(status.value()))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
+                        .jsonPath("$.error").value(status.getReasonPhrase()))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
+                        .jsonPath("$.message").exists())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
+                        .jsonPath("$.path").value(path))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
+                        .jsonPath("$.timestamp").exists());
     }
 
     protected String responseBody(MvcResult result) throws Exception {
