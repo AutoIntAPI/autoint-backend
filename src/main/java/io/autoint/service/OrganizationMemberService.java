@@ -9,6 +9,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import io.autoint.enums.OrganizationMemberRole;
 import io.autoint.exception.BadRequestException;
+import io.autoint.exception.MemberAlreadyInOrganizationException;
 import io.autoint.exception.NotFoundException;
 import io.autoint.exception.UserNotFoundException;
 import io.autoint.model.dto.request.AddOrUpdateOrganizationMemberRequest;
@@ -39,8 +40,9 @@ public class OrganizationMemberService {
         authorizationService.requireRole(
                 callerId,
                 organizationId,
-                OrganizationMemberRole.MEMBER,
-                OrganizationMemberRole.ADMIN);
+                OrganizationMemberRole.OWNER,
+                OrganizationMemberRole.ADMIN,
+                OrganizationMemberRole.MEMBER);
 
         return organizationMemberMapper.toResponseList(
                 organizationMemberRepository.findAllByOrganizationId(organizationId));
@@ -62,7 +64,7 @@ public class OrganizationMemberService {
 
         if (organizationMemberRepository
                 .existsByOrganizationIdAndUserId(organizationId, targetUser.getId())) {
-            throw new BadRequestException("User is already a member of this organization");
+            throw new MemberAlreadyInOrganizationException("User is already a member of this organization");
         }
 
         Organization organization = organizationService.findOrganization(organizationId);

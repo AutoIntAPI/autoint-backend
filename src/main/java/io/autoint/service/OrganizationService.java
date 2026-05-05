@@ -21,6 +21,8 @@ import io.autoint.model.dto.request.UpdateOrganizationRequest;
 import io.autoint.model.dto.response.OrganizationDetailResponse;
 import io.autoint.model.dto.response.OrganizationSummaryResponse;
 import io.autoint.model.entity.Organization;
+import io.autoint.model.entity.OrganizationMember;
+import io.autoint.repository.OrganizationMemberRepository;
 import io.autoint.repository.OrganizationRepository;
 import io.autoint.repository.ProjectMemberRepository;
 import io.autoint.repository.ProjectRepository;
@@ -32,8 +34,8 @@ import lombok.AllArgsConstructor;
 public class OrganizationService {
 
     private final OrganizationRepository organizationRepository;
+    private final OrganizationMemberRepository organizationMemberRepository;
     private final ProjectMemberRepository projectMemberRepository;
-
     private final ProjectRepository projectRepository;
     private final ApplicationEventPublisher eventPublisher;
     private final AuthorizationService authorizationService;
@@ -42,7 +44,10 @@ public class OrganizationService {
     @Transactional(readOnly = true)
     public List<OrganizationSummaryResponse> listMyOrganizations(UUID userId, OrgListParams params) {
         Comparator<Organization> comparator = buildComparator(params);
-        List<UUID> myOrgIds = projectMemberRepository.findOrganizationIdsByUserId(userId);
+        List<UUID> myOrgIds = organizationMemberRepository.findAllByUserId(userId)
+                .stream()
+                .map(m -> m.getOrganization().getId())
+                .toList();
         return organizationRepository.findAllById(myOrgIds)
             .stream()
             .filter(org -> matchesSearch(org, params))
@@ -59,6 +64,14 @@ public class OrganizationService {
             .build();
 
         Organization savedOrg = organizationRepository.save(organization);
+
+        // Auto-enroll creator as OWNER
+        OrganizationMember ownerMember = OrganizationMember.builder()
+                .organization(savedOrg)
+                .userId(userId)
+                .role(OrganizationMemberRole.OWNER)
+                .build();
+        organizationMemberRepository.save(ownerMember);
 
         // ⚠️ REVIEW LATER: listeners are not implemented yet; event is published for future integrations.
         eventPublisher.publishEvent(new OrganizationCreatedEvent(savedOrg.getId(), savedOrg.getName(), userId));
@@ -128,7 +141,7 @@ public class OrganizationService {
     }
 
     private OrganizationSummaryResponse toSummary(Organization organization, UUID userId) {
-        int memberCount = (int) projectMemberRepository.countDistinctMembersByOrgId(organization.getId());
+        int memberCount = organizationMemberRepository.findAllByOrganizationId(organization.getId()).size();
 
         return OrganizationSummaryResponse.builder()
             .id(organization.getId())
@@ -140,7 +153,14 @@ public class OrganizationService {
     }
 
     private OrganizationDetailResponse toDetail(Organization organization) {
-        int memberCount = (int) projectMemberRepository.countDistinctMembersByOrgId(organization.getId());
+        List<OrganizationMember> members = organizationMemberRepository.findAllByOrganizationId(organization.getId());
+        int memberCount = members.size();
+        UUID createdBy = members.stream()
+                .filter(m -> m.getRole() == OrganizationMemberRole.OWNER)
+                .map(OrganizationMember::getUserId)
+                .findFirst()
+                .orElse(null);
+
         List<UUID> projectIds = projectRepository.findByOrganizationId(organization.getId())
                 .stream()
                 .map(p -> p.getId())
@@ -153,6 +173,7 @@ public class OrganizationService {
             .memberCount(memberCount)
             .projectCount(projectIds.size())
             .projectIds(projectIds)
+            .createdBy(createdBy)
             .createdAt(organization.getCreatedAt())
             .updatedAt(organization.getUpdatedAt())
             .build();
