@@ -39,6 +39,8 @@ import io.autoint.repository.RepoRepository;
 import io.autoint.repository.UserRepository;
 import java.util.HashSet;
 import java.util.UUID;
+
+import org.apache.coyote.BadRequestException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -919,7 +921,7 @@ class RepoPullRequestIntegrationTest {
         try {
             return objectMapper.readTree(payload).get("sub").asText();
         } catch (Exception e) {
-            throw new RuntimeException("Failed to extract username from token", e);
+            throw new BadRequestException("Failed to extract username from token", e);
         }
     }
 
