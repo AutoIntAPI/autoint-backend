@@ -1,12 +1,8 @@
 package io.autoint.controller;
 
 import static io.autoint.controller.support.SecurityTestUtils.bearerToken;
-import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.BDDMockito.given;
-import static org.mockito.BDDMockito.willThrow;
+import static org.hamcrest.Matchers.hasSize;
 import static org.springframework.http.MediaType.APPLICATION_JSON;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -15,133 +11,181 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import java.time.Instant;
-import java.util.List;
 import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
-import org.mockito.ArgumentCaptor;
 import org.springframework.http.HttpStatus;
 
 import io.autoint.controller.support.ControllerTestBase;
 import io.autoint.enums.ProjectMemberStatus;
 import io.autoint.enums.ProjectRole;
-import io.autoint.exception.ForbiddenException;
 import io.autoint.model.dto.request.AddProjectMemberRequest;
-import io.autoint.model.dto.request.ProjectMemberListParams;
 import io.autoint.model.dto.request.UpdateProjectMemberRoleRequest;
-import io.autoint.model.dto.response.ProjectMemberActionResponse;
-import io.autoint.model.dto.response.ProjectMemberSummaryResponse;
+import io.autoint.model.entity.ProjectMember;
 
 class ProjectMemberControllerTest extends ControllerTestBase {
 
-    @Test
-    void listProjectMembers_withParams_returns200() throws Exception {
-        UUID userId = UUID.randomUUID();
-        UUID projectId = UUID.randomUUID();
-        String token = givenAuthenticatedUser(userId, "member");
+    // Helper: register a new user and seed them directly as a project member via the repository.
+    // We bypass the HTTP add-member endpoint to avoid email/role constraints in the service.
+    private UUID seedProjectMember(UUID projectId, String username, ProjectRole role,
+            ProjectMemberStatus memberStatus) throws Exception {
+        // registerAndLogin already sets email = username@test.com and calls saveAndFlush
+        registerAndLogin(username, "password");
+        io.autoint.model.entity.User user = userRepository.findByUsername(username).orElseThrow();
 
-        ProjectMemberSummaryResponse response = ProjectMemberSummaryResponse.builder()
-            .userId(UUID.randomUUID())
-            .email("member@example.com")
-            .fullName("Member")
-            .projectRole("ADMIN")
-            .status("ACTIVE")
-            .joinedAt(Instant.parse("2024-01-01T00:00:00Z"))
-            .build();
+        io.autoint.model.entity.Project project = projectRepository.findById(projectId).orElseThrow();
+        projectMemberRepository.save(ProjectMember.builder()
+            .project(project)
+            .userId(user.getId())
+            .projectRole(role)
+            .status(memberStatus)
+            .build());
 
-        given(projectMemberService.listMembers(eq(projectId), eq(userId), any(ProjectMemberListParams.class)))
-            .willReturn(List.of(response));
-
-        mockMvc.perform(get("/projects/{projectId}/members", projectId)
-                .param("role", "ADMIN")
-                .param("status", "ACTIVE")
-                .with(bearerToken(token)))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$[0].email").value("member@example.com"))
-            .andExpect(jsonPath("$[0].projectRole").value("ADMIN"));
-
-        ArgumentCaptor<ProjectMemberListParams> captor =
-            ArgumentCaptor.forClass(ProjectMemberListParams.class);
-        org.mockito.Mockito.verify(projectMemberService).listMembers(eq(projectId), eq(userId), captor.capture());
-        assertThat(captor.getValue().getRole()).isEqualTo(ProjectRole.ADMIN);
-        assertThat(captor.getValue().getStatus()).isEqualTo(ProjectMemberStatus.ACTIVE);
+        return user.getId();
     }
+
+    // ─── List Project Members ────────────────────────────────────────────────────
 
     @Test
     void listProjectMembers_unauthenticated_returns403() throws Exception {
-        UUID projectId = UUID.randomUUID();
-        mockMvc.perform(get("/projects/{projectId}/members", projectId))
+        mockMvc.perform(get("/projects/{projectId}/members", UUID.randomUUID()))
             .andExpect(status().isForbidden());
     }
 
     @Test
-    void addProjectMember_validRequest_returns201() throws Exception {
-        UUID userId = UUID.randomUUID();
-        UUID projectId = UUID.randomUUID();
-        String token = givenAuthenticatedUser(userId, "member");
+    void listProjectMembers_ownerCanList_returns200() throws Exception {
+        String ownerToken = registerAndLogin("owner", "password");
+        UUID orgId = createOrganization(ownerToken, "Org");
+        UUID projectId = createProject(ownerToken, orgId, "Project");
 
-        AddProjectMemberRequest request = AddProjectMemberRequest.builder()
-            .email("new@example.com")
-            .role(ProjectRole.CONTRIBUTOR)
-            .build();
-
-        ProjectMemberActionResponse response = ProjectMemberActionResponse.builder()
-            .memberId(UUID.randomUUID())
-            .projectId(projectId)
-            .userId(UUID.randomUUID())
-            .email("new@example.com")
-            .projectRole("CONTRIBUTOR")
-            .status("INVITED")
-            .build();
-
-        given(projectMemberService.addMember(eq(projectId), eq(userId), any(AddProjectMemberRequest.class)))
-            .willReturn(response);
-
-        mockMvc.perform(post("/projects/{projectId}/members", projectId)
-                .with(bearerToken(token))
-                .contentType(APPLICATION_JSON)
-                .content(toJson(request)))
-            .andExpect(status().isCreated())
-            .andExpect(jsonPath("$.projectId").value(projectId.toString()))
-            .andExpect(jsonPath("$.projectRole").value("CONTRIBUTOR"));
+        mockMvc.perform(get("/projects/{projectId}/members", projectId)
+                .with(bearerToken(ownerToken)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$", hasSize(1)))
+            .andExpect(jsonPath("$[0].projectRole").value("OWNER"));
     }
 
     @Test
-    void addProjectMember_invalidEmail_returns400() throws Exception {
-        UUID userId = UUID.randomUUID();
-        UUID projectId = UUID.randomUUID();
-        String token = givenAuthenticatedUser(userId, "member");
+    void listProjectMembers_withRoleFilter_returnsFiltered() throws Exception {
+        String ownerToken = registerAndLogin("owner", "password");
+        UUID orgId = createOrganization(ownerToken, "Org");
+        UUID projectId = createProject(ownerToken, orgId, "Project");
+        seedProjectMember(projectId, "contributor", ProjectRole.CONTRIBUTOR, ProjectMemberStatus.ACTIVE);
 
-        AddProjectMemberRequest request = AddProjectMemberRequest.builder()
-            .email(" ")
-            .role(ProjectRole.ADMIN)
-            .build();
+        mockMvc.perform(get("/projects/{projectId}/members", projectId)
+                .param("role", "CONTRIBUTOR")
+                .with(bearerToken(ownerToken)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$", hasSize(1)))
+            .andExpect(jsonPath("$[0].projectRole").value("CONTRIBUTOR"));
+    }
+
+    @Test
+    void listProjectMembers_nonMember_returns403() throws Exception {
+        String ownerToken = registerAndLogin("owner", "password");
+        UUID orgId = createOrganization(ownerToken, "Org");
+        UUID projectId = createProject(ownerToken, orgId, "Project");
+
+        String outsiderToken = registerAndLogin("outsider", "password");
+
+        var actions = mockMvc.perform(get("/projects/{projectId}/members", projectId)
+                .with(bearerToken(outsiderToken)));
+
+        assertErrorEnvelope(actions, HttpStatus.FORBIDDEN, "/projects/" + projectId + "/members");
+    }
+
+    // ─── Add Project Member ──────────────────────────────────────────────────────
+
+    @Test
+    void addProjectMember_unauthenticated_returns403() throws Exception {
+        mockMvc.perform(post("/projects/{projectId}/members", UUID.randomUUID())
+                .contentType(APPLICATION_JSON)
+                .content(toJson(AddProjectMemberRequest.builder()
+                    .email("user@example.com")
+                    .role(ProjectRole.CONTRIBUTOR)
+                    .build())))
+            .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void addProjectMember_blankEmail_returns400() throws Exception {
+        String token = registerAndLogin("owner", "password");
+        UUID orgId = createOrganization(token, "Org");
+        UUID projectId = createProject(token, orgId, "Project");
 
         var actions = mockMvc.perform(post("/projects/{projectId}/members", projectId)
                 .with(bearerToken(token))
                 .contentType(APPLICATION_JSON)
-                .content(toJson(request)));
+                .content(toJson(AddProjectMemberRequest.builder()
+                    .email("   ")
+                    .role(ProjectRole.CONTRIBUTOR)
+                    .build())));
 
         assertErrorEnvelope(actions, HttpStatus.BAD_REQUEST, "/projects/" + projectId + "/members")
             .andExpect(jsonPath("$.message", containsString("email")));
     }
 
     @Test
-    void updateProjectMemberRole_invalidRole_returns400() throws Exception {
-        UUID userId = UUID.randomUUID();
-        UUID projectId = UUID.randomUUID();
-        UUID memberId = UUID.randomUUID();
-        String token = givenAuthenticatedUser(userId, "member");
+    void addProjectMember_ownerRoleAssignment_returns400() throws Exception {
+        String token = registerAndLogin("owner", "password");
+        UUID orgId = createOrganization(token, "Org");
+        UUID projectId = createProject(token, orgId, "Project");
 
-        UpdateProjectMemberRoleRequest request = UpdateProjectMemberRoleRequest.builder()
-            .role(ProjectRole.OWNER)
-            .build();
-
-        var actions = mockMvc.perform(patch("/projects/{projectId}/members/{userId}", projectId, memberId)
+        var actions = mockMvc.perform(post("/projects/{projectId}/members", projectId)
                 .with(bearerToken(token))
                 .contentType(APPLICATION_JSON)
-                .content(toJson(request)));
+                .content(toJson(AddProjectMemberRequest.builder()
+                    .email("user@example.com")
+                    .role(ProjectRole.OWNER)
+                    .build())));
+
+        assertErrorEnvelope(actions, HttpStatus.BAD_REQUEST, "/projects/" + projectId + "/members")
+            .andExpect(jsonPath("$.message", containsString("role")));
+    }
+
+    @Test
+    void addProjectMember_validRequest_returns201() throws Exception {
+        String ownerToken = registerAndLogin("owner", "password");
+        UUID orgId = createOrganization(ownerToken, "Org");
+        UUID projectId = createProject(ownerToken, orgId, "Project");
+
+        // registerAndLogin sets email = newmember@test.com — use that same email below
+        registerAndLogin("newmember", "password");
+
+        mockMvc.perform(post("/projects/{projectId}/members", projectId)
+                .with(bearerToken(ownerToken))
+                .contentType(APPLICATION_JSON)
+                .content(toJson(AddProjectMemberRequest.builder()
+                    .email("newmember@test.com")
+                    .role(ProjectRole.CONTRIBUTOR)
+                    .build())))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.projectId").value(projectId.toString()))
+            .andExpect(jsonPath("$.projectRole").value("CONTRIBUTOR"));
+    }
+
+    // ─── Update Member Role ──────────────────────────────────────────────────────
+
+    @Test
+    void updateProjectMemberRole_unauthenticated_returns403() throws Exception {
+        mockMvc.perform(patch("/projects/{projectId}/members/{userId}",
+                UUID.randomUUID(), UUID.randomUUID())
+                .contentType(APPLICATION_JSON)
+                .content(toJson(UpdateProjectMemberRoleRequest.builder().role(ProjectRole.ADMIN).build())))
+            .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void updateProjectMemberRole_ownerRoleAssignment_returns400() throws Exception {
+        String ownerToken = registerAndLogin("owner", "password");
+        UUID orgId = createOrganization(ownerToken, "Org");
+        UUID projectId = createProject(ownerToken, orgId, "Project");
+        UUID memberId = seedProjectMember(projectId, "member", ProjectRole.CONTRIBUTOR, ProjectMemberStatus.ACTIVE);
+
+        var actions = mockMvc.perform(patch("/projects/{projectId}/members/{userId}", projectId, memberId)
+                .with(bearerToken(ownerToken))
+                .contentType(APPLICATION_JSON)
+                .content(toJson(UpdateProjectMemberRoleRequest.builder().role(ProjectRole.OWNER).build())));
 
         assertErrorEnvelope(actions, HttpStatus.BAD_REQUEST,
             "/projects/" + projectId + "/members/" + memberId)
@@ -149,39 +193,38 @@ class ProjectMemberControllerTest extends ControllerTestBase {
     }
 
     @Test
-    void updateProjectMemberRole_forbidden_returns403() throws Exception {
-        UUID userId = UUID.randomUUID();
-        UUID projectId = UUID.randomUUID();
-        UUID memberId = UUID.randomUUID();
-        String token = givenAuthenticatedUser(userId, "member");
+    void updateProjectMemberRole_validRequest_returns200() throws Exception {
+        String ownerToken = registerAndLogin("owner", "password");
+        UUID orgId = createOrganization(ownerToken, "Org");
+        UUID projectId = createProject(ownerToken, orgId, "Project");
+        UUID memberId = seedProjectMember(projectId, "member", ProjectRole.CONTRIBUTOR, ProjectMemberStatus.ACTIVE);
 
-        UpdateProjectMemberRoleRequest request = UpdateProjectMemberRoleRequest.builder()
-            .role(ProjectRole.ADMIN)
-            .build();
-
-        willThrow(new ForbiddenException("Not allowed"))
-            .given(projectMemberService)
-            .updateMemberRole(eq(projectId), eq(userId), eq(memberId), any(UpdateProjectMemberRoleRequest.class));
-
-        var actions = mockMvc.perform(patch("/projects/{projectId}/members/{userId}", projectId, memberId)
-                .with(bearerToken(token))
+        mockMvc.perform(patch("/projects/{projectId}/members/{userId}", projectId, memberId)
+                .with(bearerToken(ownerToken))
                 .contentType(APPLICATION_JSON)
-                .content(toJson(request)));
+                .content(toJson(UpdateProjectMemberRoleRequest.builder().role(ProjectRole.ADMIN).build())))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.projectRole").value("ADMIN"));
+    }
 
-        assertErrorEnvelope(actions, HttpStatus.FORBIDDEN,
-            "/projects/" + projectId + "/members/" + memberId)
-            .andExpect(jsonPath("$.message", containsString("Not allowed")));
+    // ─── Remove Project Member ───────────────────────────────────────────────────
+
+    @Test
+    void removeProjectMember_unauthenticated_returns403() throws Exception {
+        mockMvc.perform(delete("/projects/{projectId}/members/{userId}",
+                UUID.randomUUID(), UUID.randomUUID()))
+            .andExpect(status().isForbidden());
     }
 
     @Test
-    void removeProjectMember_validRequest_returns204() throws Exception {
-        UUID userId = UUID.randomUUID();
-        UUID projectId = UUID.randomUUID();
-        UUID memberId = UUID.randomUUID();
-        String token = givenAuthenticatedUser(userId, "member");
+    void removeProjectMember_ownerCanRemove_returns204() throws Exception {
+        String ownerToken = registerAndLogin("owner", "password");
+        UUID orgId = createOrganization(ownerToken, "Org");
+        UUID projectId = createProject(ownerToken, orgId, "Project");
+        UUID memberId = seedProjectMember(projectId, "member", ProjectRole.CONTRIBUTOR, ProjectMemberStatus.ACTIVE);
 
         mockMvc.perform(delete("/projects/{projectId}/members/{userId}", projectId, memberId)
-                .with(bearerToken(token)))
+                .with(bearerToken(ownerToken)))
             .andExpect(status().isNoContent());
     }
 }
