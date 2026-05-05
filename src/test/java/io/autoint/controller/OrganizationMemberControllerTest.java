@@ -2,9 +2,7 @@ package io.autoint.controller;
 
 import static io.autoint.controller.support.SecurityTestUtils.bearerToken;
 import static org.hamcrest.Matchers.containsString;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.BDDMockito.given;
+import static org.hamcrest.Matchers.hasSize;
 import static org.springframework.http.MediaType.APPLICATION_JSON;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -13,8 +11,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import java.time.Instant;
-import java.util.List;
 import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
@@ -23,75 +19,98 @@ import org.springframework.http.HttpStatus;
 import io.autoint.controller.support.ControllerTestBase;
 import io.autoint.enums.OrganizationMemberRole;
 import io.autoint.model.dto.request.AddOrUpdateOrganizationMemberRequest;
-import io.autoint.model.dto.response.OrganizationMemberResponse;
 
 class OrganizationMemberControllerTest extends ControllerTestBase {
 
-    @Test
-    void listMembers_validRequest_returns200() throws Exception {
-        UUID callerId = UUID.randomUUID();
-        UUID orgId = UUID.randomUUID();
-        String token = givenAuthenticatedUser(callerId, "member");
-
-        OrganizationMemberResponse response = OrganizationMemberResponse.builder()
-            .id(UUID.randomUUID())
-            .userId(UUID.randomUUID())
-            .role(OrganizationMemberRole.ADMIN)
-            .invitedBy(callerId)
-            .joinedAt(Instant.parse("2024-01-01T00:00:00Z"))
-            .build();
-
-        given(organizationMemberService.listMembers(eq(orgId), eq(callerId)))
-            .willReturn(List.of(response));
-
-        mockMvc.perform(get("/organizations/{organizationId}/members", orgId)
-                .with(bearerToken(token)))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$[0].id").value(response.getId().toString()))
-            .andExpect(jsonPath("$[0].role").value("ADMIN"));
+    // Helper: seed a second user as an org MEMBER via repository directly
+    private UUID seedMemberUser(String username, UUID orgId, OrganizationMemberRole role) throws Exception {
+        registerAndLogin(username, "password");
+        io.autoint.model.entity.User user = userRepository.findByUsername(username).orElseThrow();
+        organizationMemberRepository.save(
+            io.autoint.model.entity.OrganizationMember.builder()
+                .organization(organizationRepository.findById(orgId).orElseThrow())
+                .userId(user.getId())
+                .role(role)
+                .build()
+        );
+        return user.getId();
     }
+
+    // ─── List Members ────────────────────────────────────────────────────────────
 
     @Test
     void listMembers_unauthenticated_returns403() throws Exception {
-        UUID orgId = UUID.randomUUID();
-        mockMvc.perform(get("/organizations/{organizationId}/members", orgId))
+        mockMvc.perform(get("/organizations/{organizationId}/members", UUID.randomUUID()))
             .andExpect(status().isForbidden());
     }
 
     @Test
-    void addMember_invalidIdentifier_returns400() throws Exception {
-        UUID callerId = UUID.randomUUID();
-        UUID orgId = UUID.randomUUID();
-        String token = givenAuthenticatedUser(callerId, "member");
+    void listMembers_ownerCanList_returns200() throws Exception {
+        String token = registerAndLogin("owner", "password");
+        UUID orgId = createOrganization(token, "Test Org");
 
-        AddOrUpdateOrganizationMemberRequest request = AddOrUpdateOrganizationMemberRequest.builder()
-            .role(OrganizationMemberRole.ADMIN)
-            .build();
+        mockMvc.perform(get("/organizations/{organizationId}/members", orgId)
+                .with(bearerToken(token)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$", hasSize(1)))
+            .andExpect(jsonPath("$[0].role").value("OWNER"));
+    }
 
+    @Test
+    void listMembers_nonMember_returns403() throws Exception {
+        String ownerToken = registerAndLogin("owner", "password");
+        UUID orgId = createOrganization(ownerToken, "Test Org");
+
+        String outsiderToken = registerAndLogin("outsider", "password");
+
+        var actions = mockMvc.perform(get("/organizations/{organizationId}/members", orgId)
+                .with(bearerToken(outsiderToken)));
+
+        assertErrorEnvelope(actions, HttpStatus.FORBIDDEN, "/organizations/" + orgId + "/members");
+    }
+
+    // ─── Add Member ──────────────────────────────────────────────────────────────
+
+    @Test
+    void addMember_unauthenticated_returns403() throws Exception {
+        mockMvc.perform(post("/organizations/{organizationId}/members", UUID.randomUUID())
+                .contentType(APPLICATION_JSON)
+                .content(toJson(AddOrUpdateOrganizationMemberRequest.builder()
+                    .email("x@example.com")
+                    .role(OrganizationMemberRole.MEMBER)
+                    .build())))
+            .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void addMember_missingIdentifier_returns400() throws Exception {
+        String token = registerAndLogin("owner", "password");
+        UUID orgId = createOrganization(token, "Test Org");
+
+        // Neither email nor username provided
         var actions = mockMvc.perform(post("/organizations/{organizationId}/members", orgId)
                 .with(bearerToken(token))
                 .contentType(APPLICATION_JSON)
-                .content(toJson(request)));
+                .content(toJson(AddOrUpdateOrganizationMemberRequest.builder()
+                    .role(OrganizationMemberRole.MEMBER)
+                    .build())));
 
         assertErrorEnvelope(actions, HttpStatus.BAD_REQUEST, "/organizations/" + orgId + "/members")
             .andExpect(jsonPath("$.message", containsString("Either email or username")));
     }
 
     @Test
-    void addMember_ownerRole_returns400() throws Exception {
-        UUID callerId = UUID.randomUUID();
-        UUID orgId = UUID.randomUUID();
-        String token = givenAuthenticatedUser(callerId, "member");
-
-        AddOrUpdateOrganizationMemberRequest request = AddOrUpdateOrganizationMemberRequest.builder()
-            .email("user@example.com")
-            .role(OrganizationMemberRole.OWNER)
-            .build();
+    void addMember_ownerRoleAssignment_returns400() throws Exception {
+        String token = registerAndLogin("owner", "password");
+        UUID orgId = createOrganization(token, "Test Org");
 
         var actions = mockMvc.perform(post("/organizations/{organizationId}/members", orgId)
                 .with(bearerToken(token))
                 .contentType(APPLICATION_JSON)
-                .content(toJson(request)));
+                .content(toJson(AddOrUpdateOrganizationMemberRequest.builder()
+                    .email("user@example.com")
+                    .role(OrganizationMemberRole.OWNER)
+                    .build())));
 
         assertErrorEnvelope(actions, HttpStatus.BAD_REQUEST, "/organizations/" + orgId + "/members")
             .andExpect(jsonPath("$.message", containsString("OWNER role cannot be assigned manually")));
@@ -99,122 +118,101 @@ class OrganizationMemberControllerTest extends ControllerTestBase {
 
     @Test
     void addMember_validRequest_returns201() throws Exception {
-        UUID callerId = UUID.randomUUID();
-        UUID orgId = UUID.randomUUID();
-        String token = givenAuthenticatedUser(callerId, "member");
+        String ownerToken = registerAndLogin("owner", "password");
+        UUID orgId = createOrganization(ownerToken, "Test Org");
 
-        AddOrUpdateOrganizationMemberRequest request = AddOrUpdateOrganizationMemberRequest.builder()
-            .email("user@example.com")
-            .role(OrganizationMemberRole.MEMBER)
-            .build();
-
-        OrganizationMemberResponse response = OrganizationMemberResponse.builder()
-            .id(UUID.randomUUID())
-            .userId(UUID.randomUUID())
-            .role(OrganizationMemberRole.MEMBER)
-            .invitedBy(callerId)
-            .joinedAt(Instant.parse("2024-01-01T00:00:00Z"))
-            .build();
-
-        given(organizationMemberService.addMember(eq(orgId), eq(callerId), any(AddOrUpdateOrganizationMemberRequest.class)))
-            .willReturn(response);
+        // registerAndLogin sets email = newmember@test.com — use that same email below
+        registerAndLogin("newmember", "password");
 
         mockMvc.perform(post("/organizations/{organizationId}/members", orgId)
-                .with(bearerToken(token))
+                .with(bearerToken(ownerToken))
                 .contentType(APPLICATION_JSON)
-                .content(toJson(request)))
+                .content(toJson(AddOrUpdateOrganizationMemberRequest.builder()
+                    .email("newmember@test.com")
+                    .role(OrganizationMemberRole.MEMBER)
+                    .build())))
             .andExpect(status().isCreated())
-            .andExpect(jsonPath("$.id").value(response.getId().toString()))
             .andExpect(jsonPath("$.role").value("MEMBER"));
     }
 
+    // ─── Update Member Role ──────────────────────────────────────────────────────
+
     @Test
-    void updateMemberRole_invalidRole_returns400() throws Exception {
-        UUID callerId = UUID.randomUUID();
-        UUID orgId = UUID.randomUUID();
-        UUID userId = UUID.randomUUID();
-        String token = givenAuthenticatedUser(callerId, "member");
+    void updateMemberRole_ownerRoleAssignment_returns400() throws Exception {
+        String ownerToken = registerAndLogin("owner", "password");
+        UUID orgId = createOrganization(ownerToken, "Test Org");
+        UUID memberId = seedMemberUser("member", orgId, OrganizationMemberRole.MEMBER);
 
-        AddOrUpdateOrganizationMemberRequest request = AddOrUpdateOrganizationMemberRequest.builder()
-            .email("user@example.com")
-            .role(OrganizationMemberRole.OWNER)
-            .build();
-
-        var actions = mockMvc.perform(patch("/organizations/{organizationId}/members/{userId}", orgId, userId)
-                .with(bearerToken(token))
+        var actions = mockMvc.perform(patch("/organizations/{organizationId}/members/{userId}", orgId, memberId)
+                .with(bearerToken(ownerToken))
                 .contentType(APPLICATION_JSON)
-                .content(toJson(request)));
+                .content(toJson(AddOrUpdateOrganizationMemberRequest.builder()
+                    .email("member@test.com")
+                    .role(OrganizationMemberRole.OWNER)
+                    .build())));
 
         assertErrorEnvelope(actions, HttpStatus.BAD_REQUEST,
-            "/organizations/" + orgId + "/members/" + userId)
+            "/organizations/" + orgId + "/members/" + memberId)
             .andExpect(jsonPath("$.message", containsString("OWNER role cannot be assigned manually")));
     }
 
     @Test
     void updateMemberRole_validRequest_returns200() throws Exception {
-        UUID callerId = UUID.randomUUID();
-        UUID orgId = UUID.randomUUID();
-        UUID userId = UUID.randomUUID();
-        String token = givenAuthenticatedUser(callerId, "member");
+        String ownerToken = registerAndLogin("owner", "password");
+        UUID orgId = createOrganization(ownerToken, "Test Org");
+        UUID memberId = seedMemberUser("member", orgId, OrganizationMemberRole.MEMBER);
 
-        AddOrUpdateOrganizationMemberRequest request = AddOrUpdateOrganizationMemberRequest.builder()
-            .email("user@example.com")
-            .role(OrganizationMemberRole.ADMIN)
-            .build();
-
-        OrganizationMemberResponse response = OrganizationMemberResponse.builder()
-            .id(UUID.randomUUID())
-            .userId(userId)
-            .role(OrganizationMemberRole.ADMIN)
-            .invitedBy(callerId)
-            .joinedAt(Instant.parse("2024-01-01T00:00:00Z"))
-            .build();
-
-        given(organizationMemberService.updateMemberRole(eq(orgId), eq(callerId), eq(userId), any(AddOrUpdateOrganizationMemberRequest.class)))
-            .willReturn(response);
-
-        mockMvc.perform(patch("/organizations/{organizationId}/members/{userId}", orgId, userId)
-                .with(bearerToken(token))
+        mockMvc.perform(patch("/organizations/{organizationId}/members/{userId}", orgId, memberId)
+                .with(bearerToken(ownerToken))
                 .contentType(APPLICATION_JSON)
-                .content(toJson(request)))
+                .content(toJson(AddOrUpdateOrganizationMemberRequest.builder()
+                    .email("member@test.com")
+                    .role(OrganizationMemberRole.ADMIN)
+                    .build())))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.id").value(response.getId().toString()))
             .andExpect(jsonPath("$.role").value("ADMIN"));
     }
 
-    @Test
-    void removeMember_validRequest_returns204() throws Exception {
-        UUID callerId = UUID.randomUUID();
-        UUID orgId = UUID.randomUUID();
-        UUID userId = UUID.randomUUID();
-        String token = givenAuthenticatedUser(callerId, "member");
+    // ─── Remove Member ───────────────────────────────────────────────────────────
 
-        mockMvc.perform(delete("/organizations/{organizationId}/members/{userId}", orgId, userId)
-                .with(bearerToken(token)))
-            .andExpect(status().isNoContent());
+    @Test
+    void removeMember_unauthenticated_returns403() throws Exception {
+        mockMvc.perform(delete("/organizations/{organizationId}/members/{userId}",
+                UUID.randomUUID(), UUID.randomUUID()))
+            .andExpect(status().isForbidden());
     }
 
     @Test
-    void transferOwnership_validRequest_returns200() throws Exception {
-        UUID callerId = UUID.randomUUID();
-        UUID orgId = UUID.randomUUID();
-        UUID userId = UUID.randomUUID();
-        String token = givenAuthenticatedUser(callerId, "member");
+    void removeMember_ownerCanRemoveMember_returns204() throws Exception {
+        String ownerToken = registerAndLogin("owner", "password");
+        UUID orgId = createOrganization(ownerToken, "Test Org");
+        UUID memberId = seedMemberUser("member", orgId, OrganizationMemberRole.MEMBER);
 
-        OrganizationMemberResponse response = OrganizationMemberResponse.builder()
-            .id(UUID.randomUUID())
-            .userId(userId)
-            .role(OrganizationMemberRole.OWNER)
-            .invitedBy(callerId)
-            .joinedAt(Instant.parse("2024-01-01T00:00:00Z"))
-            .build();
+        mockMvc.perform(delete("/organizations/{organizationId}/members/{userId}", orgId, memberId)
+                .with(bearerToken(ownerToken)))
+            .andExpect(status().isNoContent());
+    }
 
-        given(organizationMemberService.transferOwnership(eq(orgId), eq(callerId), eq(userId)))
-            .willReturn(List.of(response));
+    // ─── Transfer Ownership ──────────────────────────────────────────────────────
 
-        mockMvc.perform(post("/organizations/{organizationId}/members/transfer-ownership/{userId}", orgId, userId)
-                .with(bearerToken(token)))
+    @Test
+    void transferOwnership_unauthenticated_returns403() throws Exception {
+        mockMvc.perform(post("/organizations/{organizationId}/members/transfer-ownership/{userId}",
+                UUID.randomUUID(), UUID.randomUUID()))
+            .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void transferOwnership_ownerToAdmin_returns200WithUpdatedRoles() throws Exception {
+        String ownerToken = registerAndLogin("owner", "password");
+        UUID orgId = createOrganization(ownerToken, "Test Org");
+        UUID newOwnerId = seedMemberUser("newowner", orgId, OrganizationMemberRole.ADMIN);
+
+        mockMvc.perform(post("/organizations/{organizationId}/members/transfer-ownership/{userId}",
+                orgId, newOwnerId)
+                .with(bearerToken(ownerToken)))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$[0].role").value("OWNER"));
+            // Response is the list of updated members
+            .andExpect(jsonPath("$").isArray());
     }
 }

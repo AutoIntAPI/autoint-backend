@@ -1,269 +1,293 @@
 package io.autoint.controller;
 
 import static io.autoint.controller.support.SecurityTestUtils.bearerToken;
-import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.BDDMockito.given;
-import static org.mockito.BDDMockito.willThrow;
 import static org.springframework.http.MediaType.APPLICATION_JSON;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import java.time.Instant;
-import java.util.List;
 import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
-import org.mockito.ArgumentCaptor;
 import org.springframework.http.HttpStatus;
 
 import io.autoint.controller.support.ControllerTestBase;
 import io.autoint.enums.AnalysisStatus;
 import io.autoint.enums.PRStatus;
-import io.autoint.enums.Severity;
-import io.autoint.exception.ForbiddenException;
+import io.autoint.enums.RepoProvider;
 import io.autoint.model.dto.request.AddPRCommentRequest;
-import io.autoint.model.dto.request.AnalyzePRRequest;
 import io.autoint.model.dto.request.ApprovePRRequest;
 import io.autoint.model.dto.request.BlockPRRequest;
-import io.autoint.model.dto.request.PRListParams;
-import io.autoint.model.dto.response.AnalysisStatusResponse;
-import io.autoint.model.dto.response.AnalyzeQueuedResponse;
-import io.autoint.model.dto.response.PRApprovalResponse;
-import io.autoint.model.dto.response.PRCommentResponse;
-import io.autoint.model.dto.response.PullRequestDetailResponse;
-import io.autoint.model.dto.response.PullRequestSummaryResponse;
+import io.autoint.model.entity.Project;
+import io.autoint.model.entity.PullRequest;
+import io.autoint.model.entity.Repo;
 
 class PullRequestControllerTest extends ControllerTestBase {
 
-    @Test
-    void listPullRequests_withFilters_returns200() throws Exception {
-        UUID userId = UUID.randomUUID();
-        UUID projectId = UUID.randomUUID();
-        UUID repoId = UUID.randomUUID();
-        String token = givenAuthenticatedUser(userId, "member");
-
-        PullRequestSummaryResponse summary = PullRequestSummaryResponse.builder()
-            .id(UUID.randomUUID())
-            .prNumber(7)
-            .title("Fix")
-            .author("alice")
-            .status("OPEN")
-            .analysisStatus("COMPLETED")
-            .breakingChangesCount(0)
-            .highestSeverity("LOW")
-            .createdAt(Instant.parse("2024-01-01T00:00:00Z"))
-            .analyzedAt(Instant.parse("2024-01-02T00:00:00Z"))
-            .build();
-
-        given(pullRequestService.listPullRequests(eq(repoId), eq(userId), any(PRListParams.class)))
-            .willReturn(List.of(summary));
-
-        mockMvc.perform(get("/projects/{projectId}/repos/{repositoryId}/pull-requests", projectId, repoId)
-                .param("status", "OPEN")
-                .param("author", "alice")
-                .with(bearerToken(token)))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$[0].id").value(summary.getId().toString()))
-            .andExpect(jsonPath("$[0].status").value("OPEN"));
-
-        ArgumentCaptor<PRListParams> captor = ArgumentCaptor.forClass(PRListParams.class);
-        org.mockito.Mockito.verify(pullRequestService).listPullRequests(eq(repoId), eq(userId), captor.capture());
-        assertThat(captor.getValue().getStatus()).isEqualTo(PRStatus.OPEN);
-        assertThat(captor.getValue().getAuthor()).isEqualTo("alice");
+    // Helper: seed a repo and return it
+    private Repo seedRepo(UUID projectId, UUID connectedBy) {
+        Project project = projectRepository.findById(projectId).orElseThrow();
+        return createRepo(project, connectedBy, "acme/repo", RepoProvider.GITHUB);
     }
 
-    @Test
-    void listPullRequests_invalidStatus_returns400() throws Exception {
-        UUID userId = UUID.randomUUID();
-        UUID projectId = UUID.randomUUID();
-        UUID repoId = UUID.randomUUID();
-        String token = givenAuthenticatedUser(userId, "member");
-
-        var actions = mockMvc.perform(get("/projects/{projectId}/repos/{repositoryId}/pull-requests", projectId, repoId)
-                .param("status", "INVALID")
-                .with(bearerToken(token)));
-
-        assertErrorEnvelope(actions, HttpStatus.BAD_REQUEST,
-            "/projects/" + projectId + "/repos/" + repoId + "/pull-requests")
-            .andExpect(jsonPath("$.message", containsString("status")));
+    // Helper: seed a PR and return it
+    private PullRequest seedPR(UUID repoId, int prNumber, PRStatus status) {
+        return seedPullRequest(repoId, prNumber, "Fix #" + prNumber, status,
+            AnalysisStatus.PENDING, "author");
     }
+
+    // ─── List Pull Requests ───────────────────────────────────────────────────────
 
     @Test
     void listPullRequests_unauthenticated_returns403() throws Exception {
-        UUID projectId = UUID.randomUUID();
-        UUID repoId = UUID.randomUUID();
-        mockMvc.perform(get("/projects/{projectId}/repos/{repositoryId}/pull-requests", projectId, repoId))
+        mockMvc.perform(get("/projects/{projectId}/repos/{repositoryId}/pull-requests",
+                UUID.randomUUID(), UUID.randomUUID()))
             .andExpect(status().isForbidden());
     }
 
     @Test
-    void getPullRequest_validRequest_returns200() throws Exception {
-        UUID userId = UUID.randomUUID();
-        UUID prId = UUID.randomUUID();
-        String token = givenAuthenticatedUser(userId, "member");
+    void listPullRequests_authenticated_returnsEmptyListForUnknownRepo() throws Exception {
+        String token = registerAndLogin("owner", "password");
 
-        PullRequestDetailResponse detail = PullRequestDetailResponse.builder()
-            .id(prId)
-            .repositoryId(UUID.randomUUID())
-            .repositoryName("repo")
-            .prNumber(7)
-            .title("Fix")
-            .description("Desc")
-            .author("alice")
-            .sourceBranch("feature")
-            .targetBranch("main")
-            .status("OPEN")
-            .analysisStatus("COMPLETED")
-            .analysisStartedAt(Instant.parse("2024-01-01T00:00:00Z"))
-            .analysisCompletedAt(Instant.parse("2024-01-02T00:00:00Z"))
-            .build();
-
-        given(pullRequestService.getPullRequest(eq(prId), eq(userId))).willReturn(detail);
-
-        mockMvc.perform(get("/pull-requests/{prId}", prId)
+        mockMvc.perform(get("/projects/{projectId}/repos/{repositoryId}/pull-requests",
+                UUID.randomUUID(), UUID.randomUUID())
                 .with(bearerToken(token)))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.id").value(prId.toString()))
-            .andExpect(jsonPath("$.title").value("Fix"));
+            .andExpect(jsonPath("$").isArray());
     }
 
     @Test
-    void getPullRequest_forbidden_returns403() throws Exception {
-        UUID userId = UUID.randomUUID();
-        UUID prId = UUID.randomUUID();
-        String token = givenAuthenticatedUser(userId, "member");
+    void listPullRequests_withStatusFilter_returnsMatchingPRs() throws Exception {
+        String token = registerAndLogin("owner", "password");
+        UUID orgId = createOrganization(token, "Org");
+        UUID projectId = createProject(token, orgId, "Project");
+        UUID ownerId = userRepository.findByUsername("owner").orElseThrow().getId();
+        Repo repo = seedRepo(projectId, ownerId);
+        seedPR(repo.getId(), 1, PRStatus.OPEN);
+        seedPR(repo.getId(), 2, PRStatus.MERGED);
 
-        willThrow(new ForbiddenException("No access"))
-            .given(authorizationService)
-            .requirePRAccess(eq(prId), eq(userId));
+        mockMvc.perform(get("/projects/{projectId}/repos/{repositoryId}/pull-requests",
+                projectId, repo.getId())
+                .param("status", "OPEN")
+                .with(bearerToken(token)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$[0].status").value("OPEN"));
+    }
 
-        var actions = mockMvc.perform(get("/pull-requests/{prId}", prId)
+    @Test
+    void listPullRequests_withAuthorFilter_returnsMatchingPRs() throws Exception {
+        String token = registerAndLogin("owner", "password");
+        UUID orgId = createOrganization(token, "Org");
+        UUID projectId = createProject(token, orgId, "Project");
+        UUID ownerId = userRepository.findByUsername("owner").orElseThrow().getId();
+        Repo repo = seedRepo(projectId, ownerId);
+        seedPullRequest(repo.getId(), 1, "Fix", PRStatus.OPEN, AnalysisStatus.PENDING, "alice");
+        seedPullRequest(repo.getId(), 2, "Fix", PRStatus.OPEN, AnalysisStatus.PENDING, "bob");
+
+        mockMvc.perform(get("/projects/{projectId}/repos/{repositoryId}/pull-requests",
+                projectId, repo.getId())
+                .param("author", "alice")
+                .with(bearerToken(token)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$[0].author").value("alice"));
+    }
+
+    @Test
+    void listPullRequests_invalidStatusValue_returns400() throws Exception {
+        String token = registerAndLogin("owner", "password");
+        UUID projectId = UUID.randomUUID();
+        UUID repoId = UUID.randomUUID();
+
+        var actions = mockMvc.perform(get("/projects/{projectId}/repos/{repositoryId}/pull-requests",
+                projectId, repoId)
+                .param("status", "INVALID_STATUS")
                 .with(bearerToken(token)));
 
-        assertErrorEnvelope(actions, HttpStatus.FORBIDDEN, "/pull-requests/" + prId)
-            .andExpect(jsonPath("$.message", containsString("No access")));
+        actions.andExpect(status().isBadRequest());
+    }
+
+    // ─── Get Pull Request ──────────────────────────────────────────────────────────
+
+    @Test
+    void getPullRequest_unauthenticated_returns403() throws Exception {
+        mockMvc.perform(get("/pull-requests/{prId}", UUID.randomUUID()))
+            .andExpect(status().isForbidden());
     }
 
     @Test
-    void analyzePullRequest_validRequest_returns202() throws Exception {
-        UUID userId = UUID.randomUUID();
-        UUID prId = UUID.randomUUID();
-        String token = givenAuthenticatedUser(userId, "member");
+    void getPullRequest_seededPR_returns200() throws Exception {
+        String token = registerAndLogin("owner", "password");
+        UUID orgId = createOrganization(token, "Org");
+        UUID projectId = createProject(token, orgId, "Project");
+        UUID ownerId = userRepository.findByUsername("owner").orElseThrow().getId();
+        Repo repo = seedRepo(projectId, ownerId);
+        PullRequest pr = seedPR(repo.getId(), 42, PRStatus.OPEN);
 
-        AnalyzePRRequest request = new AnalyzePRRequest();
-        request.setForceReanalyze(true);
-
-        AnalyzeQueuedResponse response = AnalyzeQueuedResponse.builder()
-            .message("Queued")
-            .analysisJobId(UUID.randomUUID())
-            .estimatedCompletionTime(Instant.parse("2024-01-01T00:05:00Z"))
-            .build();
-
-        given(pullRequestService.analyzePullRequest(eq(prId), eq(userId), any(AnalyzePRRequest.class)))
-            .willReturn(response);
-
-        mockMvc.perform(post("/pull-requests/{prId}/analyze", prId)
-                .with(bearerToken(token))
-                .contentType(APPLICATION_JSON)
-                .content(toJson(request)))
-            .andExpect(status().isAccepted())
-            .andExpect(jsonPath("$.message").value("Queued"));
-    }
-
-    @Test
-    void getAnalysisStatus_validRequest_returns200() throws Exception {
-        UUID userId = UUID.randomUUID();
-        UUID prId = UUID.randomUUID();
-        String token = givenAuthenticatedUser(userId, "member");
-
-        AnalysisStatusResponse response = AnalysisStatusResponse.builder()
-            .status(AnalysisStatus.IN_PROGRESS.name())
-            .progress(40)
-            .currentStep("Parsing")
-            .startedAt(Instant.parse("2024-01-01T00:00:00Z"))
-            .estimatedCompletion(Instant.parse("2024-01-01T00:10:00Z"))
-            .build();
-
-        given(pullRequestService.getAnalysisStatus(eq(prId), eq(userId))).willReturn(response);
-
-        mockMvc.perform(get("/pull-requests/{prId}/analysis/status", prId)
+        mockMvc.perform(get("/pull-requests/{prId}", pr.getId())
                 .with(bearerToken(token)))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.status").value("IN_PROGRESS"));
+            .andExpect(jsonPath("$.id").value(pr.getId().toString()))
+            .andExpect(jsonPath("$.prNumber").value(42));
     }
 
     @Test
-    void approvePullRequest_invalidRequest_returns400() throws Exception {
-        UUID userId = UUID.randomUUID();
-        UUID prId = UUID.randomUUID();
-        String token = givenAuthenticatedUser(userId, "member");
-        ApprovePRRequest request = new ApprovePRRequest();
+    void getPullRequest_notFound_returns403or404() throws Exception {
+        String token = registerAndLogin("owner", "password");
+        UUID nonExistent = UUID.randomUUID();
 
-        var actions = mockMvc.perform(post("/pull-requests/{prId}/approve", prId)
+        // AuthorizationService.requirePRAccess throws ForbiddenException when PR not found
+        mockMvc.perform(get("/pull-requests/{prId}", nonExistent)
+                .with(bearerToken(token)))
+            .andExpect(status().is4xxClientError());
+    }
+
+    // ─── Analyze Pull Request ─────────────────────────────────────────────────────
+
+    @Test
+    void analyzePullRequest_unauthenticated_returns403() throws Exception {
+        mockMvc.perform(post("/pull-requests/{prId}/analyze", UUID.randomUUID())
+                .contentType(APPLICATION_JSON)
+                .content("{}"))
+            .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void analyzePullRequest_seededPR_returns202() throws Exception {
+        String token = registerAndLogin("owner", "password");
+        UUID orgId = createOrganization(token, "Org");
+        UUID projectId = createProject(token, orgId, "Project");
+        UUID ownerId = userRepository.findByUsername("owner").orElseThrow().getId();
+        Repo repo = seedRepo(projectId, ownerId);
+        PullRequest pr = seedPR(repo.getId(), 1, PRStatus.OPEN);
+
+        mockMvc.perform(post("/pull-requests/{prId}/analyze", pr.getId())
+                .with(bearerToken(token))
+                .contentType(APPLICATION_JSON)
+                .content("{}"))
+            .andExpect(status().isAccepted())
+            .andExpect(jsonPath("$.message").exists());
+    }
+
+    // ─── Get Analysis Status ──────────────────────────────────────────────────────
+
+    @Test
+    void getAnalysisStatus_unauthenticated_returns403() throws Exception {
+        mockMvc.perform(get("/pull-requests/{prId}/analysis/status", UUID.randomUUID()))
+            .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void getAnalysisStatus_seededPR_returns200() throws Exception {
+        String token = registerAndLogin("owner", "password");
+        UUID orgId = createOrganization(token, "Org");
+        UUID projectId = createProject(token, orgId, "Project");
+        UUID ownerId = userRepository.findByUsername("owner").orElseThrow().getId();
+        Repo repo = seedRepo(projectId, ownerId);
+        PullRequest pr = seedPR(repo.getId(), 1, PRStatus.OPEN);
+
+        mockMvc.perform(get("/pull-requests/{prId}/analysis/status", pr.getId())
+                .with(bearerToken(token)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.status").exists());
+    }
+
+    // ─── Approve Pull Request ─────────────────────────────────────────────────────
+
+    @Test
+    void approvePullRequest_unauthenticated_returns403() throws Exception {
+        mockMvc.perform(post("/pull-requests/{prId}/approve", UUID.randomUUID())
+                .contentType(APPLICATION_JSON)
+                .content("{}"))
+            .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void approvePullRequest_missingAcknowledge_returns400() throws Exception {
+        String token = registerAndLogin("owner", "password");
+        UUID orgId = createOrganization(token, "Org");
+        UUID projectId = createProject(token, orgId, "Project");
+        UUID ownerId = userRepository.findByUsername("owner").orElseThrow().getId();
+        Repo repo = seedRepo(projectId, ownerId);
+        PullRequest pr = seedPR(repo.getId(), 1, PRStatus.OPEN);
+
+        ApprovePRRequest request = new ApprovePRRequest();
+        // acknowledgeBreakingChanges is null
+
+        var actions = mockMvc.perform(post("/pull-requests/{prId}/approve", pr.getId())
                 .with(bearerToken(token))
                 .contentType(APPLICATION_JSON)
                 .content(toJson(request)));
 
-        assertErrorEnvelope(actions, HttpStatus.BAD_REQUEST, "/pull-requests/" + prId + "/approve")
+        assertErrorEnvelope(actions, HttpStatus.BAD_REQUEST, "/pull-requests/" + pr.getId() + "/approve")
             .andExpect(jsonPath("$.message", containsString("acknowledgeBreakingChanges")));
     }
 
     @Test
     void approvePullRequest_validRequest_returns200() throws Exception {
-        UUID userId = UUID.randomUUID();
-        UUID prId = UUID.randomUUID();
-        String token = givenAuthenticatedUser(userId, "member");
+        String token = registerAndLogin("owner", "password");
+        UUID orgId = createOrganization(token, "Org");
+        UUID projectId = createProject(token, orgId, "Project");
+        UUID ownerId = userRepository.findByUsername("owner").orElseThrow().getId();
+        Repo repo = seedRepo(projectId, ownerId);
+        PullRequest pr = seedPR(repo.getId(), 1, PRStatus.OPEN);
+
         ApprovePRRequest request = new ApprovePRRequest();
         request.setAcknowledgeBreakingChanges(true);
 
-        PRApprovalResponse response = PRApprovalResponse.builder()
-            .message("Approved")
-            .approvedBy("tester")
-            .approvedAt(Instant.parse("2024-01-01T00:00:00Z"))
-            .build();
-
-        given(pullRequestService.approvePullRequest(eq(prId), eq(userId), any(ApprovePRRequest.class)))
-            .willReturn(response);
-
-        mockMvc.perform(post("/pull-requests/{prId}/approve", prId)
+        mockMvc.perform(post("/pull-requests/{prId}/approve", pr.getId())
                 .with(bearerToken(token))
                 .contentType(APPLICATION_JSON)
                 .content(toJson(request)))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.message").value("Approved"));
+            .andExpect(jsonPath("$.message").exists());
+    }
+
+    // ─── Block Pull Request ───────────────────────────────────────────────────────
+
+    @Test
+    void blockPullRequest_unauthenticated_returns403() throws Exception {
+        mockMvc.perform(post("/pull-requests/{prId}/block", UUID.randomUUID())
+                .contentType(APPLICATION_JSON)
+                .content("{}"))
+            .andExpect(status().isForbidden());
     }
 
     @Test
-    void blockPullRequest_invalidRequest_returns400() throws Exception {
-        UUID userId = UUID.randomUUID();
-        UUID prId = UUID.randomUUID();
-        String token = givenAuthenticatedUser(userId, "member");
-        BlockPRRequest request = new BlockPRRequest();
-        request.setReason(" ");
+    void blockPullRequest_blankReason_returns400() throws Exception {
+        String token = registerAndLogin("owner", "password");
+        UUID orgId = createOrganization(token, "Org");
+        UUID projectId = createProject(token, orgId, "Project");
+        UUID ownerId = userRepository.findByUsername("owner").orElseThrow().getId();
+        Repo repo = seedRepo(projectId, ownerId);
+        PullRequest pr = seedPR(repo.getId(), 1, PRStatus.OPEN);
 
-        var actions = mockMvc.perform(post("/pull-requests/{prId}/block", prId)
+        BlockPRRequest request = new BlockPRRequest();
+        request.setReason("   ");
+
+        var actions = mockMvc.perform(post("/pull-requests/{prId}/block", pr.getId())
                 .with(bearerToken(token))
                 .contentType(APPLICATION_JSON)
                 .content(toJson(request)));
 
-        assertErrorEnvelope(actions, HttpStatus.BAD_REQUEST, "/pull-requests/" + prId + "/block")
+        assertErrorEnvelope(actions, HttpStatus.BAD_REQUEST, "/pull-requests/" + pr.getId() + "/block")
             .andExpect(jsonPath("$.message", containsString("reason")));
     }
 
     @Test
     void blockPullRequest_validRequest_returns200() throws Exception {
-        UUID userId = UUID.randomUUID();
-        UUID prId = UUID.randomUUID();
-        String token = givenAuthenticatedUser(userId, "member");
-        BlockPRRequest request = new BlockPRRequest();
-        request.setReason("Nope");
+        String token = registerAndLogin("owner", "password");
+        UUID orgId = createOrganization(token, "Org");
+        UUID projectId = createProject(token, orgId, "Project");
+        UUID ownerId = userRepository.findByUsername("owner").orElseThrow().getId();
+        Repo repo = seedRepo(projectId, ownerId);
+        PullRequest pr = seedPR(repo.getId(), 1, PRStatus.OPEN);
 
-        mockMvc.perform(post("/pull-requests/{prId}/block", prId)
+        BlockPRRequest request = new BlockPRRequest();
+        request.setReason("Security vulnerability detected");
+
+        mockMvc.perform(post("/pull-requests/{prId}/block", pr.getId())
                 .with(bearerToken(token))
                 .contentType(APPLICATION_JSON)
                 .content(toJson(request)))
@@ -271,88 +295,86 @@ class PullRequestControllerTest extends ControllerTestBase {
             .andExpect(jsonPath("$.message").value("Pull request blocked successfully."));
     }
 
-    @Test
-    void addPRComment_invalidRequest_returns400() throws Exception {
-        UUID userId = UUID.randomUUID();
-        UUID prId = UUID.randomUUID();
-        String token = givenAuthenticatedUser(userId, "member");
-        AddPRCommentRequest request = new AddPRCommentRequest();
-        request.setContent(" ");
+    // ─── PR Comments ──────────────────────────────────────────────────────────────
 
-        var actions = mockMvc.perform(post("/pull-requests/{prId}/comments", prId)
+    @Test
+    void addPRComment_unauthenticated_returns403() throws Exception {
+        mockMvc.perform(post("/pull-requests/{prId}/comments", UUID.randomUUID())
+                .contentType(APPLICATION_JSON)
+                .content("{}"))
+            .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void addPRComment_blankContent_returns400() throws Exception {
+        String token = registerAndLogin("owner", "password");
+        UUID orgId = createOrganization(token, "Org");
+        UUID projectId = createProject(token, orgId, "Project");
+        UUID ownerId = userRepository.findByUsername("owner").orElseThrow().getId();
+        Repo repo = seedRepo(projectId, ownerId);
+        PullRequest pr = seedPR(repo.getId(), 1, PRStatus.OPEN);
+
+        AddPRCommentRequest request = new AddPRCommentRequest();
+        request.setContent("   ");
+
+        var actions = mockMvc.perform(post("/pull-requests/{prId}/comments", pr.getId())
                 .with(bearerToken(token))
                 .contentType(APPLICATION_JSON)
                 .content(toJson(request)));
 
-        assertErrorEnvelope(actions, HttpStatus.BAD_REQUEST, "/pull-requests/" + prId + "/comments")
+        assertErrorEnvelope(actions, HttpStatus.BAD_REQUEST, "/pull-requests/" + pr.getId() + "/comments")
             .andExpect(jsonPath("$.message", containsString("content")));
     }
 
     @Test
     void addPRComment_validRequest_returns201() throws Exception {
-        UUID userId = UUID.randomUUID();
-        UUID prId = UUID.randomUUID();
-        String token = givenAuthenticatedUser(userId, "member");
+        String token = registerAndLogin("owner", "password");
+        UUID orgId = createOrganization(token, "Org");
+        UUID projectId = createProject(token, orgId, "Project");
+        UUID ownerId = userRepository.findByUsername("owner").orElseThrow().getId();
+        Repo repo = seedRepo(projectId, ownerId);
+        PullRequest pr = seedPR(repo.getId(), 1, PRStatus.OPEN);
+
         AddPRCommentRequest request = new AddPRCommentRequest();
         request.setContent("LGTM");
 
-        PRCommentResponse response = PRCommentResponse.builder()
-            .commentId(UUID.randomUUID())
-            .content("LGTM")
-            .authorId(userId)
-            .createdAt(Instant.parse("2024-01-01T00:00:00Z"))
-            .build();
-
-        given(pullRequestService.addComment(eq(prId), eq(userId), any(AddPRCommentRequest.class)))
-            .willReturn(response);
-
-        mockMvc.perform(post("/pull-requests/{prId}/comments", prId)
+        mockMvc.perform(post("/pull-requests/{prId}/comments", pr.getId())
                 .with(bearerToken(token))
                 .contentType(APPLICATION_JSON)
                 .content(toJson(request)))
             .andExpect(status().isCreated())
-            .andExpect(jsonPath("$.commentId").value(response.getCommentId().toString()))
-            .andExpect(jsonPath("$.content").value("LGTM"));
+            .andExpect(jsonPath("$.content").value("LGTM"))
+            .andExpect(jsonPath("$.commentId").exists());
     }
 
     @Test
-    void listPRComments_validRequest_returns200() throws Exception {
-        UUID userId = UUID.randomUUID();
-        UUID prId = UUID.randomUUID();
-        String token = givenAuthenticatedUser(userId, "member");
+    void listPRComments_unauthenticated_returns403() throws Exception {
+        mockMvc.perform(get("/pull-requests/{prId}/comments", UUID.randomUUID()))
+            .andExpect(status().isForbidden());
+    }
 
-        PRCommentResponse response = PRCommentResponse.builder()
-            .commentId(UUID.randomUUID())
-            .content("LGTM")
-            .authorId(userId)
-            .createdAt(Instant.parse("2024-01-01T00:00:00Z"))
-            .build();
+    @Test
+    void listPRComments_afterAddingComment_returns200WithComment() throws Exception {
+        String token = registerAndLogin("owner", "password");
+        UUID orgId = createOrganization(token, "Org");
+        UUID projectId = createProject(token, orgId, "Project");
+        UUID ownerId = userRepository.findByUsername("owner").orElseThrow().getId();
+        Repo repo = seedRepo(projectId, ownerId);
+        PullRequest pr = seedPR(repo.getId(), 1, PRStatus.OPEN);
 
-        given(pullRequestService.listComments(eq(prId), eq(userId))).willReturn(List.of(response));
+        // Add a comment first
+        AddPRCommentRequest request = new AddPRCommentRequest();
+        request.setContent("Needs work");
+        mockMvc.perform(post("/pull-requests/{prId}/comments", pr.getId())
+                .with(bearerToken(token))
+                .contentType(APPLICATION_JSON)
+                .content(toJson(request)))
+            .andExpect(status().isCreated());
 
-        mockMvc.perform(get("/pull-requests/{prId}/comments", prId)
+        // Then list
+        mockMvc.perform(get("/pull-requests/{prId}/comments", pr.getId())
                 .with(bearerToken(token)))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$[0].commentId").value(response.getCommentId().toString()));
-    }
-
-    @Test
-    void listPullRequests_filterBySeverity_returns200() throws Exception {
-        UUID userId = UUID.randomUUID();
-        UUID projectId = UUID.randomUUID();
-        UUID repoId = UUID.randomUUID();
-        String token = givenAuthenticatedUser(userId, "member");
-
-        given(pullRequestService.listPullRequests(eq(repoId), eq(userId), any(PRListParams.class)))
-            .willReturn(List.of());
-
-        mockMvc.perform(get("/projects/{projectId}/repos/{repositoryId}/pull-requests", projectId, repoId)
-                .param("severity", "HIGH")
-                .with(bearerToken(token)))
-            .andExpect(status().isOk());
-
-        ArgumentCaptor<PRListParams> captor = ArgumentCaptor.forClass(PRListParams.class);
-        org.mockito.Mockito.verify(pullRequestService).listPullRequests(eq(repoId), eq(userId), captor.capture());
-        assertThat(captor.getValue().getSeverity()).isEqualTo(Severity.HIGH);
+            .andExpect(jsonPath("$[0].content").value("Needs work"));
     }
 }

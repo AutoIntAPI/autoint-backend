@@ -49,19 +49,19 @@ public class OrganizationService {
                 .map(m -> m.getOrganization().getId())
                 .toList();
         return organizationRepository.findAllById(myOrgIds)
-            .stream()
-            .filter(org -> matchesSearch(org, params))
-            .sorted(comparator)
-            .map(org -> toSummary(org, userId))
-            .toList();
+                .stream()
+                .filter(org -> matchesSearch(org, params))
+                .sorted(comparator)
+                .map(org -> toSummary(org, userId))
+                .toList();
     }
 
     @Transactional
     public OrganizationDetailResponse createOrganization(UUID userId, CreateOrganizationRequest req) {
         Organization organization = Organization.builder()
-            .name(req.getName().trim())
-            .description(trimToNull(req.getDescription()))
-            .build();
+                .name(req.getName().trim())
+                .description(trimToNull(req.getDescription()))
+                .build();
 
         Organization savedOrg = organizationRepository.save(organization);
 
@@ -118,38 +118,39 @@ public class OrganizationService {
     public void deleteOrganization(UUID orgId, UUID userId, DeleteOrganizationRequest req) {
         Organization organization = findOrganization(orgId);
 
-        authorizationService.requireRole(userId,orgId, OrganizationMemberRole.OWNER);
+        authorizationService.requireRole(userId, orgId, OrganizationMemberRole.OWNER);
 
         if (!organization.getName().equals(req.getConfirmOrganizationName().trim())) {
             throw new BadRequestException("Organization name confirmation does not match.");
         }
-
+        UUID deletedOrgId = orgId;
+        String deletedOrgName = req.getConfirmOrganizationName().trim();
         organizationRepository.delete(organization);
         // ⚠️ REVIEW LATER: listeners are not implemented yet; event is published for future integrations.
-        eventPublisher.publishEvent(new OrganizationDeletedEvent(
-            organization.getId(),
-            organization.getName(),
-            userId,
-            trimToNull(req.getReason())
-        ));
+//        eventPublisher.publishEvent(new OrganizationDeletedEvent(
+//                deletedOrgId,
+//                deletedOrgName,
+//                userId,
+//                trimToNull(req.getReason())
+//        ));
         // ⚠️ REVIEW LATER: async side effects (archive artifacts, remove webhooks) are not implemented yet.
     }
 
     public Organization findOrganization(UUID orgId) {
         return organizationRepository.findById(orgId)
-            .orElseThrow(() -> new NotFoundException("Organization not found: " + orgId));
+                .orElseThrow(() -> new NotFoundException("Organization not found: " + orgId));
     }
 
     private OrganizationSummaryResponse toSummary(Organization organization, UUID userId) {
         int memberCount = organizationMemberRepository.findAllByOrganizationId(organization.getId()).size();
 
         return OrganizationSummaryResponse.builder()
-            .id(organization.getId())
-            .name(organization.getName())
-            .description(organization.getDescription())
-            .memberCount(memberCount)
-            .createdAt(organization.getCreatedAt())
-            .build();
+                .id(organization.getId())
+                .name(organization.getName())
+                .description(organization.getDescription())
+                .memberCount(memberCount)
+                .createdAt(organization.getCreatedAt())
+                .build();
     }
 
     private OrganizationDetailResponse toDetail(Organization organization) {
@@ -167,16 +168,16 @@ public class OrganizationService {
                 .toList();
 
         return OrganizationDetailResponse.builder()
-            .id(organization.getId())
-            .name(organization.getName())
-            .description(organization.getDescription())
-            .memberCount(memberCount)
-            .projectCount(projectIds.size())
-            .projectIds(projectIds)
-            .createdBy(createdBy)
-            .createdAt(organization.getCreatedAt())
-            .updatedAt(organization.getUpdatedAt())
-            .build();
+                .id(organization.getId())
+                .name(organization.getName())
+                .description(organization.getDescription())
+                .memberCount(memberCount)
+                .projectCount(projectIds.size())
+                .projectIds(projectIds)
+                .createdBy(createdBy)
+                .createdAt(organization.getCreatedAt())
+                .updatedAt(organization.getUpdatedAt())
+                .build();
     }
 
     private boolean matchesSearch(Organization organization, OrgListParams params) {
