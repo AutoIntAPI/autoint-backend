@@ -11,7 +11,6 @@ import io.autoint.enums.OrganizationMemberRole;
 import io.autoint.exception.BadRequestException;
 import io.autoint.exception.ConflictException;
 import io.autoint.exception.NotFoundException;
-import io.autoint.exception.NotFoundException;
 import io.autoint.model.dto.request.AddOrUpdateOrganizationMemberRequest;
 import io.autoint.model.dto.response.OrganizationMemberResponse;
 import io.autoint.model.entity.Organization;
