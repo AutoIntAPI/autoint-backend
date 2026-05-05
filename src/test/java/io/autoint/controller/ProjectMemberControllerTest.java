@@ -28,21 +28,26 @@ class ProjectMemberControllerTest extends ControllerTestBase {
     // Helper: register a new user and seed them directly as a project member via the repository.
     // We bypass the HTTP add-member endpoint to avoid email/role constraints in the service.
     private UUID seedProjectMember(UUID projectId, String username, ProjectRole role,
-            ProjectMemberStatus memberStatus) throws Exception {
-        // registerAndLogin already sets email = username@test.com and calls saveAndFlush
-        registerAndLogin(username, "password");
-        io.autoint.model.entity.User user = userRepository.findByUsername(username).orElseThrow();
+        ProjectMemberStatus memberStatus) throws Exception {
 
-        io.autoint.model.entity.Project project = projectRepository.findById(projectId).orElseThrow();
-        projectMemberRepository.save(ProjectMember.builder()
-            .project(project)
-            .userId(user.getId())
-            .projectRole(role)
-            .status(memberStatus)
-            .build());
+    String token = registerAndLogin(username, "password");
+    // registerAndLogin already asserts isOk() on registration, so if we get here it succeeded
 
-        return user.getId();
-    }
+    io.autoint.model.entity.User user = userRepository.findByUsername(username)
+        .orElseThrow(() -> new IllegalStateException("User not found after registration: " + username));
+
+    io.autoint.model.entity.Project project = projectRepository.findById(projectId)
+        .orElseThrow(() -> new IllegalStateException("Project not found: " + projectId));
+
+    projectMemberRepository.saveAndFlush(ProjectMember.builder()  // saveAndFlush, not save
+        .project(project)
+        .userId(user.getId())
+        .projectRole(role)
+        .status(memberStatus)
+        .build());
+
+    return user.getId();
+}
 
     // ─── List Project Members ────────────────────────────────────────────────────
 

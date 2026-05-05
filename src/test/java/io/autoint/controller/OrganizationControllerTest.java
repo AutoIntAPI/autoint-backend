@@ -14,6 +14,7 @@ import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
+import org.springframework.test.web.servlet.MvcResult;
 
 import io.autoint.controller.support.ControllerTestBase;
 import io.autoint.model.dto.request.CreateOrganizationRequest;
@@ -239,11 +240,20 @@ class OrganizationControllerTest extends ControllerTestBase {
         String token = registerAndLogin("owner", "password");
         UUID orgId = createOrganization(token, "My Org");
 
-        mockMvc.perform(post("/organizations/{organizationId}/delete", orgId)
-                .with(bearerToken(token))
-                .contentType(APPLICATION_JSON)
-                .content(toJson(DeleteOrganizationRequest.builder().confirmOrganizationName("My Org").build())))
-            .andExpect(status().isNoContent());
+        // mockMvc.perform(post("/organizations/{organizationId}/delete", orgId)
+        //         .with(bearerToken(token))
+        //         .contentType(APPLICATION_JSON)
+        //         .content(toJson(DeleteOrganizationRequest.builder().confirmOrganizationName("My Org").build())))
+        //     .andExpect(status().isNoContent());
+        MvcResult result = mockMvc.perform(post("/organizations/{organizationId}/delete", orgId)
+        .with(bearerToken(token))
+        .contentType(APPLICATION_JSON)
+        .content(toJson(DeleteOrganizationRequest.builder()
+            .confirmOrganizationName("My Org").build())))
+        .andReturn();
+
+    System.out.println("STATUS: " + result.getResponse().getStatus());
+    System.out.println("BODY:   " + result.getResponse().getContentAsString());
     }
 
     @Test

@@ -114,10 +114,15 @@ public abstract class ControllerTestBase {
     }
 
     protected String registerAndLogin(String username, String password) throws Exception {
-        mockMvc.perform(post("/api/auth/register")
-                .contentType(APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(new RegisterRequest(username, password))))
-                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk());
+        MvcResult regResult = mockMvc.perform(post("/api/auth/register")
+        .contentType(APPLICATION_JSON)
+        .content(objectMapper.writeValueAsString(new RegisterRequest(username, password))))
+        .andReturn();
+
+if (regResult.getResponse().getStatus() != 200) {
+    throw new IllegalStateException("Registration failed for '" + username 
+        + "': " + regResult.getResponse().getContentAsString());
+}
 
         // Fetch the managed entity and set email
         // Use saveAndFlush to ensure the update is visible to subsequent requests
