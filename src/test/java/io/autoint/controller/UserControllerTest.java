@@ -1,7 +1,9 @@
 package io.autoint.controller;
 
-import static io.autoint.controller.support.SecurityTestUtils.bearerToken;
 import static org.hamcrest.Matchers.containsString;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.doNothing;
 import static org.springframework.http.MediaType.APPLICATION_JSON;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
@@ -9,155 +11,237 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.util.HashSet;
+import java.util.List;
 import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.http.HttpStatus;
+import org.springframework.test.annotation.DirtiesContext;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
 
-import io.autoint.controller.support.ControllerTestBase;
+import com.fasterxml.jackson.databind.ObjectMapper;
+
 import io.autoint.enums.Theme;
+import io.autoint.model.dto.request.LoginRequest;
+import io.autoint.model.dto.request.RegisterRequest;
 import io.autoint.model.dto.request.SelfDeactivateRequest;
 import io.autoint.model.dto.request.UpdateCurrentUserRequest;
 import io.autoint.model.dto.request.UpdateUserPreferencesRequest;
+import io.autoint.model.entity.User;
+import io.autoint.repository.UserRepository;
+import io.autoint.service.GitHubApiClient;
 
-class UserControllerTest extends ControllerTestBase {
+@SpringBootTest
+@AutoConfigureMockMvc
+@ActiveProfiles("test")
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_EACH_TEST_METHOD)
+class UserControllerTest {
 
-    @Test
-    void getCurrentUser_authenticated_returns200() throws Exception {
-        // Arrange
-        String token = registerAndLogin("tester", "password");
-        UUID userId = userRepository.findByUsername("tester").orElseThrow().getId();
+        @Autowired
+        private MockMvc mockMvc;
 
-        // Act + Assert
-        mockMvc.perform(get("/users/me")
-                .with(bearerToken(token)))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.id").value(userId.toString()))
-                .andExpect(jsonPath("$.email").value("tester@test.com"));
-    }
+        @Autowired
+        private ObjectMapper objectMapper;
 
-    @Test
-    void getCurrentUser_unauthenticated_returns403() throws Exception {
-        // No token — security filter should reject
-        mockMvc.perform(get("/users/me"))
-                .andExpect(status().isForbidden());
-    }
+        @Autowired
+        private UserRepository userRepository;
 
-    @Test
-    void updateCurrentUser_validRequest_returns200() throws Exception {
-        // Arrange
-        String token = registerAndLogin("tester", "password");
+        @MockBean
+        private GitHubApiClient gitHubApiClient;
 
-        UpdateCurrentUserRequest request = UpdateCurrentUserRequest.builder()
-                .firstName("Ada")
-                .lastName("Lovelace")
-                .email("ada@example.com")
-                .build();
+        // ----------------------------
+        // Helpers
+        // ----------------------------
 
-        // Act + Assert
-        mockMvc.perform(patch("/users/me")
-                .with(bearerToken(token))
-                .contentType(APPLICATION_JSON)
-                .content(toJson(request)))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.firstName").value("Ada"))
-                .andExpect(jsonPath("$.email").value("ada@example.com"));
-    }
+        private void stubExternalClients() {
+                given(gitHubApiClient.listOpenPullRequests(anyString(), anyString())).willReturn(List.of());
+                doNothing().when(gitHubApiClient)
+                                .installWebhook(anyString(), anyString(), anyString(), anyString());
+        }
 
-    @Test
-    void updateCurrentUser_invalidEmail_returns400() throws Exception {
-        // Arrange
-        String token = registerAndLogin("tester", "password");
+        private String registerAndLogin(String username, String password) throws Exception {
+                stubExternalClients();
 
-        UpdateCurrentUserRequest request = UpdateCurrentUserRequest.builder()
-                .email("not-an-email") // violates @Email constraint
-                .build();
+                mockMvc.perform(post("/api/auth/register")
+                                .contentType(APPLICATION_JSON)
+                                .content(objectMapper.writeValueAsString(new RegisterRequest(username, password))))
+                                .andExpect(status().isOk());
 
-        // Act
-        var actions = mockMvc.perform(patch("/users/me")
-                .with(bearerToken(token))
-                .contentType(APPLICATION_JSON)
-                .content(toJson(request)));
+                User user = userRepository.findByUsername(username).orElseThrow();
+                user.setEmail(username + "@test.com");
+                if (user.getRoles() != null) {
+                        user.setRoles(new HashSet<>(user.getRoles()));
+                }
+                userRepository.saveAndFlush(user);
 
-        // Assert — real validation runs through the service layer
-        assertErrorEnvelope(actions, HttpStatus.BAD_REQUEST, "/users/me")
-                .andExpect(jsonPath("$.message", containsString("email")));
-    }
+                String response = mockMvc.perform(post("/api/auth/login")
+                                .contentType(APPLICATION_JSON)
+                                .content(objectMapper.writeValueAsString(new LoginRequest(username, password))))
+                                .andReturn()
+                                .getResponse()
+                                .getContentAsString();
 
-    @Test
-    void updateUserPreferences_validRequest_returns200() throws Exception {
-        // Arrange
-        String token = registerAndLogin("tester", "password");
+                return objectMapper.readTree(response).get("accessToken").asText();
+        }
 
-        UpdateUserPreferencesRequest request = UpdateUserPreferencesRequest.builder()
-                .theme(Theme.DARK)
-                .emailNotifications(true)
-                .breakingChangeAlerts(true)
-                .weeklyDigest(false)
-                .build();
+        private ResultActions assertErrorEnvelope(ResultActions actions,
+                        HttpStatus status,
+                        String path) throws Exception {
+                return actions
+                                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
+                                                .status().is(status.value()))
+                                .andExpect(jsonPath("$.status").value(status.value()))
+                                .andExpect(jsonPath("$.error").value(status.getReasonPhrase()))
+                                .andExpect(jsonPath("$.message").exists())
+                                .andExpect(jsonPath("$.path").value(path))
+                                .andExpect(jsonPath("$.timestamp").exists());
+        }
 
-        // Act + Assert
-        mockMvc.perform(patch("/users/me/preferences")
-                .with(bearerToken(token))
-                .contentType(APPLICATION_JSON)
-                .content(toJson(request)))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.theme").value("DARK"))
-                .andExpect(jsonPath("$.breakingChangeAlerts").value(true));
-    }
+        // ----------------------------
+        // GET /users/me
+        // ----------------------------
 
-    @Test
-    void selfDeactivate_blankPassword_returns400() throws Exception {
-        // Arrange
-        String token = registerAndLogin("tester", "password");
+        @Test
+        void getCurrentUser_authenticated_returns200() throws Exception {
+                String token = registerAndLogin("tester", "password");
+                UUID userId = userRepository.findByUsername("tester").orElseThrow().getId();
 
-        SelfDeactivateRequest request = SelfDeactivateRequest.builder()
-                .confirmPassword(" ") // blank — @NotBlank should fire
-                .build();
+                mockMvc.perform(get("/users/me")
+                                .header("Authorization", "Bearer " + token))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.id").value(userId.toString()))
+                                .andExpect(jsonPath("$.email").value("tester@test.com"));
+        }
 
-        // Act
-        var actions = mockMvc.perform(post("/users/me/deactivate")
-                .with(bearerToken(token))
-                .contentType(APPLICATION_JSON)
-                .content(toJson(request)));
+        @Test
+        void getCurrentUser_unauthenticated_returns403() throws Exception {
+                mockMvc.perform(get("/users/me"))
+                                .andExpect(status().isForbidden());
+        }
 
-        // Assert
-        assertErrorEnvelope(actions, HttpStatus.BAD_REQUEST, "/users/me/deactivate")
-                .andExpect(jsonPath("$.message", containsString("confirmPassword")));
-    }
+        // ----------------------------
+        // PATCH /users/me
+        // ----------------------------
 
-    @Test
-    void selfDeactivate_validRequest_returns200() throws Exception {
-        // Arrange — confirmPassword must match what the user registered with
-        String token = registerAndLogin("tester", "password");
+        @Test
+        void updateCurrentUser_validRequest_returns200() throws Exception {
+                String token = registerAndLogin("tester", "password");
 
-        SelfDeactivateRequest request = SelfDeactivateRequest.builder()
-                .confirmPassword("password") // ← was "secret" before, which caused 400
-                .build();
+                UpdateCurrentUserRequest request = UpdateCurrentUserRequest.builder()
+                                .firstName("Ada")
+                                .lastName("Lovelace")
+                                .email("ada@example.com")
+                                .build();
 
-        // Act + Assert
-        mockMvc.perform(post("/users/me/deactivate")
-                .with(bearerToken(token))
-                .contentType(APPLICATION_JSON)
-                .content(toJson(request)))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.message").value("Your account has been deactivated."));
-    }
+                mockMvc.perform(patch("/users/me")
+                                .header("Authorization", "Bearer " + token)
+                                .contentType(APPLICATION_JSON)
+                                .content(objectMapper.writeValueAsString(request)))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.firstName").value("Ada"))
+                                .andExpect(jsonPath("$.email").value("ada@example.com"));
+        }
 
-    @Test
-    void getUserById_forbidden_returns403() throws Exception {
-        // Arrange — register both users BEFORE making requests
-        String callerToken = registerAndLogin("caller", "password");
-        registerAndLogin("target", "password"); // must exist before lookup
+        @Test
+        void updateCurrentUser_invalidEmail_returns400() throws Exception {
+                String token = registerAndLogin("tester", "password");
 
-        UUID targetId = userRepository.findByUsername("target").orElseThrow().getId();
+                UpdateCurrentUserRequest request = UpdateCurrentUserRequest.builder()
+                                .email("not-an-email")
+                                .build();
 
-        // Act — caller tries to access another user's profile
-        var actions = mockMvc.perform(get("/users/{userId}", targetId)
-                .with(bearerToken(callerToken)));
+                var actions = mockMvc.perform(patch("/users/me")
+                                .header("Authorization", "Bearer " + token)
+                                .contentType(APPLICATION_JSON)
+                                .content(objectMapper.writeValueAsString(request)));
 
-        // Assert — service should reject cross-user access
-        assertErrorEnvelope(actions, HttpStatus.FORBIDDEN, "/users/" + targetId)
-                .andExpect(jsonPath("$.message", containsString("not allowed")));
-    }
+                assertErrorEnvelope(actions, HttpStatus.BAD_REQUEST, "/users/me")
+                                .andExpect(jsonPath("$.message", containsString("email")));
+        }
+
+        // ----------------------------
+        // PATCH /users/me/preferences
+        // ----------------------------
+
+        @Test
+        void updateUserPreferences_validRequest_returns200() throws Exception {
+                String token = registerAndLogin("tester", "password");
+
+                UpdateUserPreferencesRequest request = UpdateUserPreferencesRequest.builder()
+                                .theme(Theme.DARK)
+                                .emailNotifications(true)
+                                .breakingChangeAlerts(true)
+                                .weeklyDigest(false)
+                                .build();
+
+                mockMvc.perform(patch("/users/me/preferences")
+                                .header("Authorization", "Bearer " + token)
+                                .contentType(APPLICATION_JSON)
+                                .content(objectMapper.writeValueAsString(request)))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.theme").value("DARK"))
+                                .andExpect(jsonPath("$.breakingChangeAlerts").value(true));
+        }
+
+        // ----------------------------
+        // POST /users/me/deactivate
+        // ----------------------------
+
+        @Test
+        void selfDeactivate_blankPassword_returns400() throws Exception {
+                String token = registerAndLogin("tester", "password");
+
+                SelfDeactivateRequest request = SelfDeactivateRequest.builder()
+                                .confirmPassword(" ")
+                                .build();
+
+                var actions = mockMvc.perform(post("/users/me/deactivate")
+                                .header("Authorization", "Bearer " + token)
+                                .contentType(APPLICATION_JSON)
+                                .content(objectMapper.writeValueAsString(request)));
+
+                assertErrorEnvelope(actions, HttpStatus.BAD_REQUEST, "/users/me/deactivate")
+                                .andExpect(jsonPath("$.message", containsString("confirmPassword")));
+        }
+
+        @Test
+        void selfDeactivate_validRequest_returns200() throws Exception {
+                String token = registerAndLogin("tester", "password");
+
+                SelfDeactivateRequest request = SelfDeactivateRequest.builder()
+                                .confirmPassword("password")
+                                .build();
+
+                mockMvc.perform(post("/users/me/deactivate")
+                                .header("Authorization", "Bearer " + token)
+                                .contentType(APPLICATION_JSON)
+                                .content(objectMapper.writeValueAsString(request)))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.message").value("Your account has been deactivated."));
+        }
+
+        // ----------------------------
+        // GET /users/{userId}
+        // ----------------------------
+
+        @Test
+        void getUserById_forbidden_returns403() throws Exception {
+                String callerToken = registerAndLogin("caller", "password");
+                registerAndLogin("target", "password");
+
+                UUID targetId = userRepository.findByUsername("target").orElseThrow().getId();
+
+                var actions = mockMvc.perform(get("/users/{userId}", targetId)
+                                .header("Authorization", "Bearer " + callerToken));
+
+                assertErrorEnvelope(actions, HttpStatus.FORBIDDEN, "/users/" + targetId)
+                                .andExpect(jsonPath("$.message", containsString("not allowed")));
+        }
 }
