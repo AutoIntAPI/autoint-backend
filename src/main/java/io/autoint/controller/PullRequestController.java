@@ -52,7 +52,6 @@ public class PullRequestController {
             @PathVariable UUID repositoryId,
             @Valid @ModelAttribute PRListParams params) {
         UUID userId = authenticatedUserContextService.getCurrentUserId();
-        authorizationService.requireRepoAccess(repositoryId, userId);
         return ResponseEntity.ok(pullRequestService.listPullRequests(repositoryId, userId, params));
     }
 

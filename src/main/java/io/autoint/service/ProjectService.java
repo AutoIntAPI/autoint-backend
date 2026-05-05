@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.UUID;
 
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.security.access.method.P;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -29,8 +30,8 @@ import io.autoint.model.entity.Project;
 import io.autoint.model.entity.ProjectMember;
 import io.autoint.model.entity.User;
 import io.autoint.repository.ProjectMemberRepository;
-import io.autoint.repository.ProjectRepoRepository;
 import io.autoint.repository.ProjectRepository;
+import io.autoint.repository.RepoRepository;
 import io.autoint.security.context.AuthorizationService;
 import lombok.AllArgsConstructor;
 
@@ -41,10 +42,10 @@ public class ProjectService {
     private final ProjectRepository projectRepository;
     private final OrganizationService organizationService;
     private final ProjectMemberRepository projectMemberRepository;
-    private final ProjectRepoRepository projectRepoRepository;
     private final UserService userService;
     private final ApplicationEventPublisher eventPublisher;
     private final AuthorizationService authorizationService;
+    private final RepoRepository repoRepository;
 
     @Transactional(readOnly = true)
     public List<ProjectSummaryResponse> listProjects(UUID organizationId, UUID callerId, ProjectListParams params) {
@@ -184,9 +185,9 @@ public class ProjectService {
         List<ProjectMemberSummaryResponse> members = rawMembers.stream()
                 .map(this::toMemberResponse)
                 .toList();
-        List<UUID> repoIds = projectRepoRepository.findByProjectId(project.getId())
+        List<UUID> repoIds = repoRepository.findByProjectId(project.getId())
                 .stream()
-                .map(pr -> pr.getRepo().getId())
+                .map(r -> r.getId())
                 .toList();
         return ProjectSummaryResponse.builder()
                 .id(project.getId())
@@ -209,9 +210,9 @@ public class ProjectService {
         List<ProjectMemberSummaryResponse> members = rawMembers.stream()
                 .map(this::toMemberResponse)
                 .toList();
-        List<UUID> repoIds = projectRepoRepository.findByProjectId(project.getId())
+        List<UUID> repoIds = repoRepository.findByProjectId(project.getId())
                 .stream()
-                .map(pr -> pr.getRepo().getId())
+                .map(r -> r.getId())
                 .toList();
 
         return ProjectDetailResponse.builder()

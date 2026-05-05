@@ -122,42 +122,6 @@ public class AuthorizationService {
                 "Insufficient project role. Required one of: " + Arrays.toString(requiredRoles));
     }
 
-    // ── Repo-level ──────────────────────────────────────────────────────
-
-    /**
-     * Throws ForbiddenException if user is not a member of any project in the organization
-     * that owns this repository.
-     * System admins bypass this check.
-     */
-    public void requireRepoAccess(UUID repoId, UUID userId) {
-        if (isSystemAdmin(userId)) {
-            return;
-        }
-        // REVIEW
-        UUID projectId = repoRepo.findById(repoId)
-            .map(r -> r.getOrganizationId())
-            .orElseThrow(() -> new ForbiddenException("Repository not found."));
-
-        requireRole(userId, 
-                projectId, ProjectRole.ADMIN, ProjectRole.OWNER, ProjectRole.VIEWER, ProjectRole.CONTRIBUTOR);
-    }
-
-    /**
-     * Throws InsufficientProjectRoleException if user does not have ADMIN or OWNER
-     * in any project within the organization that owns this repository.
-     * System admins bypass this check.
-     */
-    public void requireRepoWriteAccess(UUID repoId, UUID userId) {
-        if (isSystemAdmin(userId)) {
-            return;
-        }
-        UUID orgId = repoRepo.findById(repoId)
-            .map(r -> r.getOrganizationId())
-            .orElseThrow(() -> new ForbiddenException("Repository not found."));
-        // Note: repo-level write access is currently defined as having at least CONTRIBUTOR in any project within the org.
-        requireRole(userId, orgId, ProjectRole.ADMIN, ProjectRole.OWNER, ProjectRole.CONTRIBUTOR);
-    }
-
     // ── PR-level ────────────────────────────────────────────────────────
 
     /**
