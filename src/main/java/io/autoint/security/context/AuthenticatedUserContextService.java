@@ -1,7 +1,7 @@
 package io.autoint.security.context;
 
-import io.autoint.exception.ForbiddenActionException;
-import io.autoint.exception.UserNotFoundException;
+import io.autoint.exception.ForbiddenException;
+import io.autoint.exception.NotFoundException;
 import io.autoint.model.entity.Organization;
 import io.autoint.model.entity.User;
 import io.autoint.repository.UserRepository;
@@ -26,13 +26,13 @@ public class AuthenticatedUserContextService {
 
     /**
      * Returns the ID of the first organization the current user belongs to.
-     * Users typically belong to one organization; if they belong to none, throws ForbiddenActionException.
+     * Users typically belong to one organization; if they belong to none, throws ForbiddenException.
      */
     public UUID getCurrentOrganizationId() {
         return getCurrentUser().getOrganizations().stream()
                 .findFirst()
                 .map(Organization::getId)
-                .orElseThrow(() -> new ForbiddenActionException("Current user is not linked to an organization."));
+                .orElseThrow(() -> new ForbiddenException("Current user is not linked to an organization."));
     }
 
     private User getCurrentUser() {
@@ -40,11 +40,11 @@ public class AuthenticatedUserContextService {
         if (authentication == null
             || !authentication.isAuthenticated()
             || authentication instanceof AnonymousAuthenticationToken) {
-            throw new ForbiddenActionException("Unauthenticated request.");
+            throw new ForbiddenException("Unauthenticated request.");
         }
 
         String username = authentication.getName();
         return userRepository.findByUsername(username)
-            .orElseThrow(() -> new UserNotFoundException("Authenticated user not found: " + username));
+            .orElseThrow(() -> new NotFoundException("Authenticated user not found: " + username));
     }
 }
