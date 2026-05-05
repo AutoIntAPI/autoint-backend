@@ -1,6 +1,5 @@
 package io.autoint.repository;
 
-import io.autoint.enums.ProjectRole;
 import io.autoint.model.entity.Project;
 import io.autoint.model.entity.ProjectMember;
 import java.util.List;

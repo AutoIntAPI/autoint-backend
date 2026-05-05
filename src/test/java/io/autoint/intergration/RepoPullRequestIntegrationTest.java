@@ -38,7 +38,6 @@ import io.autoint.repository.PullRequestRepository;
 import io.autoint.repository.RepoRepository;
 import io.autoint.repository.UserRepository;
 import java.util.HashSet;
-import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;

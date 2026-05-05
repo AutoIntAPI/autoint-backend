@@ -10,23 +10,11 @@ import java.util.Set;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
-import java.io.IOException;
 import java.net.URI;
-import java.util.Set;
-import java.util.UUID;
-
-import org.springframework.stereotype.Service;
-import org.springframework.web.multipart.MultipartFile;
-
 import io.autoint.enums.AttachmentServiceOwner;
-import io.autoint.exception.AvatarNotFoundException;
-import io.autoint.exception.UserNotFoundException;
 import io.autoint.model.dto.request.AttachmentUploadRequest;
 import io.autoint.model.dto.response.AttachmentDownloadResult;
 import io.autoint.model.dto.response.AttachmentResponse;
-import io.autoint.model.dto.response.AvatarUploadResponse;
-import io.autoint.model.entity.User;
-import io.autoint.repository.UserRepository;
 
 @Service
 public class AvatarService {

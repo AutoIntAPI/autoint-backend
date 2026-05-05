@@ -3,19 +3,14 @@
 package io.autoint.service;
 
 import java.util.List;
-import java.util.Set;
 import java.util.UUID;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import io.autoint.enums.ProjectRole;
-import io.autoint.enums.UserRoleName;
 import io.autoint.enums.UserStatus;
 import io.autoint.exception.ForbiddenActionException;
-import io.autoint.exception.UserAlreadyExistsException;
 import io.autoint.exception.UserNotFoundException;
-import io.autoint.model.dto.request.CreateUserRequest;
 import io.autoint.model.dto.request.DeleteUserRequest;
 import io.autoint.model.dto.request.ListUsersParams;
 import io.autoint.model.dto.request.SelfDeactivateRequest;
