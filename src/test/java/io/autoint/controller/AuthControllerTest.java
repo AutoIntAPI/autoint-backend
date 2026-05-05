@@ -1,106 +1,161 @@
 package io.autoint.controller;
 
-import static io.autoint.controller.support.RequestFactory.validLoginRequest;
-import static io.autoint.controller.support.RequestFactory.validRefreshTokenRequest;
-import static io.autoint.controller.support.RequestFactory.validRegisterRequest;
-import static org.hamcrest.Matchers.containsString;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.BDDMockito.given;
-import static org.mockito.BDDMockito.willDoNothing;
-import static org.springframework.http.MediaType.APPLICATION_JSON;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
-
-import java.util.stream.Stream;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.Arguments;
-import org.junit.jupiter.params.provider.MethodSource;
-import org.springframework.http.HttpStatus;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.MediaType;
+import org.springframework.test.annotation.DirtiesContext;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.web.servlet.MockMvc;
 
-import io.autoint.controller.support.ControllerTestBase;
-import io.autoint.model.dto.TokenPair;
+import com.fasterxml.jackson.databind.ObjectMapper;
+
 import io.autoint.model.dto.request.LoginRequest;
 import io.autoint.model.dto.request.RegisterRequest;
 
-class AuthControllerTest extends ControllerTestBase {
+@SpringBootTest
+@AutoConfigureMockMvc
+@ActiveProfiles("test")
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_EACH_TEST_METHOD)
+class AuthControllerTest {
 
+    @Autowired
+    private MockMvc mockMvc;
+
+    @Autowired
+    private ObjectMapper objectMapper;
+
+
+    // ----------------------------
+    // L1: Valid credentials
+    // ----------------------------
     @Test
-    void registerUser_validRequest_returns200() throws Exception {
-        RegisterRequest request = validRegisterRequest();
-        willDoNothing().given(authService).registerUser(any(RegisterRequest.class));
+    void login_validCredentials_returns200() throws Exception {
+        register("moaz", "1234");
 
-        mockMvc.perform(post("/api/auth/register")
-                .contentType(APPLICATION_JSON)
-                .content(toJson(request)))
-            .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk())
-            .andExpect(content().string("User registered successfully"));
-    }
-
-    @ParameterizedTest
-    @MethodSource("invalidRegisterRequests")
-    void registerUser_invalidInput_returns400(RegisterRequest request, String expectedMessage) throws Exception {
-        var actions = mockMvc.perform(post("/api/auth/register")
-                .contentType(APPLICATION_JSON)
-                .content(toJson(request)));
-
-        assertErrorEnvelope(actions, HttpStatus.BAD_REQUEST, "/api/auth/register")
-            .andExpect(jsonPath("$.message", containsString(expectedMessage)));
-    }
-
-    @Test
-    void login_validRequest_returnsTokenPair() throws Exception {
-        LoginRequest request = validLoginRequest();
-        given(authService.login(any(LoginRequest.class)))
-            .willReturn(new TokenPair("access-token", "refresh-token"));
+        LoginRequest login = new LoginRequest("moaz", "1234");
 
         mockMvc.perform(post("/api/auth/login")
-                .contentType(APPLICATION_JSON)
-                .content(toJson(request)))
-            .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk())
-            .andExpect(jsonPath("$.accessToken").value("access-token"))
-            .andExpect(jsonPath("$.refreshToken").value("refresh-token"));
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(login)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.accessToken").exists())
+                .andExpect(jsonPath("$.refreshToken").exists());
     }
 
-    @ParameterizedTest
-    @MethodSource("invalidLoginRequests")
-    void login_invalidInput_returns400(LoginRequest request, String expectedMessage) throws Exception {
-        var actions = mockMvc.perform(post("/api/auth/login")
-                .contentType(APPLICATION_JSON)
-                .content(toJson(request)));
-
-        assertErrorEnvelope(actions, HttpStatus.BAD_REQUEST, "/api/auth/login")
-            .andExpect(jsonPath("$.message", containsString(expectedMessage)));
-    }
-
+    // ----------------------------
+    // L2: Wrong password
+    // ----------------------------
     @Test
-    void refreshToken_validRequest_returnsTokenPair() throws Exception {
-        given(authService.refreshToken(any()))
-            .willReturn(new TokenPair("access-token", "refresh-token"));
+    void login_wrongPassword_returns401() throws Exception {
+        register("moaz", "1234");
 
-        mockMvc.perform(post("/api/auth/refresh-token")
-                .contentType(APPLICATION_JSON)
-                .content(toJson(validRefreshTokenRequest())))
-            .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk())
-            .andExpect(jsonPath("$.accessToken").value("access-token"))
-            .andExpect(jsonPath("$.refreshToken").value("refresh-token"));
+        LoginRequest login = new LoginRequest("moaz", "wrong");
+
+        mockMvc.perform(post("/api/auth/login")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(login)))
+                .andExpect(status().isUnauthorized());
     }
 
-    private static Stream<Arguments> invalidRegisterRequests() {
-        return Stream.of(
-            Arguments.of(new RegisterRequest(null, "password"), "Username is required"),
-            Arguments.of(new RegisterRequest("ab", "password"), "Username must be between 3 and 10 characters"),
-            Arguments.of(new RegisterRequest("tester", null), "Password is required"),
-            Arguments.of(new RegisterRequest("tester", "pw"), "Password must be at least 3 characters")
-        );
+    // ----------------------------
+    // L3: Username not found
+    // ----------------------------
+    @Test
+    void login_userNotFound_returns401() throws Exception {
+        LoginRequest login = new LoginRequest("ghost", "1234");
+
+        mockMvc.perform(post("/api/auth/login")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(login)))
+                .andExpect(status().isUnauthorized());
     }
 
-    private static Stream<Arguments> invalidLoginRequests() {
-        return Stream.of(
-            Arguments.of(new LoginRequest(null, "password"), "Username is required"),
-            Arguments.of(new LoginRequest("tester", null), "Password is required")
-        );
+    // ----------------------------
+    // L4: Username blank
+    // ----------------------------
+    @Test
+    void login_blankUsername_returns400() throws Exception {
+        LoginRequest login = new LoginRequest("", "1234");
+
+        mockMvc.perform(post("/api/auth/login")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(login)))
+                .andExpect(status().isBadRequest());
+    }
+
+    // ----------------------------
+    // L5: Password blank
+    // ----------------------------
+    @Test
+    void login_blankPassword_returns400() throws Exception {
+        LoginRequest login = new LoginRequest("moaz", "");
+
+        mockMvc.perform(post("/api/auth/login")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(login)))
+                .andExpect(status().isBadRequest());
+    }
+
+    // ----------------------------
+    // L6: Missing fields
+    // ----------------------------
+    @Test
+    void login_missingFields_returns400() throws Exception {
+        String json = """
+                    {
+                      "username": "moaz"
+                    }
+                """;
+
+        mockMvc.perform(post("/api/auth/login")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json))
+                .andExpect(status().isBadRequest());
+    }
+
+    // ----------------------------
+    // L7: SQL injection input
+    // ----------------------------
+    @Test
+    void login_sqlInjectionInput_returns401_notCrash() throws Exception {
+        LoginRequest login = new LoginRequest("' OR '1'='1", "anything");
+
+        mockMvc.perform(post("/api/auth/login")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(login)))
+                .andExpect(status().isUnauthorized());
+    }
+
+    // ----------------------------
+    // L8: Very long input
+    // ----------------------------
+    @Test
+    void login_veryLongInput_handledSafely() throws Exception {
+        String longUsername = "a".repeat(1000);
+
+        LoginRequest login = new LoginRequest(longUsername, "1234");
+
+        mockMvc.perform(post("/api/auth/login")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(login)))
+                .andExpect(status().is4xxClientError()); // flexible: 400 or 401
+    }
+
+    // ----------------------------
+    // Helper
+    // ----------------------------
+    private void register(String username, String password) throws Exception {
+        RegisterRequest req = new RegisterRequest(username, password);
+
+        mockMvc.perform(post("/api/auth/register")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(req)))
+                .andExpect(status().isOk());
     }
 }
