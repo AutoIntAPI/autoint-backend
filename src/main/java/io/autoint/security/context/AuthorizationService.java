@@ -1,7 +1,6 @@
 package io.autoint.security.context;
 
 import java.util.Arrays;
-import java.util.List;
 import java.util.UUID;
 
 import org.springframework.stereotype.Service;
@@ -10,17 +9,14 @@ import io.autoint.enums.OrganizationMemberRole;
 import io.autoint.enums.ProjectRole;
 import io.autoint.enums.UserRoleName;
 import io.autoint.exception.ForbiddenActionException;
-import io.autoint.exception.InsufficientProjectRoleException;
 import io.autoint.model.entity.OrganizationMember;
 import io.autoint.model.entity.ProjectMember;
 import io.autoint.model.entity.PullRequest;
 import io.autoint.repository.OrganizationMemberRepository;
 import io.autoint.repository.ProjectMemberRepository;
-import io.autoint.repository.ProjectRepository;
 import io.autoint.repository.PullRequestRepository;
 import io.autoint.repository.RepoRepository;
 import io.autoint.repository.UserRepository;
-import io.autoint.util.RoleHierarchyUtils;
 import lombok.AllArgsConstructor;
 
 @Service

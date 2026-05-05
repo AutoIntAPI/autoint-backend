@@ -1,15 +1,12 @@
 package io.autoint.controller;
 
-import io.autoint.enums.ProjectRole;
 import io.autoint.model.dto.request.CreateOrganizationRequest;
 import io.autoint.model.dto.request.DeleteOrganizationRequest;
 import io.autoint.model.dto.request.OrgListParams;
 import io.autoint.model.dto.request.UpdateOrganizationRequest;
 import io.autoint.model.dto.response.OrganizationDetailResponse;
 import io.autoint.model.dto.response.OrganizationSummaryResponse;
-import io.autoint.repository.OrganizationRepository;
 import io.autoint.security.context.AuthenticatedUserContextService;
-import io.autoint.security.context.AuthorizationService;
 import io.autoint.service.OrganizationService;
 import jakarta.validation.Valid;
 import lombok.AllArgsConstructor;
