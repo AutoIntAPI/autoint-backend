@@ -1,9 +1,7 @@
 package io.autoint.service;
 
-import java.time.Instant;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.UUID;
 
 import org.springframework.beans.factory.annotation.Value;
@@ -12,115 +10,77 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import io.autoint.constant.RepoConstants;
+import io.autoint.enums.ProjectRole;
 import io.autoint.enums.RepoProvider;
 import io.autoint.enums.RepoStatus;
 import io.autoint.enums.WebhookStatus;
 import io.autoint.event.RepoConnectedEvent;
-import io.autoint.event.RepoDisconnectedEvent;
 import io.autoint.event.RepoReconnectedEvent;
 import io.autoint.event.RepoUpdatedEvent;
 import io.autoint.event.WebhookRefreshedEvent;
-import io.autoint.exception.UnauthorizedException;
-import io.autoint.exception.NotFoundException;
-import io.autoint.exception.ConflictException;
-import io.autoint.exception.ForbiddenException;
 import io.autoint.exception.BadRequestException;
+import io.autoint.exception.ConflictException;
+import io.autoint.exception.NotFoundException;
+import io.autoint.exception.UnauthorizedException;
 import io.autoint.model.dto.request.ConnectRepoRequest;
 import io.autoint.model.dto.request.UpdateRepoRequest;
 import io.autoint.model.dto.response.ConnectRepoResponse;
 import io.autoint.model.dto.response.RepoDetailResponse;
 import io.autoint.model.dto.response.RepoSettingsResponse;
 import io.autoint.model.dto.response.RepoSummaryResponse;
-import io.autoint.model.entity.PullRequest;
 import io.autoint.model.entity.Project;
-import io.autoint.model.entity.ProjectRepo;
+import io.autoint.model.entity.PullRequest;
 import io.autoint.model.entity.Repo;
 import io.autoint.repository.BreakingChangeRepository;
-import io.autoint.repository.ProjectMemberRepository;
-import io.autoint.repository.ProjectRepoRepository;
 import io.autoint.repository.ProjectRepository;
 import io.autoint.repository.PullRequestRepository;
 import io.autoint.repository.RepoRepository;
+import io.autoint.security.context.AuthorizationService;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 @Service
 @Slf4j
+@RequiredArgsConstructor
 public class RepoService {
 
+    private final AuthorizationService authorizationService;
     private final RepoRepository repoRepository;
-    private final ProjectRepoRepository projectRepoRepository;
     private final PullRequestRepository pullRequestRepository;
     private final BreakingChangeRepository breakingChangeRepository;
     private final ProjectRepository projectRepository;
     private final ApplicationEventPublisher eventPublisher;
     private final GitHubApiClient gitHubApiClient;
-    private final String webhookBaseUrl;
-
-    public RepoService(RepoRepository repoRepository,
-                       ProjectRepoRepository projectRepoRepository,
-                       PullRequestRepository pullRequestRepository,
-                       BreakingChangeRepository breakingChangeRepository,
-                       ProjectMemberRepository projectMemberRepository,
-                       ProjectRepository projectRepository,
-                       ApplicationEventPublisher eventPublisher,
-                       GitHubApiClient gitHubApiClient,
-                       @Value("${autoint.webhook.base-url:http://localhost:8080}") String webhookBaseUrl) {
-        this.repoRepository = repoRepository;
-        this.projectRepoRepository = projectRepoRepository;
-        this.pullRequestRepository = pullRequestRepository;
-        this.breakingChangeRepository = breakingChangeRepository;
-        this.projectRepository = projectRepository;
-        this.eventPublisher = eventPublisher;
-        this.gitHubApiClient = gitHubApiClient;
-        this.webhookBaseUrl = webhookBaseUrl;
-    }
+    @Value("${autoint.webhook.base-url:http://localhost:8080}")
+    private String webhookBaseUrl;
 
     // ── Public methods ────────────────────────────────────────────────────────
 
     @Transactional
     public ConnectRepoResponse connectRepo(UUID projectId, UUID callerId, ConnectRepoRequest req) {
-        // ⚠️ REVIEW LATER: authorization checks not yet implemented
+
+        authorizationService.requireRole(
+                callerId,
+                projectId,
+                ProjectRole.OWNER,
+                ProjectRole.ADMIN);
+
         Project project = findProject(projectId);
         UUID orgId = project.getOrganization().getId();
         String normalizedFullName = extractFullName(req.getRepositoryUrl());
 
-        if (projectRepoRepository.existsByProjectIdAndRepoFullName(projectId, normalizedFullName)) {
+        if (repoRepository.existsByProjectIdAndFullName(projectId, normalizedFullName)) {
             throw new ConflictException(
                     "A repository with this full name is already connected in this project: " + normalizedFullName);
         }
 
-        // Check if a Repo entity with this fullName already exists globally.
-        // If it belongs to a different org → reject. If same org → reuse it (no new Repo created).
-        Optional<Repo> existingRepoOpt = repoRepository.findByProviderAndFullName(req.getProvider(), normalizedFullName);
-        if (existingRepoOpt.isPresent()) {
-            Repo existingRepo = existingRepoOpt.get();
-            if (!existingRepo.getOrganizationId().equals(orgId)) {
-                throw new ForbiddenException(
-                        "Repository is already connected by a different organization: " + normalizedFullName);
-            }
-            // Same org — just link the existing Repo to this project
-            projectRepoRepository.save(ProjectRepo.builder()
-                    .project(project)
-                    .repo(existingRepo)
-                    .linkedBy(callerId)
-                    .linkedAt(Instant.now())
-                    .build());
-            eventPublisher.publishEvent(new RepoConnectedEvent(existingRepo.getId(), orgId, callerId, existingRepo.getProvider()));
-            return ConnectRepoResponse.builder()
-                    .repositoryId(existingRepo.getId())
-                    .name(existingRepo.getName())
-                    .provider(existingRepo.getProvider().name())
-                    .webhookUrl(existingRepo.getWebhookUrl())
-                    .webhookSecret(existingRepo.getWebhookSecret())
-                    .status(existingRepo.getStatus().name())
-                    .createdAt(existingRepo.getCreatedAt())
-                    .build();
-        }
-
         // Validate the repository exists on GitHub and the token has access.
-        // The returned data takes precedence over request values where GitHub is the source of truth.
-        // ⚠️ REVIEW LATER: transaction is held open during this HTTP call — consider moving validation
-        //                   to a pre-flight step outside @Transactional for better connection-pool hygiene.
+        // The returned data takes precedence over request values where GitHub is the
+        // source of truth.
+        // ⚠️ REVIEW LATER: transaction is held open during this HTTP call — consider
+        // moving validation
+        // to a pre-flight step outside @Transactional for better connection-pool
+        // hygiene.
         GitHubApiClient.RepoInfo ghRepo = gitHubApiClient.fetchRepo(normalizedFullName, req.getAccessToken());
 
         String webhookSecret = (req.getWebhookSecret() != null && !req.getWebhookSecret().isBlank())
@@ -134,18 +94,20 @@ public class RepoService {
         boolean autoAnalyze = req.getAutoAnalyze() == null || req.getAutoAnalyze();
 
         // Use GitHub as the source of truth for repositoryUrl and defaultBranch.
-        // The caller's defaultBranch overrides GitHub's value only when explicitly provided.
+        // The caller's defaultBranch overrides GitHub's value only when explicitly
+        // provided.
         String resolvedDefaultBranch = (req.getDefaultBranch() != null && !req.getDefaultBranch().isBlank())
                 ? req.getDefaultBranch().trim()
                 : ghRepo.defaultBranch();
 
         Repo repo = Repo.builder()
-                .organizationId(orgId)
+                .project(project)
                 .name(ghRepo.name())
                 .fullName(normalizedFullName)
                 .repositoryUrl(ghRepo.htmlUrl())
                 .provider(req.getProvider())
-                // ⚠️ REVIEW LATER: encryption at rest for accessToken not yet decided — stored as plain string for now
+                // ⚠️ REVIEW LATER: encryption at rest for accessToken not yet decided — stored
+                // as plain string for now
                 .accessToken(req.getAccessToken())
                 .webhookSecret(webhookSecret)
                 .webhookUrl(webhookBaseUrl + webhookPath)
@@ -158,17 +120,11 @@ public class RepoService {
 
         Repo saved = repoRepository.save(repo);
 
-        projectRepoRepository.save(ProjectRepo.builder()
-                .project(project)
-                .repo(saved)
-                .linkedBy(callerId)
-                .linkedAt(Instant.now())
-                .build());
-
         syncOpenPullRequests(saved);
         installGitHubWebhook(saved);
 
-        // ⚠️ REVIEW LATER: webhook_installation, initial_dependency_scan, send_repo_connected_notification not yet implemented
+        // ⚠️ REVIEW LATER: webhook_installation, initial_dependency_scan,
+        // send_repo_connected_notification not yet implemented
         eventPublisher.publishEvent(new RepoConnectedEvent(saved.getId(), orgId, callerId, saved.getProvider()));
 
         return ConnectRepoResponse.builder()
@@ -190,19 +146,34 @@ public class RepoService {
         }
         return true;
     }
+
     @Transactional(readOnly = true)
     public List<RepoSummaryResponse> listRepos(UUID projectId, UUID callerId) {
-        // ⚠️ REVIEW LATER: authorization checks not yet implemented
+        authorizationService.requireRole(
+                callerId,
+                projectId,
+                ProjectRole.OWNER,
+                ProjectRole.ADMIN,
+                ProjectRole.CONTRIBUTOR,
+                ProjectRole.VIEWER);
+
         findProject(projectId);
-        return projectRepoRepository.findByProjectId(projectId)
+        return repoRepository.findByProjectId(projectId)
                 .stream()
-                .map(link -> toSummaryResponse(link.getRepo()))
+                .map(this::toSummaryResponse)
                 .toList();
     }
 
     @Transactional(readOnly = true)
     public RepoDetailResponse getRepo(UUID repoId, UUID projectId, UUID callerId) {
-        // ⚠️ REVIEW LATER: authorization checks not yet implemented
+        authorizationService.requireRole(
+                callerId,
+                projectId,
+                ProjectRole.OWNER,
+                ProjectRole.ADMIN,
+                ProjectRole.CONTRIBUTOR,
+                ProjectRole.VIEWER);
+
         findProject(projectId);
         Repo repo = findRepo(repoId);
         assertRepoLinkedToProject(repoId, projectId);
@@ -211,7 +182,12 @@ public class RepoService {
 
     @Transactional
     public RepoDetailResponse updateRepo(UUID repoId, UUID projectId, UUID callerId, UpdateRepoRequest req) {
-        // ⚠️ REVIEW LATER: authorization checks not yet implemented
+        authorizationService.requireRole(
+                callerId,
+                projectId,
+                ProjectRole.OWNER,
+                ProjectRole.ADMIN);
+
         Project project = findProject(projectId);
         Repo repo = findRepo(repoId);
         assertRepoLinkedToProject(repoId, projectId);
@@ -231,7 +207,8 @@ public class RepoService {
 
         if (Boolean.TRUE.equals(req.getRefreshWebhook())) {
             repo.setWebhookSecret(UUID.randomUUID().toString());
-            // ⚠️ REVIEW LATER: remove_old_webhook and install_new_webhook async side effects not yet implemented
+            // ⚠️ REVIEW LATER: remove_old_webhook and install_new_webhook async side
+            // effects not yet implemented
             eventPublisher.publishEvent(new WebhookRefreshedEvent(repoId, orgId, callerId));
         }
 
@@ -247,27 +224,18 @@ public class RepoService {
 
     @Transactional
     public void deleteRepo(UUID repoId, UUID projectId, UUID callerId, boolean deleteAnalysisHistory) {
-        // ⚠️ REVIEW LATER: authorization checks not yet implemented
+        authorizationService.requireRole(
+                callerId,
+                projectId,
+                ProjectRole.OWNER,
+                ProjectRole.ADMIN);
+
         Project project = findProject(projectId);
         Repo repo = findRepo(repoId);
+        assertRepoLinkedToProject(repoId, projectId);
         UUID orgId = project.getOrganization().getId();
 
-        ProjectRepo link = projectRepoRepository.findByProjectIdAndRepoId(projectId, repoId)
-                .orElseThrow(() -> new NotFoundException(
-                        "Repository " + repoId + " is not linked to project " + projectId));
-        projectRepoRepository.delete(link);
-
-        if (deleteAnalysisHistory) {
-            pullRequestRepository.deleteAll(pullRequestRepository.findByRepoId(repoId));
-        }
-
-        List<ProjectRepo> remainingLinks = projectRepoRepository.findByRepoId(repoId);
-        if (remainingLinks.isEmpty() && repo.getStatus() != RepoStatus.DISCONNECTED) {
-            repo.setStatus(RepoStatus.DISCONNECTED);
-            repoRepository.save(repo);
-            // ⚠️ REVIEW LATER: remove_webhook async side effect not yet implemented
-            eventPublisher.publishEvent(new RepoDisconnectedEvent(repoId, orgId, callerId));
-        }
+        repoRepository.delete(repo);
     }
 
     // ── GitHub API (delegated to GitHubApiClient) ─────────────────────────────
@@ -280,7 +248,8 @@ public class RepoService {
                     repo.getWebhookUrl(), repo.getWebhookSecret());
             log.info("[Webhook] Successfully installed GitHub webhook for repo: {}", repo.getFullName());
         } catch (Exception e) {
-            log.error("[Webhook] GitHub webhook installation failed for repo: {} — {}", repo.getFullName(), e.getMessage(), e);
+            log.error("[Webhook] GitHub webhook installation failed for repo: {} — {}", repo.getFullName(),
+                    e.getMessage(), e);
         }
     }
 
@@ -292,9 +261,10 @@ public class RepoService {
 
             for (Map<String, Object> pr : prs) {
                 int prNumber = (Integer) pr.get("number");
-                if (pullRequestRepository.existsByRepoIdAndPrNumber(repo.getId(), prNumber)) continue;
+                if (pullRequestRepository.existsByRepoIdAndPrNumber(repo.getId(), prNumber))
+                    continue;
 
-                String title  = (String) pr.get("title");
+                String title = (String) pr.get("title");
                 Map<String, Object> user = (Map<String, Object>) pr.get("user");
                 String author = user != null ? (String) user.get("login") : "unknown";
                 Map<String, Object> head = (Map<String, Object>) pr.get("head");
@@ -321,7 +291,7 @@ public class RepoService {
     // ── Private helpers ───────────────────────────────────────────────────────
 
     private void assertRepoLinkedToProject(UUID repoId, UUID projectId) {
-        if (!projectRepoRepository.existsByProjectIdAndRepoId(projectId, repoId)) {
+        if (!repoRepository.existsByIdAndProjectId(repoId, projectId)) {
             throw new NotFoundException(
                     "Repository " + repoId + " is not linked to project " + projectId);
         }
@@ -353,7 +323,8 @@ public class RepoService {
         if (req.getRequiredApprovals() != null) {
             repo.setRequiredApprovals(req.getRequiredApprovals());
         }
-        // ⚠️ REVIEW LATER: enableAutoMergeBlock is stored implicitly via severityThreshold; revisit if a dedicated flag is needed
+        // ⚠️ REVIEW LATER: enableAutoMergeBlock is stored implicitly via
+        // severityThreshold; revisit if a dedicated flag is needed
     }
 
     // ── Mapping helpers ───────────────────────────────────────────────────────
@@ -393,10 +364,10 @@ public class RepoService {
                 .webhookUrl(repo.getWebhookUrl())
                 .webhookStatus(repo.getWebhookStatus().name())
                 .autoAnalyze(repo.isAutoAnalyze())
-                .dependencyCount(0)   // ⚠️ REVIEW LATER: dependency scanning not yet implemented
-                .apiEndpointCount(0)  // ⚠️ REVIEW LATER: API endpoint scanning not yet implemented
+                .dependencyCount(0) // ⚠️ TODO LATER: dependency scanning not yet implemented
+                .apiEndpointCount(0) // ⚠️ TODO LATER: API endpoint scanning not yet implemented
                 .lastAnalyzedAt(repo.getLastAnalyzedAt())
-                .projectCount(projectRepoRepository.findByRepoId(repo.getId()).size())
+                .projectCount(projectRepository.findByRepos(repo).size())
                 .createdAt(repo.getCreatedAt())
                 .updatedAt(repo.getUpdatedAt())
                 .settings(settings)
@@ -421,7 +392,8 @@ public class RepoService {
     }
 
     private String trimToNull(String value) {
-        if (value == null) return null;
+        if (value == null)
+            return null;
         String trimmed = value.trim();
         return trimmed.isEmpty() ? null : trimmed;
     }

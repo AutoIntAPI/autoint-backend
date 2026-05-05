@@ -9,9 +9,12 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
@@ -41,9 +44,6 @@ public class Repo {
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
-
-    @Column(name = "organization_id", nullable = false)
-    private UUID organizationId;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
@@ -108,10 +108,9 @@ public class Repo {
     @Column(nullable = false)
     private Instant updatedAt;
 
-    // mappedBy = "repo" means ProjectRepo.repo owns the FK, so this side is inverse/non-owning.
-    @Builder.Default
-    @OneToMany(mappedBy = "repo")
-    private List<ProjectRepo> projectRepos = new ArrayList<>();
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "project_id", nullable = false)
+    private Project project ;
 
     @Builder.Default
     @OneToMany(mappedBy = "repo", cascade = CascadeType.ALL, orphanRemoval = true)

@@ -70,5 +70,5 @@ public class Project {
 
     @Builder.Default
     @OneToMany(mappedBy = "project", cascade = CascadeType.ALL, orphanRemoval = true)
-    private List<ProjectRepo> projectRepos = new ArrayList<>();
+    private List<Repo> repos = new ArrayList<>();
 }
