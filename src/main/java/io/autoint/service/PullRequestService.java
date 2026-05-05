@@ -7,10 +7,9 @@ import io.autoint.event.PRAnalysisQueuedEvent;
 import io.autoint.event.PRApprovedEvent;
 import io.autoint.event.PRBlockedEvent;
 import io.autoint.event.PRCommentAddedEvent;
-import io.autoint.exception.AnalysisAlreadyInProgressException;
-import io.autoint.exception.BreakingChangeAcknowledgmentRequiredException;
-import io.autoint.exception.PullRequestNotFoundException;
-import io.autoint.exception.UserNotFoundException;
+import io.autoint.exception.ConflictException;
+import io.autoint.exception.UnprocessableException;
+import io.autoint.exception.NotFoundException;
 import io.autoint.model.dto.request.AddPRCommentRequest;
 import io.autoint.model.dto.request.AnalyzePRRequest;
 import io.autoint.model.dto.request.ApprovePRRequest;
@@ -102,7 +101,7 @@ public class PullRequestService {
         boolean forceReanalyze = req != null && Boolean.TRUE.equals(req.getForceReanalyze());
 
         if (pr.getAnalysisStatus() == AnalysisStatus.IN_PROGRESS && !forceReanalyze) {
-            throw new AnalysisAlreadyInProgressException(
+            throw new ConflictException(
                 "Analysis is already in progress for this pull request. Use forceReanalyze=true to override.");
         }
 
@@ -152,7 +151,7 @@ public class PullRequestService {
 
         boolean hasBreakingChanges = !breakingChangeRepository.findByPullRequestId(prId).isEmpty();
         if (hasBreakingChanges && !Boolean.TRUE.equals(req.getAcknowledgeBreakingChanges())) {
-            throw new BreakingChangeAcknowledgmentRequiredException(
+            throw new UnprocessableException(
                 "This PR has breaking changes. Set acknowledgeBreakingChanges=true to confirm approval.");
         }
 
@@ -223,12 +222,12 @@ public class PullRequestService {
 
     private PullRequest findPullRequest(UUID prId) {
         return pullRequestRepository.findById(prId)
-            .orElseThrow(() -> new PullRequestNotFoundException("Pull request not found: " + prId));
+            .orElseThrow(() -> new NotFoundException("Pull request not found: " + prId));
     }
 
     private User findUser(UUID userId) {
         return userRepository.findById(userId)
-            .orElseThrow(() -> new UserNotFoundException("User not found: " + userId));
+            .orElseThrow(() -> new NotFoundException("User not found: " + userId));
     }
 
     private Comparator<PullRequest> buildComparator(PRListParams params) {

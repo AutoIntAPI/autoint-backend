@@ -9,8 +9,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import io.autoint.enums.UserStatus;
-import io.autoint.exception.ForbiddenActionException;
-import io.autoint.exception.UserNotFoundException;
+import io.autoint.exception.ForbiddenException;
+import io.autoint.exception.NotFoundException;
 import io.autoint.model.dto.request.DeleteUserRequest;
 import io.autoint.model.dto.request.ListUsersParams;
 import io.autoint.model.dto.request.SelfDeactivateRequest;
@@ -196,7 +196,7 @@ public class UserService {
         User target = findUserById(targetUserId);
 
         if (!target.getEmail().equalsIgnoreCase(request.getConfirmEmail())) {
-            throw new ForbiddenActionException("Email confirmation does not match the target user.");
+            throw new ForbiddenException("Email confirmation does not match the target user.");
         }
 
         sessionService.revokeAllUserSessions(target.getId());
@@ -206,7 +206,7 @@ public class UserService {
 
     public User findUserById(UUID userId) {
         return userRepository.findById(userId)
-                .orElseThrow(() -> new UserNotFoundException("User not found: " + userId));
+                .orElseThrow(() -> new NotFoundException("User not found: " + userId));
     }
 
     private UserResponse toUserResponse(User user) {

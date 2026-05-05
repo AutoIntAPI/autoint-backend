@@ -14,8 +14,8 @@ import io.autoint.enums.ProjectRole;
 import io.autoint.event.ProjectCreatedEvent;
 import io.autoint.event.ProjectDeletedEvent;
 import io.autoint.event.ProjectUpdatedEvent;
-import io.autoint.exception.NameMismatchException;
-import io.autoint.exception.ProjectNotFoundException;
+import io.autoint.exception.BadRequestException;
+import io.autoint.exception.NotFoundException;
 import io.autoint.model.dto.request.CreateProjectRequest;
 import io.autoint.model.dto.request.DeleteProjectRequest;
 import io.autoint.model.dto.request.ProjectListParams;
@@ -155,7 +155,7 @@ public class ProjectService {
                 ProjectRole.OWNER);
 
         if (!project.getName().equals(req.getConfirmProjectName().trim())) {
-            throw new NameMismatchException("Project name confirmation does not match.");
+            throw new BadRequestException("Project name confirmation does not match.");
         }
 
         UUID orgId = project.getOrganization().getId();
@@ -176,7 +176,7 @@ public class ProjectService {
 
     private Project findProject(UUID projectId) {
         return projectRepository.findById(projectId)
-                .orElseThrow(() -> new ProjectNotFoundException("Project not found: " + projectId));
+                .orElseThrow(() -> new NotFoundException("Project not found: " + projectId));
     }
 
     private ProjectSummaryResponse toSummary(Project project) {

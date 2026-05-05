@@ -20,13 +20,11 @@ import io.autoint.event.RepoDisconnectedEvent;
 import io.autoint.event.RepoReconnectedEvent;
 import io.autoint.event.RepoUpdatedEvent;
 import io.autoint.event.WebhookRefreshedEvent;
-import io.autoint.exception.InvalidRepoCredentialsException;
-import io.autoint.exception.ProjectNotFoundException;
-import io.autoint.exception.ProjectRepoLinkNotFoundException;
-import io.autoint.exception.RepoAlreadyConnectedException;
-import io.autoint.exception.RepoBelongsToDifferentOrganizationException;
-import io.autoint.exception.RepoNotConnectedException;
-import io.autoint.exception.RepoNotFoundException;
+import io.autoint.exception.UnauthorizedException;
+import io.autoint.exception.NotFoundException;
+import io.autoint.exception.ConflictException;
+import io.autoint.exception.ForbiddenException;
+import io.autoint.exception.BadRequestException;
 import io.autoint.model.dto.request.ConnectRepoRequest;
 import io.autoint.model.dto.request.UpdateRepoRequest;
 import io.autoint.model.dto.response.ConnectRepoResponse;
@@ -87,7 +85,7 @@ public class RepoService {
         String normalizedFullName = extractFullName(req.getRepositoryUrl());
 
         if (projectRepoRepository.existsByProjectIdAndRepoFullName(projectId, normalizedFullName)) {
-            throw new RepoAlreadyConnectedException(
+            throw new ConflictException(
                     "A repository with this full name is already connected in this project: " + normalizedFullName);
         }
 
@@ -97,7 +95,7 @@ public class RepoService {
         if (existingRepoOpt.isPresent()) {
             Repo existingRepo = existingRepoOpt.get();
             if (!existingRepo.getOrganizationId().equals(orgId)) {
-                throw new RepoBelongsToDifferentOrganizationException(
+                throw new ForbiddenException(
                         "Repository is already connected by a different organization: " + normalizedFullName);
             }
             // Same org — just link the existing Repo to this project
@@ -187,7 +185,7 @@ public class RepoService {
     public Boolean isValidRepoCredentials(ConnectRepoRequest req) {
         try {
             gitHubApiClient.fetchRepo(extractFullName(req.getRepositoryUrl()), req.getAccessToken());
-        } catch (InvalidRepoCredentialsException | RepoNotFoundException e) {
+        } catch (UnauthorizedException | NotFoundException e) {
             return false;
         }
         return true;
@@ -221,7 +219,7 @@ public class RepoService {
 
         if (Boolean.TRUE.equals(req.getReconnect())) {
             if (repo.getStatus() != RepoStatus.DISCONNECTED) {
-                throw new RepoNotConnectedException(
+                throw new BadRequestException(
                         "Repository is not in DISCONNECTED state and cannot be reconnected: " + repoId);
             }
             repo.setStatus(RepoStatus.CONNECTED);
@@ -255,7 +253,7 @@ public class RepoService {
         UUID orgId = project.getOrganization().getId();
 
         ProjectRepo link = projectRepoRepository.findByProjectIdAndRepoId(projectId, repoId)
-                .orElseThrow(() -> new ProjectRepoLinkNotFoundException(
+                .orElseThrow(() -> new NotFoundException(
                         "Repository " + repoId + " is not linked to project " + projectId));
         projectRepoRepository.delete(link);
 
@@ -324,19 +322,19 @@ public class RepoService {
 
     private void assertRepoLinkedToProject(UUID repoId, UUID projectId) {
         if (!projectRepoRepository.existsByProjectIdAndRepoId(projectId, repoId)) {
-            throw new ProjectRepoLinkNotFoundException(
+            throw new NotFoundException(
                     "Repository " + repoId + " is not linked to project " + projectId);
         }
     }
 
     private Repo findRepo(UUID repoId) {
         return repoRepository.findById(repoId)
-                .orElseThrow(() -> new RepoNotFoundException("Repository not found: " + repoId));
+                .orElseThrow(() -> new NotFoundException("Repository not found: " + repoId));
     }
 
     private Project findProject(UUID projectId) {
         return projectRepository.findById(projectId)
-                .orElseThrow(() -> new ProjectNotFoundException("Project not found: " + projectId));
+                .orElseThrow(() -> new NotFoundException("Project not found: " + projectId));
     }
 
     private void applyRepoUpdates(Repo repo, UpdateRepoRequest req) {

@@ -12,8 +12,8 @@ import io.autoint.enums.OrganizationMemberRole;
 import io.autoint.event.OrganizationCreatedEvent;
 import io.autoint.event.OrganizationDeletedEvent;
 import io.autoint.event.OrganizationUpdatedEvent;
-import io.autoint.exception.NameMismatchException;
-import io.autoint.exception.OrganizationNotFoundException;
+import io.autoint.exception.BadRequestException;
+import io.autoint.exception.NotFoundException;
 import io.autoint.model.dto.request.CreateOrganizationRequest;
 import io.autoint.model.dto.request.DeleteOrganizationRequest;
 import io.autoint.model.dto.request.OrgListParams;
@@ -121,7 +121,7 @@ public class OrganizationService {
         authorizationService.requireRole(userId,orgId, OrganizationMemberRole.OWNER);
 
         if (!organization.getName().equals(req.getConfirmOrganizationName().trim())) {
-            throw new NameMismatchException("Organization name confirmation does not match.");
+            throw new BadRequestException("Organization name confirmation does not match.");
         }
 
         organizationRepository.delete(organization);
@@ -137,7 +137,7 @@ public class OrganizationService {
 
     public Organization findOrganization(UUID orgId) {
         return organizationRepository.findById(orgId)
-            .orElseThrow(() -> new OrganizationNotFoundException("Organization not found: " + orgId));
+            .orElseThrow(() -> new NotFoundException("Organization not found: " + orgId));
     }
 
     private OrganizationSummaryResponse toSummary(Organization organization, UUID userId) {

@@ -12,13 +12,10 @@ import io.autoint.constant.UserConstants;
 import io.autoint.enums.InvitationStatus;
 import io.autoint.enums.ProjectMemberStatus;
 import io.autoint.enums.ProjectRole;
-import io.autoint.exception.ForbiddenActionException;
-import io.autoint.exception.InvitationAlreadyExistsException;
-import io.autoint.exception.InvitationExpiredException;
-import io.autoint.exception.InvitationNotFoundException;
-import io.autoint.exception.MemberAlreadyInProjectException;
-import io.autoint.exception.ProjectNotFoundException;
-import io.autoint.exception.UserNotFoundException;
+import io.autoint.exception.ForbiddenException;
+import io.autoint.exception.ConflictException;
+import io.autoint.exception.BadRequestException;
+import io.autoint.exception.NotFoundException;
 import io.autoint.model.dto.request.InviteUserRequest;
 import io.autoint.model.dto.response.AcceptInvitationResponse;
 import io.autoint.model.dto.response.InvitationDetailResponse;
@@ -77,16 +74,16 @@ public class InvitationService {
         // If user already exists in the system, check they aren't already a member
         userRepository.findByEmail(normalizedEmail).ifPresent(existingUser -> {
             if (projectMemberRepository.existsByProjectIdAndUserId(projectId, existingUser.getId())) {
-                throw new MemberAlreadyInProjectException("This user is already a member of the project.");
+                throw new ConflictException("This user is already a member of the project.");
             }
         });
 
         if (invitationRepository.existsByProjectIdAndEmailAndStatus(projectId, normalizedEmail, InvitationStatus.PENDING)) {
-            throw new InvitationAlreadyExistsException("A pending invitation already exists for this email on this project.");
+            throw new ConflictException("A pending invitation already exists for this email on this project.");
         }
 
         if (request.getProjectRole() == ProjectRole.OWNER) {
-            throw new ForbiddenActionException("A project can only have one owner. Transfer ownership instead.");
+            throw new ForbiddenException("A project can only have one owner. Transfer ownership instead.");
         }
 
         // Generate JWT-signed invitation token
@@ -151,7 +148,7 @@ public class InvitationService {
         authorizationService.requireRole(callerId, invitation.getProjectId(), ProjectRole.ADMIN, ProjectRole.OWNER);
 
         if (invitation.getStatus() != InvitationStatus.PENDING) {
-            throw new InvitationExpiredException("Only pending invitations can be revoked.");
+            throw new BadRequestException("Only pending invitations can be revoked.");
         }
 
         invitation.setStatus(InvitationStatus.EXPIRED);
@@ -164,7 +161,7 @@ public class InvitationService {
         authorizationService.requireRole(callerId, invitation.getProjectId(), ProjectRole.ADMIN, ProjectRole.OWNER);
 
         if (invitation.getStatus() != InvitationStatus.PENDING) {
-            throw new InvitationExpiredException("Only pending invitations can be resent.");
+            throw new BadRequestException("Only pending invitations can be resent.");
         }
 
         // Rotate the token and extend expiry
@@ -218,14 +215,14 @@ public class InvitationService {
         assertPendingAndNotExpired(invitation);
 
         User caller = userRepository.findById(callerId)
-            .orElseThrow(() -> new UserNotFoundException("User not found: " + callerId));
+            .orElseThrow(() -> new NotFoundException("User not found: " + callerId));
 
         if (!invitation.getEmail().equalsIgnoreCase(caller.getEmail())) {
-            throw new ForbiddenActionException("This invitation was sent to a different email address.");
+            throw new ForbiddenException("This invitation was sent to a different email address.");
         }
 
         if (projectMemberRepository.existsByProjectIdAndUserId(invitation.getProjectId(), callerId)) {
-            throw new MemberAlreadyInProjectException("You are already a member of this project.");
+            throw new ConflictException("You are already a member of this project.");
         }
 
         Project project = findProject(invitation.getProjectId());
@@ -254,12 +251,12 @@ public class InvitationService {
 
     private Project findProject(UUID projectId) {
         return projectRepository.findById(projectId)
-            .orElseThrow(() -> new ProjectNotFoundException("Project not found: " + projectId));
+            .orElseThrow(() -> new NotFoundException("Project not found: " + projectId));
     }
 
     private Invitation findInvitation(UUID invitationId) {
         return invitationRepository.findById(invitationId)
-            .orElseThrow(() -> new InvitationNotFoundException("Invitation not found: " + invitationId));
+            .orElseThrow(() -> new NotFoundException("Invitation not found: " + invitationId));
     }
 
     private InvitationResponse toInvitationResponse(Invitation invitation) {
@@ -284,18 +281,18 @@ public class InvitationService {
 
     private void assertValidToken(String token, UUID invitationId) {
         if (!jwtService.isInvitationToken(token)) {
-            throw new ForbiddenActionException("Invalid or malformed invitation token.");
+            throw new ForbiddenException("Invalid or malformed invitation token.");
         }
         UUID tokenInvitationId = jwtService.extractInvitationId(token);
         if (tokenInvitationId == null || !tokenInvitationId.equals(invitationId)) {
-            throw new ForbiddenActionException("Invitation token does not match the invitation.");
+            throw new ForbiddenException("Invitation token does not match the invitation.");
         }
     }
 
     private void assertPendingAndNotExpired(Invitation invitation) {
         if (invitation.getStatus() != InvitationStatus.PENDING
                 || invitation.getExpiresAt().isBefore(LocalDateTime.now())) {
-            throw new InvitationExpiredException("Invitation is expired or already accepted.");
+            throw new BadRequestException("Invitation is expired or already accepted.");
         }
     }
 
