@@ -2,6 +2,7 @@ package io.autoint.security.context;
 
 import io.autoint.exception.ForbiddenActionException;
 import io.autoint.exception.UserNotFoundException;
+import io.autoint.model.entity.Organization;
 import io.autoint.model.entity.User;
 import io.autoint.repository.UserRepository;
 import java.util.UUID;
@@ -23,12 +24,15 @@ public class AuthenticatedUserContextService {
         return getCurrentUser().getId();
     }
 
+    /**
+     * Returns the ID of the first organization the current user belongs to.
+     * Users typically belong to one organization; if they belong to none, throws ForbiddenActionException.
+     */
     public UUID getCurrentOrganizationId() {
-        UUID orgId = getCurrentUser().getOrganizationId();
-        if (orgId == null) {
-            throw new ForbiddenActionException("Current user is not linked to an organization.");
-        }
-        return orgId;
+        return getCurrentUser().getOrganizations().stream()
+                .findFirst()
+                .map(Organization::getId)
+                .orElseThrow(() -> new ForbiddenActionException("Current user is not linked to an organization."));
     }
 
     private User getCurrentUser() {

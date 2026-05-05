@@ -3,28 +3,32 @@
 package io.autoint.service;
 
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import io.autoint.enums.ProjectRole;
+import io.autoint.enums.UserRoleName;
 import io.autoint.enums.UserStatus;
 import io.autoint.exception.ForbiddenActionException;
+import io.autoint.exception.UserAlreadyExistsException;
 import io.autoint.exception.UserNotFoundException;
+import io.autoint.model.dto.request.CreateUserRequest;
 import io.autoint.model.dto.request.DeleteUserRequest;
 import io.autoint.model.dto.request.ListUsersParams;
 import io.autoint.model.dto.request.SelfDeactivateRequest;
 import io.autoint.model.dto.request.UpdateCurrentUserRequest;
 import io.autoint.model.dto.request.UpdateUserPreferencesRequest;
 import io.autoint.model.dto.response.MessageResponse;
+import io.autoint.model.dto.response.OrganizationSummaryResponse;
 import io.autoint.model.dto.response.UserPreferencesResponse;
 import io.autoint.model.dto.response.UserProjectRoleResponse;
 import io.autoint.model.dto.response.UserResponse;
 import io.autoint.model.dto.response.UserSummaryResponse;
-import io.autoint.model.entity.Organization;
 import io.autoint.model.entity.User;
 import io.autoint.model.entity.UserPreferences;
-import io.autoint.repository.OrganizationRepository;
 import io.autoint.repository.ProjectMemberRepository;
 import io.autoint.repository.UserPreferencesRepository;
 import io.autoint.repository.UserRepository;
@@ -37,7 +41,6 @@ import lombok.AllArgsConstructor;
 public class UserService {
     private final UserRepository userRepository;
     private final UserPreferencesRepository userPreferencesRepository;
-    private final OrganizationRepository organizationRepository;
     private final ProjectMemberRepository projectMemberRepository;
     private final EmailService emailService;
     private final SessionService sessionService;
@@ -119,13 +122,13 @@ public class UserService {
     public List<UserSummaryResponse> listUsers(UUID userId, UUID orgId, ListUsersParams params) {
         authorizationService.requireSelf(userId, userId);
         List<User> users;
-        // REVIWE
+        // REVIEW
         if (params.getSearch() != null && !params.getSearch().isBlank()) {
-            users = userRepository.searchByNameOrEmail(orgId, params.getSearch().trim());
+            users = userRepository.searchByOrganizationIdAndNameOrEmail(orgId, params.getSearch().trim());
         } else if (params.getStatus() != null) {
-            users = userRepository.findByOrganizationIdAndStatusOrderByCreatedAtDesc(orgId, params.getStatus());
+            users = userRepository.findByOrganizationIdAndStatus(orgId, params.getStatus());
         } else {
-            users = userRepository.findByOrganizationIdOrderByCreatedAtDesc(orgId);
+            users = userRepository.findByOrganizationId(orgId);
         }
 
         return users.stream().map(this::toSummaryResponse).toList();
@@ -134,7 +137,7 @@ public class UserService {
     @Transactional(readOnly = true)
     public UserResponse getUserById(UUID requesterId, UUID targetUserId) {
         authorizationService.requireSelf(requesterId, targetUserId);
-        
+
         User target = findUserById(targetUserId);
 
         return toUserResponse(target);
@@ -143,7 +146,7 @@ public class UserService {
     // @Transactional
     // public UserResponse createUser(UUID adminId, CreateUserRequest request) {
     //     authorizationService.requireProjectRole(adminId, null, ProjectRole.ADMIN, ProjectRole.OWNER); 
-        
+
     //     if (userRepository.existsByEmail(request.getEmail())) {
     //         throw new UserAlreadyExistsException("A user with this email already exists.");
     //     }
@@ -169,7 +172,7 @@ public class UserService {
     // public MessageResponse deactivateUser(UUID adminId, UUID targetUserId) {
     //     authorizationService.requireSelf(adminId, targetUserId);
     //     authorizationService.requireSameOrganization(adminId, targetUserId);
-        
+
     //     User target = findUserById(targetUserId);
     //     target.setStatus(UserStatus.INACTIVE);
     //     userRepository.save(target);
@@ -183,7 +186,7 @@ public class UserService {
     // public MessageResponse reactivateUser(UUID adminId, UUID targetUserId) {
     //     authorizationService.requireSelf(adminId, targetUserId);
     //     User target = findUserById(targetUserId);
-        
+
     //     target.setStatus(UserStatus.ACTIVE);
     //     userRepository.save(target);
     //     emailService.sendAccountReactivatedEmail(target.getEmail());
@@ -194,8 +197,7 @@ public class UserService {
     @Transactional
     public void deleteUser(UUID adminId, UUID targetUserId, DeleteUserRequest request) {
         authorizationService.requireSelf(adminId, targetUserId);
-        requireSameOrganization(adminId, targetUserId);
-        
+
         User target = findUserById(targetUserId);
 
         if (!target.getEmail().equalsIgnoreCase(request.getConfirmEmail())) {
@@ -213,12 +215,13 @@ public class UserService {
     }
 
     private UserResponse toUserResponse(User user) {
-        String organizationName = null;
-        if (user.getOrganizationId() != null) {
-            organizationName = organizationRepository.findById(user.getOrganizationId())
-                    .map(Organization::getName)
-                    .orElse(null);
-        }
+        List<OrganizationSummaryResponse> organizations = user.getOrganizations().stream()
+                .map(org -> OrganizationSummaryResponse.builder()
+                        .id(org.getId())
+                        .name(org.getName())
+                        .description(org.getDescription())
+                        .build())
+                .toList();
 
         UserPreferencesResponse preferences = userPreferencesRepository.findByUserId(user.getId())
                 .map(this::toPreferencesResponse)
@@ -232,11 +235,9 @@ public class UserService {
                 .firstName(user.getFirstName())
                 .lastName(user.getLastName())
                 .roles(user.getRoles())
-                .organizationId(user.getOrganizationId())
-                .organizationName(organizationName)
+                .organizations(organizations)
                 .avatarUrl(user.getAvatarUrl())
                 .projectRoles(projectRoles)
-//            .mfaEnabled(user.isMfaEnabled())
                 .emailVerified(user.isEmailVerified())
                 .createdAt(user.getCreatedAt())
                 .lastLoginAt(user.getLastLoginAt())
@@ -280,17 +281,4 @@ public class UserService {
                 .build();
     }
 
-    private void requireSameOrganization(UUID userId1, UUID userId2) {
-        // organizations not organization
-        UUID orgId1 = userRepository.findById(userId1)
-                .map(User::getOrganizationId)
-                .orElseThrow(() -> new ForbiddenActionException("User not found: " + userId1));
-        UUID orgId2 = userRepository.findById(userId2)
-                .map(User::getOrganizationId)
-                .orElseThrow(() -> new ForbiddenActionException("User not found: " + userId2));
-
-        if (!orgId1.equals(orgId2)) {
-            throw new ForbiddenActionException("Users do not belong to the same organization.");
-        }
-    }
 }

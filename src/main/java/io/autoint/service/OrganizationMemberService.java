@@ -10,12 +10,15 @@ import org.springframework.transaction.annotation.Transactional;
 import io.autoint.enums.OrganizationMemberRole;
 import io.autoint.exception.BadRequestException;
 import io.autoint.exception.NotFoundException;
+import io.autoint.exception.UserNotFoundException;
 import io.autoint.model.dto.request.AddOrUpdateOrganizationMemberRequest;
 import io.autoint.model.dto.response.OrganizationMemberResponse;
 import io.autoint.model.entity.Organization;
 import io.autoint.model.entity.OrganizationMember;
+import io.autoint.model.entity.User;
 import io.autoint.model.mapper.OrganizationMemberMapper;
 import io.autoint.repository.OrganizationMemberRepository;
+import io.autoint.repository.UserRepository;
 import io.autoint.security.context.AuthorizationService;
 import lombok.AllArgsConstructor;
 
@@ -25,6 +28,7 @@ public class OrganizationMemberService {
 
     private final OrganizationMemberRepository organizationMemberRepository;
     private final OrganizationService organizationService;
+    private final UserRepository userRepository;
     private final AuthorizationService authorizationService;
     private final OrganizationMemberMapper organizationMemberMapper;
 
@@ -53,23 +57,19 @@ public class OrganizationMemberService {
                 OrganizationMemberRole.ADMIN,
                 OrganizationMemberRole.OWNER);
 
-        if (organizationMemberRepository
-                .existsByOrganizationIdAndUserId(
-                        organizationId,
-                        request.getUserId())) {
-            throw new BadRequestException("User is already a member of this organization");
-        }
+        // Resolve target user by email or username
+        User targetUser = resolveUser(request);
 
-        // OWNER cannot be assigned manually — it is only set on org creation
-        if (request.getRole() == OrganizationMemberRole.OWNER) {
-            throw new BadRequestException("OWNER role cannot be assigned manually");
+        if (organizationMemberRepository
+                .existsByOrganizationIdAndUserId(organizationId, targetUser.getId())) {
+            throw new BadRequestException("User is already a member of this organization");
         }
 
         Organization organization = organizationService.findOrganization(organizationId);
 
         OrganizationMember member = OrganizationMember.builder()
                 .organization(organization)
-                .userId(request.getUserId())
+                .userId(targetUser.getId())
                 .role(request.getRole())
                 .invitedBy(callerId)
                 .build();
@@ -174,6 +174,19 @@ public class OrganizationMemberService {
 
         return organizationMemberMapper.toResponseList(
                 Arrays.asList(currentOwner, newOwner));
+    }
+
+    // ─── Helpers ────────────────────────────────────────────────────────────────
+
+    private User resolveUser(AddOrUpdateOrganizationMemberRequest request) {
+        if (request.getEmail() != null && !request.getEmail().isBlank()) {
+            String normalizedEmail = request.getEmail().trim().toLowerCase();
+            return userRepository.findByEmail(normalizedEmail)
+                    .orElseThrow(() -> new UserNotFoundException("No user found with email: " + normalizedEmail));
+        }
+        String normalizedUsername = request.getUsername().trim().toLowerCase();
+        return userRepository.findByUsername(normalizedUsername)
+                .orElseThrow(() -> new UserNotFoundException("No user found with username: " + normalizedUsername));
     }
 
 }
