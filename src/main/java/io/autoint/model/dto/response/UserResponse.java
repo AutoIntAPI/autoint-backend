@@ -23,8 +23,7 @@ public class UserResponse {
     private String firstName;
     private String lastName;
     private Set<UserRoleName> roles;
-    private UUID organizationId;
-    private String organizationName;
+    private List<OrganizationSummaryResponse> organizations;
     private String avatarUrl;
     private List<UserProjectRoleResponse> projectRoles;
 //    private boolean mfaEnabled;

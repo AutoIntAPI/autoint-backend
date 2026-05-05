@@ -17,8 +17,11 @@ import io.autoint.security.auth.CustomUserDetails;
 import io.autoint.security.context.AuthenticatedUserContextService;
 import io.autoint.service.UserService;
 import jakarta.validation.Valid;
+
 import java.util.List;
 import java.util.UUID;
+
+import lombok.AllArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -36,18 +39,13 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/users")
 @Validated
+@AllArgsConstructor
 public class UserController {
 
     private final UserService userService;
     private final AuthenticatedUserContextService authenticatedUserContextService;
 
-    public UserController(UserService userService, AuthenticatedUserContextService authenticatedUserContextService) {
-        this.userService = userService;
-        this.authenticatedUserContextService = authenticatedUserContextService;
-    }
-
     @GetMapping("/me")
-    @PreAuthorize("hasRole('USER')")
     public ResponseEntity<UserResponse> getCurrentUser(
             @AuthenticationPrincipal CustomUserDetails userDetails) {
         UUID userId = userDetails.getId();
@@ -55,7 +53,6 @@ public class UserController {
     }
 
     @PatchMapping("/me")
-    @PreAuthorize("hasRole('USER')")
     public ResponseEntity<UserResponse> updateCurrentUser(@Valid @RequestBody UpdateCurrentUserRequest request) {
         UUID userId = authenticatedUserContextService.getCurrentUserId();
         return ResponseEntity.ok(userService.updateCurrentUser(userId, request));
@@ -74,13 +71,6 @@ public class UserController {
         return ResponseEntity.ok(userService.selfDeactivate(userId, request));
     }
 
-    // TODO project level not org level
-    @GetMapping
-    public ResponseEntity<List<UserSummaryResponse>> listUsers(@Valid @ModelAttribute ListUsersParams params) {
-        UUID userId = authenticatedUserContextService.getCurrentUserId();
-        UUID orgId = authenticatedUserContextService.getCurrentOrganizationId();
-        return ResponseEntity.ok(userService.listUsers(userId, orgId, params));
-    }
 
     @GetMapping("/{userId}")
     public ResponseEntity<UserResponse> getUserById(@PathVariable UUID userId) {

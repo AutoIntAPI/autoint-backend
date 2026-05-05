@@ -3,6 +3,7 @@ package io.autoint.model.entity;
 import java.time.Instant;
 import java.util.UUID;
 
+import lombok.*;
 import org.hibernate.annotations.CreationTimestamp;
 
 import io.autoint.enums.OrganizationMemberRole;
@@ -18,14 +19,13 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
-import lombok.Builder;
-import lombok.Getter;
-import lombok.Setter;
 
 @Setter
 @Getter
 @Entity
 @Builder
+@AllArgsConstructor
+@NoArgsConstructor
 @Table (name = "organization_members", uniqueConstraints = {
         @UniqueConstraint(columnNames = { "organization_id", "user_id" })
 })
@@ -38,7 +38,7 @@ public class OrganizationMember {
     @JoinColumn(name = "organization_id", nullable = false)
     private Organization organization;
 
-    @Column(nullable = false)
+    @Column(name = "user_id", nullable = false)
     private UUID userId;
 
     @Enumerated(EnumType.STRING)
