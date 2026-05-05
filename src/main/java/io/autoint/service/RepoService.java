@@ -3,14 +3,13 @@ package io.autoint.service;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
-import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.client.RestClient;
 
 import io.autoint.constant.RepoConstants;
 import io.autoint.enums.RepoProvider;
@@ -25,6 +24,7 @@ import io.autoint.exception.InvalidRepoCredentialsException;
 import io.autoint.exception.ProjectNotFoundException;
 import io.autoint.exception.ProjectRepoLinkNotFoundException;
 import io.autoint.exception.RepoAlreadyConnectedException;
+import io.autoint.exception.RepoBelongsToDifferentOrganizationException;
 import io.autoint.exception.RepoNotConnectedException;
 import io.autoint.exception.RepoNotFoundException;
 import io.autoint.model.dto.request.ConnectRepoRequest;
@@ -56,9 +56,8 @@ public class RepoService {
     private final ProjectMemberRepository projectMemberRepository;
     private final ProjectRepository projectRepository;
     private final ApplicationEventPublisher eventPublisher;
+    private final GitHubApiClient gitHubApiClient;
     private final String webhookBaseUrl;
-    // ⚠️ REVIEW LATER: extract GitHubApiClient into its own @Component for testability and reuse
-    private final RestClient githubRestClient;
 
     public RepoService(RepoRepository repoRepository,
                        ProjectRepoRepository projectRepoRepository,
@@ -67,6 +66,7 @@ public class RepoService {
                        ProjectMemberRepository projectMemberRepository,
                        ProjectRepository projectRepository,
                        ApplicationEventPublisher eventPublisher,
+                       GitHubApiClient gitHubApiClient,
                        @Value("${autoint.webhook.base-url:http://localhost:8080}") String webhookBaseUrl) {
         this.repoRepository = repoRepository;
         this.projectRepoRepository = projectRepoRepository;
@@ -75,12 +75,8 @@ public class RepoService {
         this.projectMemberRepository = projectMemberRepository;
         this.projectRepository = projectRepository;
         this.eventPublisher = eventPublisher;
+        this.gitHubApiClient = gitHubApiClient;
         this.webhookBaseUrl = webhookBaseUrl;
-        this.githubRestClient = RestClient.builder()
-                .baseUrl("https://api.github.com")
-                .defaultHeader("Accept", "application/vnd.github+json")
-                .defaultHeader("X-GitHub-Api-Version", "2022-11-28")
-                .build();
     }
 
     // ── Public methods ────────────────────────────────────────────────────────
@@ -97,11 +93,39 @@ public class RepoService {
                     "A repository with this full name is already connected in this project: " + normalizedFullName);
         }
 
+        // Check if a Repo entity with this fullName already exists globally.
+        // If it belongs to a different org → reject. If same org → reuse it (no new Repo created).
+        Optional<Repo> existingRepoOpt = repoRepository.findByProviderAndFullName(req.getProvider(), normalizedFullName);
+        if (existingRepoOpt.isPresent()) {
+            Repo existingRepo = existingRepoOpt.get();
+            if (!existingRepo.getOrganizationId().equals(orgId)) {
+                throw new RepoBelongsToDifferentOrganizationException(
+                        "Repository is already connected by a different organization: " + normalizedFullName);
+            }
+            // Same org — just link the existing Repo to this project
+            projectRepoRepository.save(ProjectRepo.builder()
+                    .project(project)
+                    .repo(existingRepo)
+                    .linkedBy(callerId)
+                    .linkedAt(Instant.now())
+                    .build());
+            eventPublisher.publishEvent(new RepoConnectedEvent(existingRepo.getId(), orgId, callerId, existingRepo.getProvider()));
+            return ConnectRepoResponse.builder()
+                    .repositoryId(existingRepo.getId())
+                    .name(existingRepo.getName())
+                    .provider(existingRepo.getProvider().name())
+                    .webhookUrl(existingRepo.getWebhookUrl())
+                    .webhookSecret(existingRepo.getWebhookSecret())
+                    .status(existingRepo.getStatus().name())
+                    .createdAt(existingRepo.getCreatedAt())
+                    .build();
+        }
+
         // Validate the repository exists on GitHub and the token has access.
         // The returned data takes precedence over request values where GitHub is the source of truth.
         // ⚠️ REVIEW LATER: transaction is held open during this HTTP call — consider moving validation
         //                   to a pre-flight step outside @Transactional for better connection-pool hygiene.
-        GitHubRepoInfo ghRepo = fetchGitHubRepo(normalizedFullName, req.getAccessToken());
+        GitHubApiClient.RepoInfo ghRepo = gitHubApiClient.fetchRepo(normalizedFullName, req.getAccessToken());
 
         String webhookSecret = (req.getWebhookSecret() != null && !req.getWebhookSecret().isBlank())
                 ? req.getWebhookSecret()
@@ -164,7 +188,7 @@ public class RepoService {
 
     public Boolean isValidRepoCredentials(ConnectRepoRequest req) {
         try {
-            fetchGitHubRepo(extractFullName(req.getRepositoryUrl()), req.getAccessToken());
+            gitHubApiClient.fetchRepo(extractFullName(req.getRepositoryUrl()), req.getAccessToken());
         } catch (InvalidRepoCredentialsException | RepoNotFoundException e) {
             return false;
         }
@@ -250,80 +274,25 @@ public class RepoService {
         }
     }
 
-    // ── GitHub API ────────────────────────────────────────────────────────────
-
-    private record GitHubRepoInfo(String name, String fullName, String defaultBranch, String htmlUrl) {}
-
-    private GitHubRepoInfo fetchGitHubRepo(String fullName, String accessToken) {
-        Map<String, Object> body = githubRestClient.get()
-                .uri(uriBuilder -> uriBuilder
-                        .path("/repos/" + fullName)
-                        .build(false) )
-                .header("Authorization", "Bearer " + accessToken)
-                .retrieve()
-                .onStatus(
-                        status -> status.value() == 401 || status.value() == 403,
-                        (request, response) -> {
-                            throw new InvalidRepoCredentialsException(
-                                    "GitHub access token is invalid or lacks access to repository: " + fullName);
-                        })
-                .onStatus(
-                        status -> status.value() == 404,
-                        (request, response) -> {
-                            throw new RepoNotFoundException(
-                                    "Repository not found on GitHub: " + fullName);
-                        })
-                .body(new ParameterizedTypeReference<>() {});
-
-        return new GitHubRepoInfo(
-                (String) body.get("name"),
-                (String) body.get("full_name"),
-                (String) body.get("default_branch"),
-                (String) body.get("html_url"));
-    }
+    // ── GitHub API (delegated to GitHubApiClient) ─────────────────────────────
 
     private void installGitHubWebhook(Repo repo) {
         log.info("[Webhook] Installing GitHub webhook for repo: {} → {}", repo.getFullName(), repo.getWebhookUrl());
         try {
-            Map<String, Object> config = Map.of(
-                    "url", repo.getWebhookUrl(),
-                    "content_type", "json",
-                    "secret", repo.getWebhookSecret(),
-                    "insecure_ssl", "0"
-            );
-            Map<String, Object> body = Map.of(
-                    "name", "web",
-                    "active", true,
-                    "events", List.of("pull_request"),
-                    "config", config
-            );
-            log.debug("[Webhook] Sending POST /repos/{}/hooks with payload: {}", repo.getFullName(), body);
-            githubRestClient.post()
-                    .uri("/repos/" + repo.getFullName() + "/hooks")
-                    .header("Authorization", "Bearer " + repo.getAccessToken())
-                    .header("Content-Type", "application/json")
-                    .body(body)
-                    .retrieve()
-                    .toBodilessEntity();
+            gitHubApiClient.installWebhook(
+                    repo.getFullName(), repo.getAccessToken(),
+                    repo.getWebhookUrl(), repo.getWebhookSecret());
             log.info("[Webhook] Successfully installed GitHub webhook for repo: {}", repo.getFullName());
         } catch (Exception e) {
             log.error("[Webhook] GitHub webhook installation failed for repo: {} — {}", repo.getFullName(), e.getMessage(), e);
         }
     }
 
-    private record GitHubPRInfo(int number, String title, String author,
-                               String sourceBranch, String targetBranch) {}
-
     @SuppressWarnings("unchecked")
     private void syncOpenPullRequests(Repo repo) {
         try {
-            List<Map<String, Object>> prs = githubRestClient.get()
-                    .uri("/repos/" + repo.getFullName() + "/pulls?state=open&per_page=100")
-                    .header("Authorization", "Bearer " + repo.getAccessToken())
-                    .retrieve()
-                    .body(new ParameterizedTypeReference<>() {});
-
-            if (prs == null) return;
+            List<Map<String, Object>> prs = gitHubApiClient.listOpenPullRequests(
+                    repo.getFullName(), repo.getAccessToken());
 
             for (Map<String, Object> pr : prs) {
                 int prNumber = (Integer) pr.get("number");

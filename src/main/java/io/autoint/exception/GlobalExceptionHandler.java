@@ -112,6 +112,12 @@ public class GlobalExceptionHandler {
         return buildResponse(HttpStatus.CONFLICT, ex.getMessage(), request);
     }
 
+    @ExceptionHandler(MemberAlreadyInOrganizationException.class)
+    public ResponseEntity<ErrorResponse> handleMemberAlreadyInOrganization(
+            MemberAlreadyInOrganizationException ex, HttpServletRequest request) {
+        return buildResponse(HttpStatus.CONFLICT, ex.getMessage(), request);
+    }
+
     @ExceptionHandler(RepoAlreadyLinkedException.class)
     public ResponseEntity<ErrorResponse> handleRepoAlreadyLinked(RepoAlreadyLinkedException ex,
             HttpServletRequest request) {

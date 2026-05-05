@@ -29,7 +29,6 @@ public class ProjectSummaryResponse {
     private int memberCount;
     private int repoCount;
     private List<UUID> repoIds;
-    private UUID createdBy;
     private Instant createdAt;
     private Instant updatedAt;
 }

@@ -1,1487 +1,1481 @@
-//package io.autoint.intergration;
-//
-//import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
-//import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-//import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
-//import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-//import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
-//import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
-//import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
-//
-//import com.fasterxml.jackson.databind.ObjectMapper;
-//import io.autoint.enums.ProjectRole;
-//import io.autoint.enums.RepoProvider;
-//import io.autoint.model.dto.request.ConnectRepoRequest;
-//import io.autoint.model.dto.request.CreateOrganizationRequest;
-//import io.autoint.model.dto.request.CreateProjectRequest;
-//import io.autoint.model.dto.request.DeleteOrganizationRequest;
-//import io.autoint.model.dto.request.DeleteProjectRequest;
-//import io.autoint.model.dto.request.LoginRequest;
-//import io.autoint.model.dto.request.RegisterRequest;
-//import io.autoint.model.dto.request.SetProjectMemberRequest;
-//import io.autoint.model.dto.request.UpdateOrganizationRequest;
-//import io.autoint.model.dto.request.UpdateProjectRequest;
-//import io.autoint.model.dto.request.UpdateRepoRequest;
-//import io.autoint.model.entity.User;
-//import io.autoint.repository.OrganizationRepository;
-//import io.autoint.repository.ProjectMemberRepository;
-//import io.autoint.repository.ProjectRepoRepository;
-//import io.autoint.repository.ProjectRepository;
-//import io.autoint.repository.RepoRepository;
-//import io.autoint.repository.UserRepository;
-//
-//import java.util.UUID;
-//
-//import org.junit.jupiter.api.BeforeEach;
-//import org.junit.jupiter.api.DisplayName;
-//import org.junit.jupiter.api.Test;
-//import org.springframework.beans.factory.annotation.Autowired;
-//import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
-//import org.springframework.boot.test.context.SpringBootTest;
-//import org.springframework.http.MediaType;
-//import org.springframework.test.context.ActiveProfiles;
-//import org.springframework.test.web.servlet.MockMvc;
-//import org.springframework.test.web.servlet.MvcResult;
-//
-//@SpringBootTest
-//@AutoConfigureMockMvc
-//@ActiveProfiles("test")
-//class OrganizationProjectRepoIntegrationTest {
-//
-//        private static final String TEST_ACCESS_TOKEN = "test-token";
-//
-//    @Autowired
-//    private MockMvc mockMvc;
-//
-//    @Autowired
-//    private ObjectMapper objectMapper;
-//
-//    @Autowired
-//    private UserRepository userRepository;
-//
-//    @Autowired
-//    private OrganizationRepository organizationRepository;
-//
-//    @Autowired
-//    private ProjectRepository projectRepository;
-//
-//    @Autowired
-//    private ProjectMemberRepository projectMemberRepository;
-//
-//    @Autowired
-//    private RepoRepository repoRepository;
-//
-//    @Autowired
-//    private ProjectRepoRepository projectRepoRepository;
-//
-//    @BeforeEach
-//    void cleanDatabase() {
-//        projectRepoRepository.deleteAll();
-//        projectMemberRepository.deleteAll();
-//        projectRepository.deleteAll();
-//        repoRepository.deleteAll();
-//        organizationRepository.deleteAll();
-//        userRepository.deleteAll();
-//    }
-//
-//    // ─────────────────────────────────────────────
-//    // ORGANIZATION TESTS
-//    // ─────────────────────────────────────────────
-//
-//    @Test
-//    @DisplayName("ORG-01: Create organization and verify response fields")
-//    void shouldCreateOrganizationAndVerifyFields() throws Exception {
-//        String token = registerAndLogin("owner", "password");
-//
-//        mockMvc.perform(post("/organizations")
-//                        .header("Authorization", "Bearer " + token)
-//                        .contentType(MediaType.APPLICATION_JSON)
-//                        .content(objectMapper.writeValueAsString(
-//                                CreateOrganizationRequest.builder()
-//                                        .name("Acme Org")
-//                                        .description("Primary org")
-//                                        .build())))
-//                .andExpect(status().isCreated())
-//                .andExpect(jsonPath("$.id").exists())
-//                .andExpect(jsonPath("$.name").value("Acme Org"))
-//                .andExpect(jsonPath("$.description").value("Primary org"))
-//                .andExpect(jsonPath("$.memberCount").value(0))
-//                .andExpect(jsonPath("$.createdBy").exists())
-//                .andExpect(jsonPath("$.createdAt").exists())
-//                .andExpect(jsonPath("$.updatedAt").exists());
-//    }
-//
-//    @Test
-//    @DisplayName("ORG-02: Create organization without description succeeds")
-//    void shouldCreateOrganizationWithoutDescription() throws Exception {
-//        String token = registerAndLogin("owner", "password");
-//
-//        mockMvc.perform(post("/organizations")
-//                        .header("Authorization", "Bearer " + token)
-//                        .contentType(MediaType.APPLICATION_JSON)
-//                        .content(objectMapper.writeValueAsString(
-//                                CreateOrganizationRequest.builder()
-//                                        .name("No Desc Org")
-//                                        .build())))
-//                .andExpect(status().isCreated())
-//                .andExpect(jsonPath("$.name").value("No Desc Org"));
-//    }
-//
-//    @Test
-//    @DisplayName("ORG-03: Create organization with missing name returns 400")
-//    void shouldRejectOrganizationWithMissingName() throws Exception {
-//        String token = registerAndLogin("owner", "password");
-//
-//        mockMvc.perform(post("/organizations")
-//                        .header("Authorization", "Bearer " + token)
-//                        .contentType(MediaType.APPLICATION_JSON)
-//                        .content("{\"description\": \"no name\"}"))
-//                .andExpect(status().isBadRequest());
-//    }
-//
-//    @Test
-//    @DisplayName("ORG-04: BVA - Organization name min boundary (3 chars) accepted")
-//    void shouldAcceptOrganizationNameMinBoundary() throws Exception {
-//        String token = registerAndLogin("owner", "password");
-//
-//        mockMvc.perform(post("/organizations")
-//                        .header("Authorization", "Bearer " + token)
-//                        .contentType(MediaType.APPLICATION_JSON)
-//                        .content(objectMapper.writeValueAsString(
-//                                CreateOrganizationRequest.builder()
-//                                        .name("abc")
-//                                        .build())))
-//                .andExpect(status().isCreated());
-//    }
-//
-//    @Test
-//    @DisplayName("ORG-05: BVA - Organization name max boundary (100 chars) accepted")
-//    void shouldAcceptOrganizationNameMaxBoundary() throws Exception {
-//        String token = registerAndLogin("owner", "password");
-//
-//        mockMvc.perform(post("/organizations")
-//                        .header("Authorization", "Bearer " + token)
-//                        .contentType(MediaType.APPLICATION_JSON)
-//                        .content(objectMapper.writeValueAsString(
-//                                CreateOrganizationRequest.builder()
-//                                        .name("a".repeat(100))
-//                                        .build())))
-//                .andExpect(status().isCreated());
-//    }
-//
-//    @Test
-//    @DisplayName("ORG-06: BVA - Organization name below min (2 chars) rejected")
-//    void shouldRejectOrganizationNameBelowMin() throws Exception {
-//        String token = registerAndLogin("owner", "password");
-//
-//        mockMvc.perform(post("/organizations")
-//                        .header("Authorization", "Bearer " + token)
-//                        .contentType(MediaType.APPLICATION_JSON)
-//                        .content(objectMapper.writeValueAsString(
-//                                CreateOrganizationRequest.builder()
-//                                        .name("ab")
-//                                        .build())))
-//                .andExpect(status().isBadRequest());
-//    }
-//
-//    @Test
-//    @DisplayName("ORG-07: BVA - Organization name above max (101 chars) rejected")
-//    void shouldRejectOrganizationNameAboveMax() throws Exception {
-//        String token = registerAndLogin("owner", "password");
-//
-//        mockMvc.perform(post("/organizations")
-//                        .header("Authorization", "Bearer " + token)
-//                        .contentType(MediaType.APPLICATION_JSON)
-//                        .content(objectMapper.writeValueAsString(
-//                                CreateOrganizationRequest.builder()
-//                                        .name("a".repeat(101))
-//                                        .build())))
-//                .andExpect(status().isBadRequest());
-//    }
-//
-//    @Test
-//    @DisplayName("ORG-08: BVA - Organization description above max (1001 chars) rejected")
-//    void shouldRejectOrganizationDescriptionAboveMax() throws Exception {
-//        String token = registerAndLogin("owner", "password");
-//
-//        mockMvc.perform(post("/organizations")
-//                        .header("Authorization", "Bearer " + token)
-//                        .contentType(MediaType.APPLICATION_JSON)
-//                        .content(objectMapper.writeValueAsString(
-//                                CreateOrganizationRequest.builder()
-//                                        .name("Valid Org")
-//                                        .description("a".repeat(1001))
-//                                        .build())))
-//                .andExpect(status().isBadRequest());
-//    }
-//
-//    @Test
-//    @DisplayName("ORG-09: List organizations returns only orgs the user belongs to (via project membership)")
-//    void shouldListOnlyMyOrganizations() throws Exception {
-//        String ownerToken = registerAndLogin("owner", "password");
-//        String otherToken = registerAndLogin("other", "password");
-//
-//        UUID myOrgId = createOrganization(ownerToken, "My Org", null);
-//        createOrganization(otherToken, "Other Org", null);
-//
-//        // Create a project so the owner has a project membership (which derives org membership)
-//        createProject(ownerToken, myOrgId, "My Project", null, false);
-//
-//        mockMvc.perform(get("/organizations")
-//                        .header("Authorization", "Bearer " + ownerToken))
-//                .andExpect(status().isOk())
-//                .andExpect(jsonPath("$.length()").value(1))
-//                .andExpect(jsonPath("$[0].name").value("My Org"));
-//    }
-//
-//    @Test
-//    @DisplayName("ORG-10: List organizations returns empty list when user has none")
-//    void shouldReturnEmptyListWhenNoOrganizations() throws Exception {
-//        String token = registerAndLogin("loner", "password");
-//
-//        mockMvc.perform(get("/organizations")
-//                        .header("Authorization", "Bearer " + token))
-//                .andExpect(status().isOk())
-//                .andExpect(jsonPath("$.length()").value(0));
-//    }
-//
-//    @Test
-//    @DisplayName("ORG-11: Get organization by ID returns correct fields")
-//    void shouldGetOrganizationById() throws Exception {
-//        String token = registerAndLogin("owner", "password");
-//        UUID orgId = createOrganization(token, "Get Org", "desc");
-//
-//        mockMvc.perform(get("/organizations/{id}", orgId)
-//                        .header("Authorization", "Bearer " + token))
-//                .andExpect(status().isOk())
-//                .andExpect(jsonPath("$.id").value(orgId.toString()))
-//                .andExpect(jsonPath("$.name").value("Get Org"))
-//                .andExpect(jsonPath("$.description").value("desc"))
-//                .andExpect(jsonPath("$.memberCount").value(0))
-//                .andExpect(jsonPath("$.createdBy").exists());
-//    }
-//
-//    @Test
-//    @DisplayName("ORG-12: Get organization that does not exist returns 404")
-//    void shouldReturn404ForNonExistentOrganization() throws Exception {
-//        String token = registerAndLogin("owner", "password");
-//
-//        mockMvc.perform(get("/organizations/{id}", UUID.randomUUID())
-//                        .header("Authorization", "Bearer " + token))
-//                .andExpect(status().isNotFound());
-//    }
-//
-//    @Test
-//    @DisplayName("ORG-13: Update organization name and description")
-//    void shouldUpdateOrganization() throws Exception {
-//        String token = registerAndLogin("owner", "password");
-//        UUID orgId = createOrganization(token, "Old Name", "old desc");
-//
-//        mockMvc.perform(patch("/organizations/{id}", orgId)
-//                        .header("Authorization", "Bearer " + token)
-//                        .contentType(MediaType.APPLICATION_JSON)
-//                        .content(objectMapper.writeValueAsString(
-//                                UpdateOrganizationRequest.builder()
-//                                        .name("New Name")
-//                                        .description("new desc")
-//                                        .build())))
-//                .andExpect(status().isOk())
-//                .andExpect(jsonPath("$.name").value("New Name"))
-//                .andExpect(jsonPath("$.description").value("new desc"));
-//    }
-//
-//    @Test
-//    @DisplayName("ORG-14: Update organization with only name (partial PATCH)")
-//    void shouldUpdateOrganizationPartially() throws Exception {
-//        String token = registerAndLogin("owner", "password");
-//        UUID orgId = createOrganization(token, "Old Name", "keep this desc");
-//
-//        mockMvc.perform(patch("/organizations/{id}", orgId)
-//                        .header("Authorization", "Bearer " + token)
-//                        .contentType(MediaType.APPLICATION_JSON)
-//                        .content(objectMapper.writeValueAsString(
-//                                UpdateOrganizationRequest.builder()
-//                                        .name("New Name Only")
-//                                        .build())))
-//                .andExpect(status().isOk())
-//                .andExpect(jsonPath("$.name").value("New Name Only"))
-//                .andExpect(jsonPath("$.description").value("keep this desc"));
-//    }
-//
-//    @Test
-//    @DisplayName("ORG-15: Update organization with invalid name returns 400")
-//    void shouldRejectUpdateWithInvalidName() throws Exception {
-//        String token = registerAndLogin("owner", "password");
-//        UUID orgId = createOrganization(token, "Valid Org", null);
-//
-//        mockMvc.perform(patch("/organizations/{id}", orgId)
-//                        .header("Authorization", "Bearer " + token)
-//                        .contentType(MediaType.APPLICATION_JSON)
-//                        .content(objectMapper.writeValueAsString(
-//                                UpdateOrganizationRequest.builder()
-//                                        .name("ab")
-//                                        .build())))
-//                .andExpect(status().isBadRequest());
-//    }
-//
-//    @Test
-//    @DisplayName("ORG-16: Delete organization with correct name confirmation succeeds")
-//    void shouldDeleteOrganizationWithCorrectConfirmation() throws Exception {
-//        String token = registerAndLogin("owner", "password");
-//        UUID orgId = createOrganization(token, "Bye Org", null);
-//
-//        mockMvc.perform(post("/organizations/{id}/delete", orgId)
-//                        .header("Authorization", "Bearer " + token)
-//                        .contentType(MediaType.APPLICATION_JSON)
-//                        .content(objectMapper.writeValueAsString(
-//                                DeleteOrganizationRequest.builder()
-//                                        .confirmOrganizationName("Bye Org")
-//                                        .reason("done")
-//                                        .build())))
-//                .andExpect(status().isNoContent());
-//
-//        mockMvc.perform(get("/organizations/{id}", orgId)
-//                        .header("Authorization", "Bearer " + token))
-//                .andExpect(status().isNotFound());
-//    }
-//
-//    @Test
-//    @DisplayName("ORG-17: Delete organization with wrong name confirmation returns 400")
-//    void shouldRejectDeleteWithWrongNameConfirmation() throws Exception {
-//        String token = registerAndLogin("owner", "password");
-//        UUID orgId = createOrganization(token, "Real Org", null);
-//
-//        mockMvc.perform(post("/organizations/{id}/delete", orgId)
-//                        .header("Authorization", "Bearer " + token)
-//                        .contentType(MediaType.APPLICATION_JSON)
-//                        .content(objectMapper.writeValueAsString(
-//                                DeleteOrganizationRequest.builder()
-//                                        .confirmOrganizationName("Wrong Name")
-//                                        .build())))
-//                .andExpect(status().isBadRequest());
-//    }
-//
-//    @Test
-//    @DisplayName("ORG-18: Delete organization that does not exist returns 404")
-//    void shouldReturn404WhenDeletingNonExistentOrganization() throws Exception {
-//        String token = registerAndLogin("owner", "password");
-//
-//        mockMvc.perform(post("/organizations/{id}/delete", UUID.randomUUID())
-//                        .header("Authorization", "Bearer " + token)
-//                        .contentType(MediaType.APPLICATION_JSON)
-//                        .content(objectMapper.writeValueAsString(
-//                                DeleteOrganizationRequest.builder()
-//                                        .confirmOrganizationName("anything")
-//                                        .build())))
-//                .andExpect(status().isNotFound());
-//    }
-//
-//    @Test
-//    @DisplayName("ORG-19: Delete organization cascades and deletes its projects")
-//    void shouldCascadeDeleteProjectsOnOrgDelete() throws Exception {
-//        String token = registerAndLogin("owner", "password");
-//        UUID orgId = createOrganization(token, "Cascade Org", null);
-//        UUID projectId = createProject(token, orgId, "Child Project", null, false);
-//
-//        mockMvc.perform(post("/organizations/{id}/delete", orgId)
-//                        .header("Authorization", "Bearer " + token)
-//                        .contentType(MediaType.APPLICATION_JSON)
-//                        .content(objectMapper.writeValueAsString(
-//                                DeleteOrganizationRequest.builder()
-//                                        .confirmOrganizationName("Cascade Org")
-//                                        .build())))
-//                .andExpect(status().isNoContent());
-//
-//        mockMvc.perform(get("/projects/{projectId}", projectId)
-//                        .header("Authorization", "Bearer " + token))
-//                .andExpect(status().isNotFound());
-//    }
-//
-//    @Test
-//    @DisplayName("ORG-20: Unauthenticated request to organizations returns 403")
-//    void shouldRejectUnauthenticatedOrganizationAccess() throws Exception {
-//        mockMvc.perform(get("/organizations"))
-//                .andExpect(status().isForbidden());
-//    }
-//
-//    // ─────────────────────────────────────────────
-//    // PROJECT TESTS
-//    // ─────────────────────────────────────────────
-//
-//    @Test
-//    @DisplayName("PROJ-01: Create project and verify response fields")
-//    void shouldCreateProjectAndVerifyFields() throws Exception {
-//        String token = registerAndLogin("owner", "password");
-//        UUID orgId = createOrganization(token, "Org", null);
-//
-//        mockMvc.perform(post("/organizations/{orgId}/projects", orgId)
-//                        .header("Authorization", "Bearer " + token)
-//                        .contentType(MediaType.APPLICATION_JSON)
-//                        .content(objectMapper.writeValueAsString(
-//                                CreateProjectRequest.builder()
-//                                        .name("Alpha Project")
-//                                        .description("Initial project")
-//                                        .isPublic(false)
-//                                        .build())))
-//                .andExpect(status().isCreated())
-//                .andExpect(jsonPath("$.id").exists())
-//                .andExpect(jsonPath("$.organizationId").value(orgId.toString()))
-//                .andExpect(jsonPath("$.name").value("Alpha Project"))
-//                .andExpect(jsonPath("$.description").value("Initial project"))
-//                .andExpect(jsonPath("$.active").value(true))
-//                .andExpect(jsonPath("$.isPublic").value(false))
-//                .andExpect(jsonPath("$.createdBy").exists())
-//                .andExpect(jsonPath("$.createdAt").exists());
-//    }
-//
-//    @Test
-//    @DisplayName("PROJ-02: Create project without description succeeds")
-//    void shouldCreateProjectWithoutDescription() throws Exception {
-//        String token = registerAndLogin("owner", "password");
-//        UUID orgId = createOrganization(token, "Org", null);
-//
-//        mockMvc.perform(post("/organizations/{orgId}/projects", orgId)
-//                        .header("Authorization", "Bearer " + token)
-//                        .contentType(MediaType.APPLICATION_JSON)
-//                        .content(objectMapper.writeValueAsString(
-//                                CreateProjectRequest.builder()
-//                                        .name("No Desc Project")
-//                                        .build())))
-//                .andExpect(status().isCreated());
-//    }
-//
-//    @Test
-//    @DisplayName("PROJ-03: Create public project")
-//    void shouldCreatePublicProject() throws Exception {
-//        String token = registerAndLogin("owner", "password");
-//        UUID orgId = createOrganization(token, "Org", null);
-//
-//        mockMvc.perform(post("/organizations/{orgId}/projects", orgId)
-//                        .header("Authorization", "Bearer " + token)
-//                        .contentType(MediaType.APPLICATION_JSON)
-//                        .content(objectMapper.writeValueAsString(
-//                                CreateProjectRequest.builder()
-//                                        .name("Public Project")
-//                                        .isPublic(true)
-//                                        .build())))
-//                .andExpect(status().isCreated())
-//                .andExpect(jsonPath("$.isPublic").value(true));
-//    }
-//
-//    @Test
-//    @DisplayName("PROJ-04: Create project with missing name returns 400")
-//    void shouldRejectProjectWithMissingName() throws Exception {
-//        String token = registerAndLogin("owner", "password");
-//        UUID orgId = createOrganization(token, "Org", null);
-//
-//        mockMvc.perform(post("/organizations/{orgId}/projects", orgId)
-//                        .header("Authorization", "Bearer " + token)
-//                        .contentType(MediaType.APPLICATION_JSON)
-//                        .content("{\"description\": \"no name\"}"))
-//                .andExpect(status().isBadRequest());
-//    }
-//
-//    @Test
-//    @DisplayName("PROJ-05: BVA - Project name min boundary (3 chars) accepted")
-//    void shouldAcceptProjectNameMinBoundary() throws Exception {
-//        String token = registerAndLogin("owner", "password");
-//        UUID orgId = createOrganization(token, "Org", null);
-//
-//        mockMvc.perform(post("/organizations/{orgId}/projects", orgId)
-//                        .header("Authorization", "Bearer " + token)
-//                        .contentType(MediaType.APPLICATION_JSON)
-//                        .content(objectMapper.writeValueAsString(
-//                                CreateProjectRequest.builder()
-//                                        .name("abc")
-//                                        .build())))
-//                .andExpect(status().isCreated());
-//    }
-//
-//    @Test
-//    @DisplayName("PROJ-06: BVA - Project name max boundary (100 chars) accepted")
-//    void shouldAcceptProjectNameMaxBoundary() throws Exception {
-//        String token = registerAndLogin("owner", "password");
-//        UUID orgId = createOrganization(token, "Org", null);
-//
-//        mockMvc.perform(post("/organizations/{orgId}/projects", orgId)
-//                        .header("Authorization", "Bearer " + token)
-//                        .contentType(MediaType.APPLICATION_JSON)
-//                        .content(objectMapper.writeValueAsString(
-//                                CreateProjectRequest.builder()
-//                                        .name("a".repeat(100))
-//                                        .build())))
-//                .andExpect(status().isCreated());
-//    }
-//
-//    @Test
-//    @DisplayName("PROJ-07: BVA - Project name below min (2 chars) rejected")
-//    void shouldRejectProjectNameBelowMin() throws Exception {
-//        String token = registerAndLogin("owner", "password");
-//        UUID orgId = createOrganization(token, "Org", null);
-//
-//        mockMvc.perform(post("/organizations/{orgId}/projects", orgId)
-//                        .header("Authorization", "Bearer " + token)
-//                        .contentType(MediaType.APPLICATION_JSON)
-//                        .content(objectMapper.writeValueAsString(
-//                                CreateProjectRequest.builder()
-//                                        .name("ab")
-//                                        .build())))
-//                .andExpect(status().isBadRequest());
-//    }
-//
-//    @Test
-//    @DisplayName("PROJ-08: BVA - Project name above max (101 chars) rejected")
-//    void shouldRejectProjectNameAboveMax() throws Exception {
-//        String token = registerAndLogin("owner", "password");
-//        UUID orgId = createOrganization(token, "Org", null);
-//
-//        mockMvc.perform(post("/organizations/{orgId}/projects", orgId)
-//                        .header("Authorization", "Bearer " + token)
-//                        .contentType(MediaType.APPLICATION_JSON)
-//                        .content(objectMapper.writeValueAsString(
-//                                CreateProjectRequest.builder()
-//                                        .name("a".repeat(101))
-//                                        .build())))
-//                .andExpect(status().isBadRequest());
-//    }
-//
-//    @Test
-//    @DisplayName("PROJ-09: List projects in organization")
-//    void shouldListProjectsInOrganization() throws Exception {
-//        String token = registerAndLogin("owner", "password");
-//        UUID orgId = createOrganization(token, "Org", null);
-//
-//        createProject(token, orgId, "Project One", null, false);
-//        createProject(token, orgId, "Project Two", null, false);
-//
-//        mockMvc.perform(get("/organizations/{orgId}/projects", orgId)
-//                        .header("Authorization", "Bearer " + token))
-//                .andExpect(status().isOk())
-//                .andExpect(jsonPath("$.length()").value(2));
-//    }
-//
-//    @Test
-//    @DisplayName("PROJ-10: List projects returns empty list when org has none")
-//    void shouldReturnEmptyListWhenNoProjects() throws Exception {
-//        String token = registerAndLogin("owner", "password");
-//        UUID orgId = createOrganization(token, "Org", null);
-//
-//        mockMvc.perform(get("/organizations/{orgId}/projects", orgId)
-//                        .header("Authorization", "Bearer " + token))
-//                .andExpect(status().isOk())
-//                .andExpect(jsonPath("$.length()").value(0));
-//    }
-//
-//    @Test
-//    @DisplayName("PROJ-11: Get project by ID returns correct fields")
-//    void shouldGetProjectById() throws Exception {
-//        String token = registerAndLogin("owner", "password");
-//        UUID orgId = createOrganization(token, "Org", null);
-//        UUID projectId = createProject(token, orgId, "My Project", "desc", false);
-//
-//        mockMvc.perform(get("/projects/{projectId}", projectId)
-//                        .header("Authorization", "Bearer " + token))
-//                .andExpect(status().isOk())
-//                .andExpect(jsonPath("$.id").value(projectId.toString()))
-//                .andExpect(jsonPath("$.name").value("My Project"))
-//                .andExpect(jsonPath("$.active").value(true))
-//                .andExpect(jsonPath("$.isPublic").value(false))
-//                .andExpect(jsonPath("$.members").isArray());
-//    }
-//
-//    @Test
-//    @DisplayName("PROJ-12: Get project that does not exist returns 404")
-//    void shouldReturn404ForNonExistentProject() throws Exception {
-//        String token = registerAndLogin("owner", "password");
-//
-//        mockMvc.perform(get("/projects/{projectId}", UUID.randomUUID())
-//                        .header("Authorization", "Bearer " + token))
-//                .andExpect(status().isNotFound());
-//    }
-//
-//    @Test
-//    @DisplayName("PROJ-13: Update project name, description, active status and isPublic")
-//    void shouldUpdateProject() throws Exception {
-//        String token = registerAndLogin("owner", "password");
-//        UUID orgId = createOrganization(token, "Org", null);
-//        UUID projectId = createProject(token, orgId, "Old Name", "old desc", false);
-//
-//        mockMvc.perform(patch("/projects/{projectId}", projectId)
-//                        .header("Authorization", "Bearer " + token)
-//                        .contentType(MediaType.APPLICATION_JSON)
-//                        .content(objectMapper.writeValueAsString(
-//                                UpdateProjectRequest.builder()
-//                                        .name("New Name")
-//                                        .description("new desc")
-//                                        .active(false)
-//                                        .isPublic(true)
-//                                        .build())))
-//                .andExpect(status().isOk())
-//                .andExpect(jsonPath("$.name").value("New Name"))
-//                .andExpect(jsonPath("$.description").value("new desc"))
-//                .andExpect(jsonPath("$.active").value(false))
-//                .andExpect(jsonPath("$.isPublic").value(true));
-//    }
-//
-//    @Test
-//    @DisplayName("PROJ-14: Update project with partial fields (PATCH semantics)")
-//    void shouldUpdateProjectPartially() throws Exception {
-//        String token = registerAndLogin("owner", "password");
-//        UUID orgId = createOrganization(token, "Org", null);
-//        UUID projectId = createProject(token, orgId, "Original", "keep desc", false);
-//
-//        mockMvc.perform(patch("/projects/{projectId}", projectId)
-//                        .header("Authorization", "Bearer " + token)
-//                        .contentType(MediaType.APPLICATION_JSON)
-//                        .content(objectMapper.writeValueAsString(
-//                                UpdateProjectRequest.builder()
-//                                        .name("Updated Name Only")
-//                                        .build())))
-//                .andExpect(status().isOk())
-//                .andExpect(jsonPath("$.name").value("Updated Name Only"))
-//                .andExpect(jsonPath("$.description").value("keep desc"))
-//                .andExpect(jsonPath("$.active").value(true));
-//    }
-//
-//    @Test
-//    @DisplayName("PROJ-15: Delete project with correct name confirmation succeeds")
-//    void shouldDeleteProjectWithCorrectConfirmation() throws Exception {
-//        String token = registerAndLogin("owner", "password");
-//        UUID orgId = createOrganization(token, "Org", null);
-//        UUID projectId = createProject(token, orgId, "Bye Project", null, false);
-//
-//        mockMvc.perform(post("/projects/{projectId}/delete", projectId)
-//                        .header("Authorization", "Bearer " + token)
-//                        .contentType(MediaType.APPLICATION_JSON)
-//                        .content(objectMapper.writeValueAsString(
-//                                DeleteProjectRequest.builder()
-//                                        .confirmProjectName("Bye Project")
-//                                        .reason("cleanup")
-//                                        .build())))
-//                .andExpect(status().isNoContent());
-//
-//        mockMvc.perform(get("/projects/{projectId}", projectId)
-//                        .header("Authorization", "Bearer " + token))
-//                .andExpect(status().isNotFound());
-//    }
-//
-//    @Test
-//    @DisplayName("PROJ-16: Delete project with wrong name confirmation returns 400")
-//    void shouldRejectDeleteProjectWithWrongName() throws Exception {
-//        String token = registerAndLogin("owner", "password");
-//        UUID orgId = createOrganization(token, "Org", null);
-//        UUID projectId = createProject(token, orgId, "Real Project", null, false);
-//
-//        mockMvc.perform(post("/projects/{projectId}/delete", projectId)
-//                        .header("Authorization", "Bearer " + token)
-//                        .contentType(MediaType.APPLICATION_JSON)
-//                        .content(objectMapper.writeValueAsString(
-//                                DeleteProjectRequest.builder()
-//                                        .confirmProjectName("Wrong Name")
-//                                        .build())))
-//                .andExpect(status().isBadRequest());
-//    }
-//
-//    @Test
-//    @DisplayName("PROJ-17: Delete project that does not exist returns 404")
-//    void shouldReturn404WhenDeletingNonExistentProject() throws Exception {
-//        String token = registerAndLogin("owner", "password");
-//
-//        mockMvc.perform(post("/projects/{projectId}/delete", UUID.randomUUID())
-//                        .header("Authorization", "Bearer " + token)
-//                        .contentType(MediaType.APPLICATION_JSON)
-//                        .content(objectMapper.writeValueAsString(
-//                                DeleteProjectRequest.builder()
-//                                        .confirmProjectName("anything")
-//                                        .build())))
-//                .andExpect(status().isNotFound());
-//    }
-//
-//    @Test
-//    @DisplayName("PROJ-18: Create project under non-existent organization returns 404")
-//    void shouldReturn404WhenCreatingProjectUnderNonExistentOrg() throws Exception {
-//        String token = registerAndLogin("owner", "password");
-//
-//        mockMvc.perform(post("/organizations/{orgId}/projects", UUID.randomUUID())
-//                        .header("Authorization", "Bearer " + token)
-//                        .contentType(MediaType.APPLICATION_JSON)
-//                        .content(objectMapper.writeValueAsString(
-//                                CreateProjectRequest.builder()
-//                                        .name("Ghost Project")
-//                                        .build())))
-//                .andExpect(status().isNotFound());
-//    }
-//
-//    // ─────────────────────────────────────────────
-//    // PROJECT MEMBER TESTS
-//    // ─────────────────────────────────────────────
-//
-//    @Test
-//    @DisplayName("PMEM-01: Set project member succeeds and returns membership")
-//        // ⚠️ REVIEW LATER: uses ProjectRole.CONTRIBUTOR and OrgRole.DEVELOPER — revisit once roles are finalised
-//    void shouldSetProjectMember() throws Exception {
-//        String ownerToken = registerAndLogin("owner", "password");
-//        registerAndLogin("dev", "password");
-//
-//        UUID orgId = createOrganization(ownerToken, "Org", null);
-//        UUID projectId = createProject(ownerToken, orgId, "Project", null, false);
-//
-//        String devEmail = getEmailForUser("dev");
-//        addOrgMember(ownerToken, orgId, devEmail, OrgRole.DEVELOPER);
-//        UUID devUserId = getMemberUserId(ownerToken, orgId, devEmail);
-//
-//        mockMvc.perform(put("/projects/{projectId}/members/{userId}", projectId, devUserId)
-//                        .header("Authorization", "Bearer " + ownerToken)
-//                        .contentType(MediaType.APPLICATION_JSON)
-//                        .content(objectMapper.writeValueAsString(
-//                                SetProjectMemberRequest.builder()
-//                                        .projectRole(ProjectRole.CONTRIBUTOR)
-//                                        .build())))
-//                .andExpect(status().isOk())
-//                .andExpect(jsonPath("$.memberId").exists())
-//                .andExpect(jsonPath("$.projectId").value(projectId.toString()))
-//                .andExpect(jsonPath("$.userId").value(devUserId.toString()))
-//                .andExpect(jsonPath("$.projectRole").value("CONTRIBUTOR"));
-//    }
-//
-//    @Test
-//    @DisplayName("PMEM-02: Update existing project member role (idempotent PUT)")
-//        // ⚠️ REVIEW LATER: upgrades CONTRIBUTOR to MAINTAINER — revisit once roles are finalised TODO
-//    void shouldUpdateProjectMemberRole() throws Exception {
-//        String ownerToken = registerAndLogin("owner", "password");
-//        registerAndLogin("dev", "password");
-//
-//        UUID orgId = createOrganization(ownerToken, "Org", null);
-//        UUID projectId = createProject(ownerToken, orgId, "Project", null, false);
-//
-//        String devEmail = getEmailForUser("dev");
-//        addOrgMember(ownerToken, orgId, devEmail, OrgRole.DEVELOPER);
-//        UUID devUserId = getMemberUserId(ownerToken, orgId, devEmail);
-//
-//        setProjectMember(ownerToken, projectId, devUserId, ProjectRole.CONTRIBUTOR);
-//
-//        mockMvc.perform(put("/projects/{projectId}/members/{userId}", projectId, devUserId)
-//                        .header("Authorization", "Bearer " + ownerToken)
-//                        .contentType(MediaType.APPLICATION_JSON)
-//                        .content(objectMapper.writeValueAsString(
-//                                SetProjectMemberRequest.builder()
-//                                        .projectRole(ProjectRole.ADMIN)
-//                                        .build())))
-//                .andExpect(status().isOk())
-//                .andExpect(jsonPath("$.projectRole").value("MAINTAINER"));
-//    }
-//
-//    @Test
-//    @DisplayName("PMEM-03: List project members returns all members")
-//        // ⚠️ REVIEW LATER: assigns CONTRIBUTOR and VIEWER roles — revisit once roles are finalised
-//    void shouldListProjectMembers() throws Exception {
-//        String ownerToken = registerAndLogin("owner", "password");
-//        registerAndLogin("dev1", "password");
-//        registerAndLogin("dev2", "password");
-//
-//        UUID orgId = createOrganization(ownerToken, "Org", null);
-//        UUID projectId = createProject(ownerToken, orgId, "Project", null, false);
-//
-//        String dev1Email = getEmailForUser("dev1");
-//        String dev2Email = getEmailForUser("dev2");
-//        addOrgMember(ownerToken, orgId, dev1Email, OrgRole.DEVELOPER);
-//        addOrgMember(ownerToken, orgId, dev2Email, OrgRole.DEVELOPER);
-//
-//        UUID dev1UserId = getMemberUserId(ownerToken, orgId, dev1Email);
-//        UUID dev2UserId = getMemberUserId(ownerToken, orgId, dev2Email);
-//
-//        setProjectMember(ownerToken, projectId, dev1UserId, ProjectRole.CONTRIBUTOR);
-//        setProjectMember(ownerToken, projectId, dev2UserId, ProjectRole.VIEWER);
-//
-//        mockMvc.perform(get("/projects/{projectId}/members", projectId)
-//                        .header("Authorization", "Bearer " + ownerToken))
-//                .andExpect(status().isOk())
-//                .andExpect(jsonPath("$.length()").value(2));
-//    }
-//
-//    @Test
-//    @DisplayName("PMEM-04: Remove project member succeeds")
-//        // ⚠️ REVIEW LATER: removes a CONTRIBUTOR — revisit once roles are finalised
-//    void shouldRemoveProjectMember() throws Exception {
-//        String ownerToken = registerAndLogin("owner", "password");
-//        registerAndLogin("dev", "password");
-//
-//        UUID orgId = createOrganization(ownerToken, "Org", null);
-//        UUID projectId = createProject(ownerToken, orgId, "Project", null, false);
-//
-//        String devEmail = getEmailForUser("dev");
-//        addOrgMember(ownerToken, orgId, devEmail, OrgRole.DEVELOPER);
-//        UUID devUserId = getMemberUserId(ownerToken, orgId, devEmail);
-//        setProjectMember(ownerToken, projectId, devUserId, ProjectRole.CONTRIBUTOR);
-//
-//        mockMvc.perform(delete("/projects/{projectId}/members/{userId}", projectId, devUserId)
-//                        .header("Authorization", "Bearer " + ownerToken))
-//                .andExpect(status().isNoContent());
-//
-//        mockMvc.perform(get("/projects/{projectId}/members", projectId)
-//                        .header("Authorization", "Bearer " + ownerToken))
-//                .andExpect(status().isOk())
-//                .andExpect(jsonPath("$.length()").value(0));
-//    }
-//
-//    @Test
-//    @DisplayName("PMEM-05: Remove project member that does not exist returns 404")
-//    void shouldReturn404WhenRemovingNonExistentProjectMember() throws Exception {
-//        String ownerToken = registerAndLogin("owner", "password");
-//        UUID orgId = createOrganization(ownerToken, "Org", null);
-//        UUID projectId = createProject(ownerToken, orgId, "Project", null, false);
-//
-//        mockMvc.perform(delete("/projects/{projectId}/members/{userId}", projectId, UUID.randomUUID())
-//                        .header("Authorization", "Bearer " + ownerToken))
-//                .andExpect(status().isNotFound());
-//    }
-//
-//    @Test
-//    @DisplayName("PMEM-06: Set project member with missing role returns 400")
-//    void shouldRejectSetProjectMemberWithMissingRole() throws Exception {
-//        String ownerToken = registerAndLogin("owner", "password");
-//        UUID orgId = createOrganization(ownerToken, "Org", null);
-//        UUID projectId = createProject(ownerToken, orgId, "Project", null, false);
-//
-//        mockMvc.perform(put("/projects/{projectId}/members/{userId}", projectId, UUID.randomUUID())
-//                        .header("Authorization", "Bearer " + ownerToken)
-//                        .contentType(MediaType.APPLICATION_JSON)
-//                        .content("{}"))
-//                .andExpect(status().isBadRequest());
-//    }
-//
-//    // ─────────────────────────────────────────────
-//    // REPO TESTS
-//    // ─────────────────────────────────────────────
-//
-//    @Test
-//    @DisplayName("REPO-01: Link new repo to project and verify response fields")
-//    void shouldLinkNewRepoToProject() throws Exception {
-//        String token = registerAndLogin("owner", "password");
-//        UUID orgId = createOrganization(token, "Org", null);
-//        UUID projectId = createProject(token, orgId, "Project", null, false);
-//
-//        mockMvc.perform(post("/projects/{projectId}/repos", projectId)
-//                        .header("Authorization", "Bearer " + token)
-//                        .contentType(MediaType.APPLICATION_JSON)
-//                        .content(objectMapper.writeValueAsString(
-//                                ConnectRepoRequest.builder()
-//                                        .provider(RepoProvider.GITHUB)
-//                                        .repositoryUrl(repoUrl(RepoProvider.GITHUB, "octo/repo"))
-//                                        .accessToken(TEST_ACCESS_TOKEN)
-//                                        .defaultBranch("main")
-//                                        .build())))
-//                .andExpect(status().isCreated())
-//                .andExpect(jsonPath("$.repositoryId").exists())
-//                .andExpect(jsonPath("$.name").exists())
-//                .andExpect(jsonPath("$.provider").value("GITHUB"))
-//                .andExpect(jsonPath("$.webhookUrl").exists())
-//                .andExpect(jsonPath("$.webhookSecret").exists())
-//                .andExpect(jsonPath("$.status").exists())
-//                .andExpect(jsonPath("$.createdAt").exists());
-//    }
-//
-//    @Test
-//    @DisplayName("REPO-02: Link existing repo (same provider + fullName) to second project reuses repo entity")
-//    void shouldReuseSameRepoWhenLinkedToSecondProject() throws Exception {
-//        String token = registerAndLogin("owner", "password");
-//        UUID orgId = createOrganization(token, "Org", null);
-//        UUID projectOneId = createProject(token, orgId, "Project One", null, false);
-//        UUID projectTwoId = createProject(token, orgId, "Project Two", null, false);
-//
-//        UUID repoId = linkRepo(token, projectOneId, RepoProvider.GITHUB, "shared/repo", "main");
-//
-//        MvcResult result = mockMvc.perform(post("/projects/{projectId}/repos", projectTwoId)
-//                        .header("Authorization", "Bearer " + token)
-//                        .contentType(MediaType.APPLICATION_JSON)
-//                        .content(objectMapper.writeValueAsString(
-//                                ConnectRepoRequest.builder()
-//                                        .provider(RepoProvider.GITHUB)
-//                                        .repositoryUrl(repoUrl(RepoProvider.GITHUB, "shared/repo"))
-//                                        .accessToken(TEST_ACCESS_TOKEN)
-//                                        .defaultBranch("main")
-//                                        .build())))
-//                .andExpect(status().isCreated())
-//                .andReturn();
-//
-//        JsonNode json = objectMapper.readTree(result.getResponse().getContentAsString());
-//        UUID secondLinkRepoId = UUID.fromString(json.get("repositoryId").asText());
-//
-//        assert repoId.equals(secondLinkRepoId) : "Same repo entity should be reused";
-//    }
-//
-//    @Test
-//    @DisplayName("REPO-03: Link same repo twice to same project returns 409")
-//    void shouldReturn409WhenLinkingSameRepoTwiceToSameProject() throws Exception {
-//        String token = registerAndLogin("owner", "password");
-//        UUID orgId = createOrganization(token, "Org", null);
-//        UUID projectId = createProject(token, orgId, "Project", null, false);
-//
-//        linkRepo(token, projectId, RepoProvider.GITHUB, "octo/repo", "main");
-//
-//        mockMvc.perform(post("/projects/{projectId}/repos", projectId)
-//                        .header("Authorization", "Bearer " + token)
-//                        .contentType(MediaType.APPLICATION_JSON)
-//                        .content(objectMapper.writeValueAsString(
-//                                ConnectRepoRequest.builder()
-//                                        .provider(RepoProvider.GITHUB)
-//                                        .repositoryUrl(repoUrl(RepoProvider.GITHUB, "octo/repo"))
-//                                        .accessToken(TEST_ACCESS_TOKEN)
-//                                        .defaultBranch("main")
-//                                        .build())))
-//                .andExpect(status().isConflict());
-//    }
-//
-//    @Test
-//    @DisplayName("REPO-04: Link repo to project in different organization returns 403")
-//    void shouldRejectLinkingRepoToDifferentOrganization() throws Exception {
-//        String token = registerAndLogin("owner", "password");
-//
-//        UUID orgOneId = createOrganization(token, "Org One", null);
-//        UUID projectOneId = createProject(token, orgOneId, "Project One", null, false);
-//        linkRepo(token, projectOneId, RepoProvider.GITHUB, "shared/repo", "main");
-//
-//        UUID orgTwoId = createOrganization(token, "Org Two", null);
-//        UUID projectTwoId = createProject(token, orgTwoId, "Project Two", null, false);
-//
-//        mockMvc.perform(post("/projects/{projectId}/repos", projectTwoId)
-//                        .header("Authorization", "Bearer " + token)
-//                        .contentType(MediaType.APPLICATION_JSON)
-//                        .content(objectMapper.writeValueAsString(
-//                                ConnectRepoRequest.builder()
-//                                        .provider(RepoProvider.GITHUB)
-//                                        .repositoryUrl(repoUrl(RepoProvider.GITHUB, "shared/repo"))
-//                                        .accessToken(TEST_ACCESS_TOKEN)
-//                                        .defaultBranch("main")
-//                                        .build())))
-//                .andExpect(status().isForbidden());
-//    }
-//
-//    @Test
-//    @DisplayName("REPO-05: Link repo with invalid repositoryUrl returns 400")
-//    void shouldRejectRepoWithInvalidFullName() throws Exception {
-//        String token = registerAndLogin("owner", "password");
-//        UUID orgId = createOrganization(token, "Org", null);
-//        UUID projectId = createProject(token, orgId, "Project", null, false);
-//
-//        mockMvc.perform(post("/projects/{projectId}/repos", projectId)
-//                        .header("Authorization", "Bearer " + token)
-//                        .contentType(MediaType.APPLICATION_JSON)
-//                        .content(objectMapper.writeValueAsString(
-//                                ConnectRepoRequest.builder()
-//                                        .provider(RepoProvider.GITHUB)
-//                                        .repositoryUrl("not-a-url")
-//                                        .accessToken(TEST_ACCESS_TOKEN)
-//                                        .build())))
-//                .andExpect(status().isBadRequest());
-//    }
-//
-//    @Test
-//    @DisplayName("REPO-06: Link repo with missing provider returns 400")
-//    void shouldRejectRepoWithMissingProvider() throws Exception {
-//        String token = registerAndLogin("owner", "password");
-//        UUID orgId = createOrganization(token, "Org", null);
-//        UUID projectId = createProject(token, orgId, "Project", null, false);
-//
-//        mockMvc.perform(post("/projects/{projectId}/repos", projectId)
-//                        .header("Authorization", "Bearer " + token)
-//                        .contentType(MediaType.APPLICATION_JSON)
-//                        .content("{\"repositoryUrl\": \"https://github.com/owner/repo\", \"accessToken\": \"test-token\"}"))
-//                .andExpect(status().isBadRequest());
-//    }
-//
-//    @Test
-//    @DisplayName("REPO-07: Link repo with missing fullName returns 400")
-//    void shouldRejectRepoWithMissingFullName() throws Exception {
-//        String token = registerAndLogin("owner", "password");
-//        UUID orgId = createOrganization(token, "Org", null);
-//        UUID projectId = createProject(token, orgId, "Project", null, false);
-//
-//        mockMvc.perform(post("/projects/{projectId}/repos", projectId)
-//                        .header("Authorization", "Bearer " + token)
-//                        .contentType(MediaType.APPLICATION_JSON)
-//                        .content("{\"provider\": \"GITHUB\", \"accessToken\": \"test-token\"}"))
-//                .andExpect(status().isBadRequest());
-//    }
-//
-//    @Test
-//    @DisplayName("REPO-08: List repos linked to project")
-//    void shouldListReposLinkedToProject() throws Exception {
-//        String token = registerAndLogin("owner", "password");
-//        UUID orgId = createOrganization(token, "Org", null);
-//        UUID projectId = createProject(token, orgId, "Project", null, false);
-//
-//        linkRepo(token, projectId, RepoProvider.GITHUB, "owner/repo-one", "main");
-//        linkRepo(token, projectId, RepoProvider.GITLAB, "owner/repo-two", "main");
-//
-//        mockMvc.perform(get("/projects/{projectId}/repos", projectId)
-//                        .header("Authorization", "Bearer " + token))
-//                .andExpect(status().isOk())
-//                .andExpect(jsonPath("$.length()").value(2));
-//    }
-//
-//    @Test
-//    @DisplayName("REPO-09: List repos returns empty when no repos linked")
-//    void shouldReturnEmptyListWhenNoReposLinked() throws Exception {
-//        String token = registerAndLogin("owner", "password");
-//        UUID orgId = createOrganization(token, "Org", null);
-//        UUID projectId = createProject(token, orgId, "Project", null, false);
-//
-//        mockMvc.perform(get("/projects/{projectId}/repos", projectId)
-//                        .header("Authorization", "Bearer " + token))
-//                .andExpect(status().isOk())
-//                .andExpect(jsonPath("$.length()").value(0));
-//    }
-//
-//    @Test
-//    @DisplayName("REPO-10: Get repo by ID returns correct fields")
-//    void shouldGetRepoById() throws Exception {
-//        String token = registerAndLogin("owner", "password");
-//        UUID orgId = createOrganization(token, "Org", null);
-//        UUID projectId = createProject(token, orgId, "Project", null, false);
-//        UUID repoId = linkRepo(token, projectId, RepoProvider.GITHUB, "owner/repo", "main");
-//
-//        mockMvc.perform(get("/repos/{repoId}", repoId)
-//                        .header("Authorization", "Bearer " + token))
-//                .andExpect(status().isOk())
-//                .andExpect(jsonPath("$.id").value(repoId.toString()))
-//                .andExpect(jsonPath("$.provider").value("GITHUB"))
-//                .andExpect(jsonPath("$.fullName").value("owner/repo"))
-//                .andExpect(jsonPath("$.defaultBranch").value("main"))
-//                .andExpect(jsonPath("$.projectCount").value(1));
-//    }
-//
-//    @Test
-//    @DisplayName("REPO-11: Get repo that does not exist returns 404")
-//    void shouldReturn404ForNonExistentRepo() throws Exception {
-//        String token = registerAndLogin("owner", "password");
-//
-//        mockMvc.perform(get("/repos/{repoId}", UUID.randomUUID())
-//                        .header("Authorization", "Bearer " + token))
-//                .andExpect(status().isNotFound());
-//    }
-//
-//    @Test
-//    @DisplayName("REPO-12: Update repo default branch")
-//    void shouldUpdateRepoDefaultBranch() throws Exception {
-//        String token = registerAndLogin("owner", "password");
-//        UUID orgId = createOrganization(token, "Org", null);
-//        UUID projectId = createProject(token, orgId, "Project", null, false);
-//        UUID repoId = linkRepo(token, projectId, RepoProvider.GITHUB, "owner/repo", "main");
-//
-//        mockMvc.perform(patch("/repos/{repoId}", repoId)
-//                        .header("Authorization", "Bearer " + token)
-//                        .contentType(MediaType.APPLICATION_JSON)
-//                        .content(objectMapper.writeValueAsString(
-//                                UpdateRepoRequest.builder()
-//                                        .defaultBranch("develop")
-//                                        .build())))
-//                .andExpect(status().isOk())
-//                .andExpect(jsonPath("$.defaultBranch").value("develop"));
-//    }
-//
-//    @Test
-//    @DisplayName("REPO-13: Unlink repo from project removes only the link, not the repo")
-//    void shouldUnlinkRepoFromProjectWithoutDeletingRepo() throws Exception {
-//        String token = registerAndLogin("owner", "password");
-//        UUID orgId = createOrganization(token, "Org", null);
-//        UUID projectOneId = createProject(token, orgId, "Project One", null, false);
-//        UUID projectTwoId = createProject(token, orgId, "Project Two", null, false);
-//
-//        UUID repoId = linkRepo(token, projectOneId, RepoProvider.GITHUB, "owner/repo", "main");
-//        linkRepo(token, projectTwoId, RepoProvider.GITHUB, "owner/repo", "main");
-//
-//        mockMvc.perform(delete("/projects/{projectId}/repos/{repoId}", projectOneId, repoId)
-//                        .header("Authorization", "Bearer " + token))
-//                .andExpect(status().isNoContent());
-//
-//        // repo still exists because it is still linked to projectTwo
-//        mockMvc.perform(get("/repos/{repoId}", repoId)
-//                        .header("Authorization", "Bearer " + token))
-//                .andExpect(status().isOk());
-//
-//        // but it is no longer in project one's list
-//        mockMvc.perform(get("/projects/{projectId}/repos", projectOneId)
-//                        .header("Authorization", "Bearer " + token))
-//                .andExpect(status().isOk())
-//                .andExpect(jsonPath("$.length()").value(0));
-//    }
-//
-//    @Test
-//    @DisplayName("REPO-14: Unlink repo that is not linked to project returns 404")
-//    void shouldReturn404WhenUnlinkingRepoNotLinkedToProject() throws Exception {
-//        String token = registerAndLogin("owner", "password");
-//        UUID orgId = createOrganization(token, "Org", null);
-//        UUID projectId = createProject(token, orgId, "Project", null, false);
-//
-//        mockMvc.perform(delete("/projects/{projectId}/repos/{repoId}", projectId, UUID.randomUUID())
-//                        .header("Authorization", "Bearer " + token))
-//                .andExpect(status().isNotFound());
-//    }
-//
-//    @Test
-//    @DisplayName("REPO-15: Hard delete repo removes repo and all its project links")
-//    void shouldHardDeleteRepoAndAllItsLinks() throws Exception {
-//        String token = registerAndLogin("owner", "password");
-//        UUID orgId = createOrganization(token, "Org", null);
-//        UUID projectOneId = createProject(token, orgId, "Project One", null, false);
-//        UUID projectTwoId = createProject(token, orgId, "Project Two", null, false);
-//
-//        UUID repoId = linkRepo(token, projectOneId, RepoProvider.GITHUB, "owner/repo", "main");
-//        linkRepo(token, projectTwoId, RepoProvider.GITHUB, "owner/repo", "main");
-//
-//        mockMvc.perform(delete("/repos/{repoId}", repoId)
-//                        .header("Authorization", "Bearer " + token))
-//                .andExpect(status().isNoContent());
-//
-//        mockMvc.perform(get("/repos/{repoId}", repoId)
-//                        .header("Authorization", "Bearer " + token))
-//                .andExpect(status().isNotFound());
-//
-//        // both project repo lists should now be empty
-//        mockMvc.perform(get("/projects/{projectId}/repos", projectOneId)
-//                        .header("Authorization", "Bearer " + token))
-//                .andExpect(status().isOk())
-//                .andExpect(jsonPath("$.length()").value(0));
-//
-//        mockMvc.perform(get("/projects/{projectId}/repos", projectTwoId)
-//                        .header("Authorization", "Bearer " + token))
-//                .andExpect(status().isOk())
-//                .andExpect(jsonPath("$.length()").value(0));
-//    }
-//
-//    @Test
-//    @DisplayName("REPO-16: Delete repo that does not exist returns 404")
-//    void shouldReturn404WhenDeletingNonExistentRepo() throws Exception {
-//        String token = registerAndLogin("owner", "password");
-//
-//        mockMvc.perform(delete("/repos/{repoId}", UUID.randomUUID())
-//                        .header("Authorization", "Bearer " + token))
-//                .andExpect(status().isNotFound());
-//    }
-//
-//    @Test
-//    @DisplayName("REPO-17: Repo linked to multiple projects reflects correct projectCount")
-//    void shouldReflectCorrectProjectCountOnRepo() throws Exception {
-//        String token = registerAndLogin("owner", "password");
-//        UUID orgId = createOrganization(token, "Org", null);
-//        UUID projectOneId = createProject(token, orgId, "Project One", null, false);
-//        UUID projectTwoId = createProject(token, orgId, "Project Two", null, false);
-//
-//        UUID repoId = linkRepo(token, projectOneId, RepoProvider.GITHUB, "owner/repo", "main");
-//        linkRepo(token, projectTwoId, RepoProvider.GITHUB, "owner/repo", "main");
-//
-//        mockMvc.perform(get("/repos/{repoId}", repoId)
-//                        .header("Authorization", "Bearer " + token))
-//                .andExpect(status().isOk())
-//                .andExpect(jsonPath("$.projectCount").value(2));
-//    }
-//
-//    // ─────────────────────────────────────────────
-//    // SECURITY TESTS
-//    // ─────────────────────────────────────────────
-//
-//    @Test
-//    @DisplayName("SEC-01: Unauthenticated request to any endpoint returns 403")
-//    void shouldRejectUnauthenticatedRequests() throws Exception {
-//        mockMvc.perform(get("/organizations")).andExpect(status().isForbidden());
-//        mockMvc.perform(post("/organizations")).andExpect(status().isForbidden());
-//        mockMvc.perform(get("/projects/{id}", UUID.randomUUID())).andExpect(status().isForbidden());
-//        mockMvc.perform(get("/repos/{id}", UUID.randomUUID())).andExpect(status().isForbidden());
-//    }
-//
-//    @Test
-//    @DisplayName("SEC-02: User cannot access org they do not belong to")
-//        // ⚠️ REVIEW LATER: org membership access rules may change once roles are finalised
-//    void shouldRejectAccessToOrgUserDoesNotBelongTo() throws Exception {
-//        String ownerToken = registerAndLogin("owner", "password");
-//        String outsiderToken = registerAndLogin("outsider", "password");
-//
-//        UUID orgId = createOrganization(ownerToken, "Private Org", null);
-//
-//        mockMvc.perform(get("/organizations/{id}", orgId)
-//                        .header("Authorization", "Bearer " + outsiderToken))
-//                .andExpect(status().isForbidden());
-//    }
-//
-//    @Test
-//    @DisplayName("SEC-03: Non-member cannot list projects in org")
-//        // ⚠️ REVIEW LATER: project listing access rules may change once roles are finalised
-//    void shouldRejectNonMemberListingProjects() throws Exception {
-//        String ownerToken = registerAndLogin("owner", "password");
-//        String outsiderToken = registerAndLogin("outsider", "password");
-//
-//        UUID orgId = createOrganization(ownerToken, "Org", null);
-//
-//        mockMvc.perform(get("/organizations/{orgId}/projects", orgId)
-//                        .header("Authorization", "Bearer " + outsiderToken))
-//                .andExpect(status().isForbidden());
-//    }
-//
-//    @Test
-//    @DisplayName("SEC-04: Public project is not accessible by unauthenticated user")
-//    void shouldAllowPublicProjectAccess() throws Exception {
-//        String ownerToken = registerAndLogin("owner", "password");
-//        UUID orgId = createOrganization(ownerToken, "Org", null);
-//        UUID projectId = createProject(ownerToken, orgId, "Public Project", null, true);
-//
-//        mockMvc.perform(get("/projects/{projectId}", projectId))
-//                .andExpect(status().isForbidden());
-//    }
-//
-//    @Test
-//    @DisplayName("SEC-05: Private project is not accessible by non-member")
-//        // ⚠️ REVIEW LATER: project visibility rules may change once roles are finalised
-//    void shouldRejectNonMemberAccessToPrivateProject() throws Exception {
-//        String ownerToken = registerAndLogin("owner", "password");
-//        String outsiderToken = registerAndLogin("outsider", "password");
-//
-//        UUID orgId = createOrganization(ownerToken, "Org", null);
-//        UUID projectId = createProject(ownerToken, orgId, "Private Project", null, false);
-//
-//        mockMvc.perform(get("/projects/{projectId}", projectId)
-//                        .header("Authorization", "Bearer " + outsiderToken))
-//                .andExpect(status().isForbidden());
-//    }
-//
-//    @Test
-//    @DisplayName("MEM-11: ADMIN can add members to organization")
-//        // ⚠️ REVIEW LATER: asserts ADMIN is permitted — revisit once roles are finalised
-//    void shouldAllowOrgAdminToAddMember() throws Exception {
-//        String ownerToken = registerAndLogin("owner", "password");
-//        String adminToken = registerAndLogin("admin", "password");
-//        registerAndLogin("target", "password");
-//
-//        String adminEmail = getEmailForUser("admin");
-//        String targetEmail = getEmailForUser("target");
-//
-//        UUID orgId = createOrganization(ownerToken, "Org", null);
-//        addOrgMember(ownerToken, orgId, adminEmail, OrgRole.ADMIN);
-//
-//        mockMvc.perform(post("/organizations/{orgId}/members", orgId)
-//                        .header("Authorization", "Bearer " + adminToken)
-//                        .contentType(MediaType.APPLICATION_JSON)
-//                        .content(objectMapper.writeValueAsString(
-//                                AddOrganizationMemberRequest.builder()
-//                                        .email(targetEmail)
-//                                        .role(OrgRole.DEVELOPER)
-//                                        .build())))
-//                .andExpect(status().isCreated());
-//    }
-//
-//    @Test
-//    @DisplayName("MEM-12: Cannot add a member with OWNER role — org can only have one owner")
-//    // ⚠️ REVIEW LATER: single-owner constraint may change once roles are finalised
-//    void shouldRejectAddingMemberWithOwnerRole() throws Exception {
-//        String ownerToken = registerAndLogin("owner", "password");
-//        registerAndLogin("target", "password");
-//        String targetEmail = getEmailForUser("target");
-//        UUID orgId = createOrganization(ownerToken, "Org", null);
-//
-//        mockMvc.perform(post("/organizations/{orgId}/members", orgId)
-//                        .header("Authorization", "Bearer " + ownerToken)
-//                        .contentType(MediaType.APPLICATION_JSON)
-//                        .content(objectMapper.writeValueAsString(
-//                                AddOrganizationMemberRequest.builder()
-//                                        .email(targetEmail)
-//                                        .role(OrgRole.OWNER)
-//                                        .build())))
-//                .andExpect(status().isForbidden());
-//    }
-//
-//    @Test
-//    @DisplayName("MEM-13: Cannot promote a member to OWNER via role update")
-//    // ⚠️ REVIEW LATER: single-owner constraint may change once roles are finalised
-//    void shouldRejectPromotingMemberToOwner() throws Exception {
-//        String ownerToken = registerAndLogin("owner", "password");
-//        registerAndLogin("dev", "password");
-//        String devEmail = getEmailForUser("dev");
-//        UUID orgId = createOrganization(ownerToken, "Org", null);
-//        addOrgMember(ownerToken, orgId, devEmail, OrgRole.DEVELOPER);
-//        UUID devUserId = getMemberUserId(ownerToken, orgId, devEmail);
-//
-//        mockMvc.perform(put("/organizations/{orgId}/members/{userId}", orgId, devUserId)
-//                        .header("Authorization", "Bearer " + ownerToken)
-//                        .contentType(MediaType.APPLICATION_JSON)
-//                        .content(objectMapper.writeValueAsString(
-//                                UpdateOrganizationMemberRoleRequest.builder()
-//                                        .role(OrgRole.OWNER)
-//                                        .build())))
-//                .andExpect(status().isForbidden());
-//    }
-//
-//    @Test
-//    @DisplayName("MEM-15: Cannot remove the last organization owner")
-//        // ⚠️ REVIEW LATER: owner-removal protection may change once roles are finalised
-//    void shouldRejectRemovalOfLastOrganizationOwner() throws Exception {
-//        String ownerToken = registerAndLogin("owner", "password");
-//        UUID orgId = createOrganization(ownerToken, "Org", null);
-//        UUID ownerUserId = getMemberUserId(ownerToken, orgId, getEmailForUser("owner"));
-//
-//        mockMvc.perform(delete("/organizations/{orgId}/members/{userId}", orgId, ownerUserId)
-//                        .header("Authorization", "Bearer " + ownerToken))
-//                .andExpect(status().isForbidden());
-//    }
-//
-//    @Test
-//    @DisplayName("MEM-16: Owner cannot downgrade their own role")
-//        // ⚠️ REVIEW LATER: role self-demotion rules may change once roles are finalised
-//    void shouldRejectOwnerDowngradingOwnRole() throws Exception {
-//        String ownerToken = registerAndLogin("owner", "password");
-//        UUID orgId = createOrganization(ownerToken, "Org", null);
-//        UUID ownerUserId = getMemberUserId(ownerToken, orgId, getEmailForUser("owner"));
-//
-//        mockMvc.perform(put("/organizations/{orgId}/members/{userId}", orgId, ownerUserId)
-//                        .header("Authorization", "Bearer " + ownerToken)
-//                        .contentType(MediaType.APPLICATION_JSON)
-//                        .content(objectMapper.writeValueAsString(
-//                                UpdateOrganizationMemberRoleRequest.builder()
-//                                        .role(OrgRole.DEVELOPER)
-//                                        .build())))
-//                .andExpect(status().isForbidden());
-//    }
-//
-//    @Test
-//    @DisplayName("PROJ-19: Link repo to non-existent project returns 404")
-//    void shouldReturn404WhenLinkingRepoToNonExistentProject() throws Exception {
-//        String token = registerAndLogin("owner", "password");
-//
-//        mockMvc.perform(post("/projects/{projectId}/repos", UUID.randomUUID())
-//                        .header("Authorization", "Bearer " + token)
-//                        .contentType(MediaType.APPLICATION_JSON)
-//                        .content(objectMapper.writeValueAsString(
-//                                ConnectRepoRequest.builder()
-//                                        .provider(RepoProvider.GITHUB)
-//                                        .repositoryUrl(repoUrl(RepoProvider.GITHUB, "owner/repo"))
-//                                        .accessToken(TEST_ACCESS_TOKEN)
-//                                        .defaultBranch("main")
-//                                        .build())))
-//                .andExpect(status().isNotFound());
-//    }
-//
-//    @Test
-//    @DisplayName("PROJ-20: DEVELOPER cannot delete a project")
-//        // ⚠️ REVIEW LATER: asserts DEVELOPER is forbidden from delete — revisit once roles are finalised
-//    void shouldRejectDeveloperDeletingProject() throws Exception {
-//        String ownerToken = registerAndLogin("owner", "password");
-//        String devToken = registerAndLogin("dev", "password");
-//
-//        String devEmail = getEmailForUser("dev");
-//        UUID orgId = createOrganization(ownerToken, "Org", null);
-//        UUID projectId = createProject(ownerToken, orgId, "Secure Project", null, false);
-//        addOrgMember(ownerToken, orgId, devEmail, OrgRole.DEVELOPER);
-//
-//        mockMvc.perform(post("/projects/{projectId}/delete", projectId)
-//                        .header("Authorization", "Bearer " + devToken)
-//                        .contentType(MediaType.APPLICATION_JSON)
-//                        .content(objectMapper.writeValueAsString(
-//                                DeleteProjectRequest.builder()
-//                                        .confirmProjectName("Secure Project")
-//                                        .build())))
-//                .andExpect(status().isForbidden());
-//    }
-//
-//    // ─────────────────────────────────────────────
-//    // HELPERS
-//    // ─────────────────────────────────────────────
-//
-//    private String registerAndLogin(String username, String password) throws Exception {
-//        mockMvc.perform(post("/api/auth/register")
-//                        .contentType(MediaType.APPLICATION_JSON)
-//                        .content(objectMapper.writeValueAsString(
-//                                new RegisterRequest(username, password))))
-//                .andExpect(status().isOk());
-//
-//        updateUserEmail(username, username + "@test.local");
-//
-//        MvcResult result = mockMvc.perform(post("/api/auth/login")
-//                        .contentType(MediaType.APPLICATION_JSON)
-//                        .content(objectMapper.writeValueAsString(
-//                                new LoginRequest(username, password))))
-//                .andExpect(status().isOk())
-//                .andReturn();
-//
-//        return objectMapper.readTree(result.getResponse().getContentAsString())
-//                .get("accessToken").asText();
-//    }
-//
-//    private void updateUserEmail(String username, String email) {
-//        User user = userRepository.findByUsername(username).orElseThrow();
-//        user.setEmail(email);
-//        userRepository.save(user);
-//    }
-//
-//    private String getEmailForUser(String username) {
-//        return username + "@test.local";
-//    }
-//
-//    private UUID createOrganization(String token, String name, String description) throws Exception {
-//        MvcResult result = mockMvc.perform(post("/organizations")
-//                        .header("Authorization", "Bearer " + token)
-//                        .contentType(MediaType.APPLICATION_JSON)
-//                        .content(objectMapper.writeValueAsString(
-//                                CreateOrganizationRequest.builder()
-//                                        .name(name)
-//                                        .description(description)
-//                                        .build())))
-//                .andExpect(status().isCreated())
-//                .andReturn();
-//
-//        return UUID.fromString(objectMapper.readTree(
-//                result.getResponse().getContentAsString()).get("id").asText());
-//    }
-//
-//    private UUID createProject(String token, UUID organizationId, String name,
-//                               String description, boolean isPublic) throws Exception {
-//        MvcResult result = mockMvc.perform(post("/organizations/{orgId}/projects", organizationId)
-//                        .header("Authorization", "Bearer " + token)
-//                        .contentType(MediaType.APPLICATION_JSON)
-//                        .content(objectMapper.writeValueAsString(
-//                                CreateProjectRequest.builder()
-//                                        .name(name)
-//                                        .description(description)
-//                                        .isPublic(isPublic)
-//                                        .build())))
-//                .andExpect(status().isCreated())
-//                .andReturn();
-//
-//        return UUID.fromString(objectMapper.readTree(
-//                result.getResponse().getContentAsString()).get("id").asText());
-//    }
-//
-//    private UUID linkRepo(String token, UUID projectId, RepoProvider provider,
-//                          String fullName, String defaultBranch) throws Exception {
-//        MvcResult result = mockMvc.perform(post("/projects/{projectId}/repos", projectId)
-//                        .header("Authorization", "Bearer " + token)
-//                        .contentType(MediaType.APPLICATION_JSON)
-//                        .content(objectMapper.writeValueAsString(
-//                                ConnectRepoRequest.builder()
-//                                        .provider(provider)
-//                                        .repositoryUrl(repoUrl(provider, fullName))
-//                                        .accessToken(TEST_ACCESS_TOKEN)
-//                                        .defaultBranch(defaultBranch)
-//                                        .build())))
-//                .andExpect(status().isCreated())
-//                .andReturn();
-//
-//        return UUID.fromString(objectMapper.readTree(
-//                result.getResponse().getContentAsString()).get("repositoryId").asText());
-//    }
-//
-//    private String repoUrl(RepoProvider provider, String fullName) {
-//        String baseUrl = provider == RepoProvider.GITLAB ? "https://gitlab.com/" : "https://github.com/";
-//        return baseUrl + fullName;
-//    }
-//
-//    private void setProjectMember(String token, UUID projectId, UUID userId,
-//                                  ProjectRole role) throws Exception {
-//        mockMvc.perform(put("/projects/{projectId}/members/{userId}", projectId, userId)
-//                        .header("Authorization", "Bearer " + token)
-//                        .contentType(MediaType.APPLICATION_JSON)
-//                        .content(objectMapper.writeValueAsString(
-//                                SetProjectMemberRequest.builder()
-//                                        .projectRole(role)
-//                                        .build())))
-//                .andExpect(status().isOk());
-//    }
-//}
+package io.autoint.intergration;
+
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import io.autoint.enums.OrganizationMemberRole;
+import io.autoint.enums.ProjectRole;
+import io.autoint.enums.RepoProvider;
+import io.autoint.model.dto.request.AddOrUpdateOrganizationMemberRequest;
+import io.autoint.model.dto.request.AddProjectMemberRequest;
+import io.autoint.model.dto.request.ConnectRepoRequest;
+import io.autoint.model.dto.request.CreateOrganizationRequest;
+import io.autoint.model.dto.request.CreateProjectRequest;
+import io.autoint.model.dto.request.DeleteOrganizationRequest;
+import io.autoint.model.dto.request.DeleteProjectRequest;
+import io.autoint.model.dto.request.LoginRequest;
+import io.autoint.model.dto.request.RegisterRequest;
+import io.autoint.model.dto.request.UpdateOrganizationRequest;
+import io.autoint.model.dto.request.UpdateProjectMemberRoleRequest;
+import io.autoint.model.dto.request.UpdateProjectRequest;
+import io.autoint.model.dto.request.UpdateRepoRequest;
+import io.autoint.model.entity.User;
+import io.autoint.repository.OrganizationMemberRepository;
+import io.autoint.repository.OrganizationRepository;
+import io.autoint.repository.ProjectMemberRepository;
+import io.autoint.repository.ProjectRepoRepository;
+import io.autoint.repository.ProjectRepository;
+import io.autoint.repository.RepoRepository;
+import io.autoint.repository.UserRepository;
+import io.autoint.service.GitHubApiClient;
+
+import java.util.List;
+import java.util.UUID;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.http.MediaType;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+@ActiveProfiles("test")
+class OrganizationProjectRepoIntegrationTest {
+
+    private static final String TEST_ACCESS_TOKEN = "test-token";
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @Autowired
+    private ObjectMapper objectMapper;
+
+    @Autowired
+    private UserRepository userRepository;
+
+    @Autowired
+    private OrganizationRepository organizationRepository;
+
+    @Autowired
+    private OrganizationMemberRepository organizationMemberRepository;
+
+    @Autowired
+    private ProjectRepository projectRepository;
+
+    @Autowired
+    private ProjectMemberRepository projectMemberRepository;
+
+    @Autowired
+    private RepoRepository repoRepository;
+
+    @Autowired
+    private ProjectRepoRepository projectRepoRepository;
+
+    @MockBean
+    private GitHubApiClient gitHubApiClient;
+
+    @BeforeEach
+    void setUp() {
+        // ── Stub GitHub API so tests never hit the real network ───────────────
+        when(gitHubApiClient.fetchRepo(anyString(), anyString()))
+                .thenAnswer(invocation -> {
+                    String fullName = invocation.getArgument(0);
+                    String repoName = fullName.contains("/")
+                            ? fullName.substring(fullName.lastIndexOf('/') + 1)
+                            : fullName;
+                    return new GitHubApiClient.RepoInfo(repoName, fullName, "main",
+                            "https://github.com/" + fullName);
+                });
+        when(gitHubApiClient.listOpenPullRequests(anyString(), anyString())).thenReturn(List.of());
+        doNothing().when(gitHubApiClient).installWebhook(anyString(), anyString(), anyString(), anyString());
+
+        // ── Clean the database ────────────────────────────────────────────────
+        projectRepoRepository.deleteAll();
+        projectMemberRepository.deleteAll();
+        repoRepository.deleteAll();
+        projectRepository.deleteAll();
+        organizationMemberRepository.deleteAll();
+        organizationRepository.deleteAll();
+        userRepository.deleteAll();
+    }
+
+    // ═════════════════════════════════════════════════════════════════════
+    // ORGANIZATION CRUD
+    // ═════════════════════════════════════════════════════════════════════
+
+    @Test
+    @DisplayName("ORG-01: Create organization returns 201 and correct response fields")
+    void shouldCreateOrganizationAndVerifyFields() throws Exception {
+        String token = registerAndLogin("owner", "password");
+
+        mockMvc.perform(post("/organizations")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(
+                                CreateOrganizationRequest.builder()
+                                        .name("Acme Org")
+                                        .description("Primary org")
+                                        .build())))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id").exists())
+                .andExpect(jsonPath("$.name").value("Acme Org"))
+                .andExpect(jsonPath("$.description").value("Primary org"))
+                .andExpect(jsonPath("$.createdBy").exists())
+                .andExpect(jsonPath("$.createdAt").exists())
+                .andExpect(jsonPath("$.updatedAt").exists());
+    }
+
+    @Test
+    @DisplayName("ORG-02: Create organization without description succeeds")
+    void shouldCreateOrganizationWithoutDescription() throws Exception {
+        String token = registerAndLogin("owner", "password");
+
+        mockMvc.perform(post("/organizations")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(
+                                CreateOrganizationRequest.builder()
+                                        .name("No Desc Org")
+                                        .build())))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.name").value("No Desc Org"));
+    }
+
+    @Test
+    @DisplayName("ORG-03: Create organization with missing name returns 400")
+    void shouldRejectOrganizationWithMissingName() throws Exception {
+        String token = registerAndLogin("owner", "password");
+
+        mockMvc.perform(post("/organizations")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"description\": \"no name\"}"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    @DisplayName("ORG-04: BVA - Organization name min boundary (3 chars) accepted")
+    void shouldAcceptOrganizationNameMinBoundary() throws Exception {
+        String token = registerAndLogin("owner", "password");
+
+        mockMvc.perform(post("/organizations")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(
+                                CreateOrganizationRequest.builder().name("abc").build())))
+                .andExpect(status().isCreated());
+    }
+
+    @Test
+    @DisplayName("ORG-05: BVA - Organization name max boundary (100 chars) accepted")
+    void shouldAcceptOrganizationNameMaxBoundary() throws Exception {
+        String token = registerAndLogin("owner", "password");
+
+        mockMvc.perform(post("/organizations")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(
+                                CreateOrganizationRequest.builder().name("a".repeat(100)).build())))
+                .andExpect(status().isCreated());
+    }
+
+    @Test
+    @DisplayName("ORG-06: BVA - Organization name below min (2 chars) rejected")
+    void shouldRejectOrganizationNameBelowMin() throws Exception {
+        String token = registerAndLogin("owner", "password");
+
+        mockMvc.perform(post("/organizations")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(
+                                CreateOrganizationRequest.builder().name("ab").build())))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    @DisplayName("ORG-07: BVA - Organization name above max (101 chars) rejected")
+    void shouldRejectOrganizationNameAboveMax() throws Exception {
+        String token = registerAndLogin("owner", "password");
+
+        mockMvc.perform(post("/organizations")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(
+                                CreateOrganizationRequest.builder().name("a".repeat(101)).build())))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    @DisplayName("ORG-08: BVA - Organization description above max (1001 chars) rejected")
+    void shouldRejectOrganizationDescriptionAboveMax() throws Exception {
+        String token = registerAndLogin("owner", "password");
+
+        mockMvc.perform(post("/organizations")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(
+                                CreateOrganizationRequest.builder()
+                                        .name("Valid Org")
+                                        .description("a".repeat(1001))
+                                        .build())))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    @DisplayName("ORG-09: List organizations returns only orgs the caller belongs to")
+    void shouldListOnlyCallerOrganizations() throws Exception {
+        String ownerToken = registerAndLogin("owner", "password");
+        String otherToken = registerAndLogin("other", "password");
+
+        createOrganization(ownerToken, "Owner Org", null);
+        createOrganization(otherToken, "Other Org", null);
+
+        mockMvc.perform(get("/organizations")
+                        .header("Authorization", "Bearer " + ownerToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].name").value("Owner Org"));
+    }
+
+    @Test
+    @DisplayName("ORG-10: Get organization by ID returns correct data")
+    void shouldGetOrganizationById() throws Exception {
+        String token = registerAndLogin("owner", "password");
+        UUID orgId = createOrganization(token, "My Org", "My Description");
+
+        mockMvc.perform(get("/organizations/{orgId}", orgId)
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(orgId.toString()))
+                .andExpect(jsonPath("$.name").value("My Org"))
+                .andExpect(jsonPath("$.description").value("My Description"));
+    }
+
+    @Test
+    @DisplayName("ORG-11: Get organization by non-existent ID returns 404")
+    void shouldReturn404ForNonExistentOrg() throws Exception {
+        String token = registerAndLogin("owner", "password");
+
+        mockMvc.perform(get("/organizations/{orgId}", UUID.randomUUID())
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    @DisplayName("ORG-12: Update organization name and description")
+    void shouldUpdateOrganization() throws Exception {
+        String token = registerAndLogin("owner", "password");
+        UUID orgId = createOrganization(token, "Old Name", "Old Desc");
+
+        mockMvc.perform(patch("/organizations/{orgId}", orgId)
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(
+                                UpdateOrganizationRequest.builder()
+                                        .name("New Name")
+                                        .description("New Desc")
+                                        .build())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value("New Name"))
+                .andExpect(jsonPath("$.description").value("New Desc"));
+    }
+
+    @Test
+    @DisplayName("ORG-13: Delete organization with correct name confirmation")
+    void shouldDeleteOrganizationWithCorrectConfirmation() throws Exception {
+        String token = registerAndLogin("owner", "password");
+        UUID orgId = createOrganization(token, "Delete Me", null);
+
+        mockMvc.perform(post("/organizations/{orgId}/delete", orgId)
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(
+                                DeleteOrganizationRequest.builder()
+                                        .confirmOrganizationName("Delete Me")
+                                        .build())))
+                .andExpect(status().isNoContent());
+    }
+
+    @Test
+    @DisplayName("ORG-14: Delete organization with wrong name confirmation returns 400")
+    void shouldRejectDeleteWithWrongOrgName() throws Exception {
+        String token = registerAndLogin("owner", "password");
+        UUID orgId = createOrganization(token, "My Org", null);
+
+        mockMvc.perform(post("/organizations/{orgId}/delete", orgId)
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(
+                                DeleteOrganizationRequest.builder()
+                                        .confirmOrganizationName("Wrong Name")
+                                        .build())))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    @DisplayName("ORG-15: Creator is auto-enrolled as OWNER on creation")
+    void shouldAutoEnrollCreatorAsOrgOwner() throws Exception {
+        String token = registerAndLogin("owner", "password");
+        UUID orgId = createOrganization(token, "My Org", null);
+
+        mockMvc.perform(get("/organizations/{orgId}/members", orgId)
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].role").value("OWNER"));
+    }
+
+    // ═════════════════════════════════════════════════════════════════════
+    // ORGANIZATION MEMBERS
+    // ═════════════════════════════════════════════════════════════════════
+
+    @Test
+    @DisplayName("ORG-MEM-01: Add member by email returns 201")
+    void shouldAddOrgMemberByEmail() throws Exception {
+        String ownerToken = registerAndLogin("owner", "password");
+        registerAndLogin("newmember", "password");
+        UUID orgId = createOrganization(ownerToken, "My Org", null);
+
+        mockMvc.perform(post("/organizations/{orgId}/members", orgId)
+                        .header("Authorization", "Bearer " + ownerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(
+                                AddOrUpdateOrganizationMemberRequest.builder()
+                                        .email(emailOf("newmember"))
+                                        .role(OrganizationMemberRole.MEMBER)
+                                        .build())))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.role").value("MEMBER"));
+    }
+
+    @Test
+    @DisplayName("ORG-MEM-02: Add member by username returns 201")
+    void shouldAddOrgMemberByUsername() throws Exception {
+        String ownerToken = registerAndLogin("owner", "password");
+        registerAndLogin("newmember", "password");
+        UUID orgId = createOrganization(ownerToken, "My Org", null);
+
+        mockMvc.perform(post("/organizations/{orgId}/members", orgId)
+                        .header("Authorization", "Bearer " + ownerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(
+                                AddOrUpdateOrganizationMemberRequest.builder()
+                                        .username("newmember")
+                                        .role(OrganizationMemberRole.MEMBER)
+                                        .build())))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.role").value("MEMBER"));
+    }
+
+    @Test
+    @DisplayName("ORG-MEM-03: Add duplicate member returns 409")
+    void shouldRejectDuplicateOrgMember() throws Exception {
+        String ownerToken = registerAndLogin("owner", "password");
+        registerAndLogin("member", "password");
+        UUID orgId = createOrganization(ownerToken, "My Org", null);
+        addOrgMember(ownerToken, orgId, emailOf("member"), OrganizationMemberRole.MEMBER);
+
+        mockMvc.perform(post("/organizations/{orgId}/members", orgId)
+                        .header("Authorization", "Bearer " + ownerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(
+                                AddOrUpdateOrganizationMemberRequest.builder()
+                                        .email(emailOf("member"))
+                                        .role(OrganizationMemberRole.MEMBER)
+                                        .build())))
+                .andExpect(status().isConflict());
+    }
+
+    @Test
+    @DisplayName("ORG-MEM-04: Add member with OWNER role returns 400")
+    void shouldRejectAddingMemberWithOwnerRole() throws Exception {
+        String ownerToken = registerAndLogin("owner", "password");
+        registerAndLogin("newmember", "password");
+        UUID orgId = createOrganization(ownerToken, "My Org", null);
+
+        mockMvc.perform(post("/organizations/{orgId}/members", orgId)
+                        .header("Authorization", "Bearer " + ownerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(
+                                AddOrUpdateOrganizationMemberRequest.builder()
+                                        .email(emailOf("newmember"))
+                                        .role(OrganizationMemberRole.OWNER)
+                                        .build())))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    @DisplayName("ORG-MEM-05: Add member with neither email nor username returns 400")
+    void shouldRejectAddMemberWithNoIdentifier() throws Exception {
+        String ownerToken = registerAndLogin("owner", "password");
+        UUID orgId = createOrganization(ownerToken, "My Org", null);
+
+        mockMvc.perform(post("/organizations/{orgId}/members", orgId)
+                        .header("Authorization", "Bearer " + ownerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(
+                                AddOrUpdateOrganizationMemberRequest.builder()
+                                        .role(OrganizationMemberRole.MEMBER)
+                                        .build())))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    @DisplayName("ORG-MEM-06: Update member role")
+    void shouldUpdateOrgMemberRole() throws Exception {
+        String ownerToken = registerAndLogin("owner", "password");
+        registerAndLogin("member", "password");
+        UUID orgId = createOrganization(ownerToken, "My Org", null);
+        addOrgMember(ownerToken, orgId, emailOf("member"), OrganizationMemberRole.MEMBER);
+        UUID memberId = getUserId("member");
+
+        mockMvc.perform(patch("/organizations/{orgId}/members/{userId}", orgId, memberId)
+                        .header("Authorization", "Bearer " + ownerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(
+                                AddOrUpdateOrganizationMemberRequest.builder()
+                                        .email(emailOf("member"))
+                                        .role(OrganizationMemberRole.ADMIN)
+                                        .build())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.role").value("ADMIN"));
+    }
+
+    @Test
+    @DisplayName("ORG-MEM-07: Remove member returns 204")
+    void shouldRemoveOrgMember() throws Exception {
+        String ownerToken = registerAndLogin("owner", "password");
+        registerAndLogin("member", "password");
+        UUID orgId = createOrganization(ownerToken, "My Org", null);
+        addOrgMember(ownerToken, orgId, emailOf("member"), OrganizationMemberRole.MEMBER);
+        UUID memberId = getUserId("member");
+
+        mockMvc.perform(delete("/organizations/{orgId}/members/{userId}", orgId, memberId)
+                        .header("Authorization", "Bearer " + ownerToken))
+                .andExpect(status().isNoContent());
+    }
+
+    @Test
+    @DisplayName("ORG-MEM-08: Cannot remove the last owner")
+    void shouldRejectRemovalOfOwner() throws Exception {
+        String ownerToken = registerAndLogin("owner", "password");
+        UUID orgId = createOrganization(ownerToken, "My Org", null);
+        UUID ownerId = getUserId("owner");
+
+        mockMvc.perform(delete("/organizations/{orgId}/members/{userId}", orgId, ownerId)
+                        .header("Authorization", "Bearer " + ownerToken))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    @DisplayName("ORG-MEM-09: Cannot remove self (non-owner)")
+    void shouldRejectSelfRemoval() throws Exception {
+        String ownerToken = registerAndLogin("owner", "password");
+        String memberToken = registerAndLogin("member", "password");
+        UUID orgId = createOrganization(ownerToken, "My Org", null);
+        addOrgMember(ownerToken, orgId, emailOf("member"), OrganizationMemberRole.MEMBER);
+        UUID memberId = getUserId("member");
+
+        mockMvc.perform(delete("/organizations/{orgId}/members/{userId}", orgId, memberId)
+                        .header("Authorization", "Bearer " + memberToken))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @DisplayName("ORG-MEM-10: Transfer ownership")
+    void shouldTransferOwnership() throws Exception {
+        String ownerToken = registerAndLogin("owner", "password");
+        registerAndLogin("newowner", "password");
+        UUID orgId = createOrganization(ownerToken, "My Org", null);
+        addOrgMember(ownerToken, orgId, emailOf("newowner"), OrganizationMemberRole.ADMIN);
+        UUID newOwnerId = getUserId("newowner");
+
+        mockMvc.perform(post("/organizations/{orgId}/members/transfer-ownership/{userId}", orgId, newOwnerId)
+                        .header("Authorization", "Bearer " + ownerToken))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    @DisplayName("ORG-MEM-11: Non-owner cannot transfer ownership")
+    void shouldForbidNonOwnerFromTransferringOwnership() throws Exception {
+        String ownerToken = registerAndLogin("owner", "password");
+        String adminToken = registerAndLogin("admin", "password");
+        registerAndLogin("target", "password");
+        UUID orgId = createOrganization(ownerToken, "My Org", null);
+        addOrgMember(ownerToken, orgId, emailOf("admin"), OrganizationMemberRole.ADMIN);
+        addOrgMember(ownerToken, orgId, emailOf("target"), OrganizationMemberRole.MEMBER);
+        UUID targetId = getUserId("target");
+
+        mockMvc.perform(post("/organizations/{orgId}/members/transfer-ownership/{userId}", orgId, targetId)
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @DisplayName("ORG-MEM-12: List all members with roles")
+    void shouldListAllMembersWithRoles() throws Exception {
+        String ownerToken = registerAndLogin("owner", "password");
+        registerAndLogin("member", "password");
+        UUID orgId = createOrganization(ownerToken, "My Org", null);
+        addOrgMember(ownerToken, orgId, emailOf("member"), OrganizationMemberRole.MEMBER);
+
+        mockMvc.perform(get("/organizations/{orgId}/members", orgId)
+                        .header("Authorization", "Bearer " + ownerToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2));
+    }
+
+    @Test
+    @DisplayName("ORG-MEM-13: Non-member cannot list org members")
+    void shouldForbidNonMemberFromListingOrgMembers() throws Exception {
+        String ownerToken = registerAndLogin("owner", "password");
+        String outsiderToken = registerAndLogin("outsider", "password");
+        UUID orgId = createOrganization(ownerToken, "My Org", null);
+
+        mockMvc.perform(get("/organizations/{orgId}/members", orgId)
+                        .header("Authorization", "Bearer " + outsiderToken))
+                .andExpect(status().isForbidden());
+    }
+
+    // ═════════════════════════════════════════════════════════════════════
+    // PROJECT CRUD
+    // ═════════════════════════════════════════════════════════════════════
+
+    @Test
+    @DisplayName("PROJ-01: Create project returns 201 with correct fields")
+    void shouldCreateProjectAndVerifyFields() throws Exception {
+        String ownerToken = registerAndLogin("owner", "password");
+        UUID orgId = createOrganization(ownerToken, "My Org", null);
+
+        mockMvc.perform(post("/organizations/{orgId}/projects", orgId)
+                        .header("Authorization", "Bearer " + ownerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(
+                                CreateProjectRequest.builder()
+                                        .name("My Project")
+                                        .description("A test project")
+                                        .build())))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id").exists())
+                .andExpect(jsonPath("$.name").value("My Project"))
+                .andExpect(jsonPath("$.description").value("A test project"))
+                .andExpect(jsonPath("$.organizationId").value(orgId.toString()))
+                .andExpect(jsonPath("$.createdAt").exists());
+    }
+
+    @Test
+    @DisplayName("PROJ-02: Create project without description succeeds")
+    void shouldCreateProjectWithoutDescription() throws Exception {
+        String ownerToken = registerAndLogin("owner", "password");
+        UUID orgId = createOrganization(ownerToken, "My Org", null);
+
+        mockMvc.perform(post("/organizations/{orgId}/projects", orgId)
+                        .header("Authorization", "Bearer " + ownerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(
+                                CreateProjectRequest.builder()
+                                        .name("Simple Project")
+                                        .build())))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.name").value("Simple Project"));
+    }
+
+    @Test
+    @DisplayName("PROJ-03: Create public project")
+    void shouldCreatePublicProject() throws Exception {
+        String ownerToken = registerAndLogin("owner", "password");
+        UUID orgId = createOrganization(ownerToken, "My Org", null);
+
+        mockMvc.perform(post("/organizations/{orgId}/projects", orgId)
+                        .header("Authorization", "Bearer " + ownerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\": \"Public Project\", \"isPublic\": true}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.isPublic").value(true));
+    }
+
+    @Test
+    @DisplayName("PROJ-04: Create project with missing name returns 400")
+    void shouldRejectProjectWithMissingName() throws Exception {
+        String ownerToken = registerAndLogin("owner", "password");
+        UUID orgId = createOrganization(ownerToken, "My Org", null);
+
+        mockMvc.perform(post("/organizations/{orgId}/projects", orgId)
+                        .header("Authorization", "Bearer " + ownerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"description\": \"no name\"}"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    @DisplayName("PROJ-05: BVA - Project name min boundary (3 chars) accepted")
+    void shouldAcceptProjectNameMinBoundary() throws Exception {
+        String ownerToken = registerAndLogin("owner", "password");
+        UUID orgId = createOrganization(ownerToken, "My Org", null);
+
+        mockMvc.perform(post("/organizations/{orgId}/projects", orgId)
+                        .header("Authorization", "Bearer " + ownerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(
+                                CreateProjectRequest.builder().name("abc").build())))
+                .andExpect(status().isCreated());
+    }
+
+    @Test
+    @DisplayName("PROJ-06: BVA - Project name max boundary (100 chars) accepted")
+    void shouldAcceptProjectNameMaxBoundary() throws Exception {
+        String ownerToken = registerAndLogin("owner", "password");
+        UUID orgId = createOrganization(ownerToken, "My Org", null);
+
+        mockMvc.perform(post("/organizations/{orgId}/projects", orgId)
+                        .header("Authorization", "Bearer " + ownerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(
+                                CreateProjectRequest.builder().name("a".repeat(100)).build())))
+                .andExpect(status().isCreated());
+    }
+
+    @Test
+    @DisplayName("PROJ-07: BVA - Project name below min (2 chars) rejected")
+    void shouldRejectProjectNameBelowMin() throws Exception {
+        String ownerToken = registerAndLogin("owner", "password");
+        UUID orgId = createOrganization(ownerToken, "My Org", null);
+
+        mockMvc.perform(post("/organizations/{orgId}/projects", orgId)
+                        .header("Authorization", "Bearer " + ownerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(
+                                CreateProjectRequest.builder().name("ab").build())))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    @DisplayName("PROJ-08: BVA - Project name above max (101 chars) rejected")
+    void shouldRejectProjectNameAboveMax() throws Exception {
+        String ownerToken = registerAndLogin("owner", "password");
+        UUID orgId = createOrganization(ownerToken, "My Org", null);
+
+        mockMvc.perform(post("/organizations/{orgId}/projects", orgId)
+                        .header("Authorization", "Bearer " + ownerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(
+                                CreateProjectRequest.builder().name("a".repeat(101)).build())))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    @DisplayName("PROJ-09: List projects in organization")
+    void shouldListProjectsInOrganization() throws Exception {
+        String ownerToken = registerAndLogin("owner", "password");
+        UUID orgId = createOrganization(ownerToken, "My Org", null);
+
+        createProject(ownerToken, orgId, "Project One", null, false);
+        createProject(ownerToken, orgId, "Project Two", null, false);
+
+        mockMvc.perform(get("/organizations/{orgId}/projects", orgId)
+                        .header("Authorization", "Bearer " + ownerToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2));
+    }
+
+    @Test
+    @DisplayName("PROJ-10: List projects returns empty list when no projects")
+    void shouldReturnEmptyListWhenNoProjects() throws Exception {
+        String ownerToken = registerAndLogin("owner", "password");
+        UUID orgId = createOrganization(ownerToken, "My Org", null);
+
+        mockMvc.perform(get("/organizations/{orgId}/projects", orgId)
+                        .header("Authorization", "Bearer " + ownerToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+    }
+
+    @Test
+    @DisplayName("PROJ-11: Get project by ID returns correct data")
+    void shouldGetProjectById() throws Exception {
+        String ownerToken = registerAndLogin("owner", "password");
+        UUID orgId = createOrganization(ownerToken, "My Org", null);
+        UUID projectId = createProject(ownerToken, orgId, "My Project", "Description", false);
+
+        mockMvc.perform(get("/projects/{projectId}", projectId)
+                        .header("Authorization", "Bearer " + ownerToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(projectId.toString()))
+                .andExpect(jsonPath("$.name").value("My Project"));
+    }
+
+    @Test
+    @DisplayName("PROJ-12: Get non-existent project returns 404")
+    void shouldReturn404ForNonExistentProject() throws Exception {
+        String ownerToken = registerAndLogin("owner", "password");
+
+        mockMvc.perform(get("/projects/{projectId}", UUID.randomUUID())
+                        .header("Authorization", "Bearer " + ownerToken))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    @DisplayName("PROJ-13: Update project name and description")
+    void shouldUpdateProject() throws Exception {
+        String ownerToken = registerAndLogin("owner", "password");
+        UUID orgId = createOrganization(ownerToken, "My Org", null);
+        UUID projectId = createProject(ownerToken, orgId, "Old Name", "Old Desc", false);
+
+        mockMvc.perform(patch("/projects/{projectId}", projectId)
+                        .header("Authorization", "Bearer " + ownerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(
+                                UpdateProjectRequest.builder()
+                                        .name("New Name")
+                                        .description("New Desc")
+                                        .build())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value("New Name"))
+                .andExpect(jsonPath("$.description").value("New Desc"));
+    }
+
+    @Test
+    @DisplayName("PROJ-14: Partial update of project (only name)")
+    void shouldUpdateProjectPartially() throws Exception {
+        String ownerToken = registerAndLogin("owner", "password");
+        UUID orgId = createOrganization(ownerToken, "My Org", null);
+        UUID projectId = createProject(ownerToken, orgId, "Old Name", "Keep This Desc", false);
+
+        mockMvc.perform(patch("/projects/{projectId}", projectId)
+                        .header("Authorization", "Bearer " + ownerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(
+                                UpdateProjectRequest.builder()
+                                        .name("New Name")
+                                        .build())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value("New Name"));
+    }
+
+    @Test
+    @DisplayName("PROJ-15: Delete project with correct name confirmation")
+    void shouldDeleteProjectWithCorrectConfirmation() throws Exception {
+        String ownerToken = registerAndLogin("owner", "password");
+        UUID orgId = createOrganization(ownerToken, "My Org", null);
+        UUID projectId = createProject(ownerToken, orgId, "Delete Me", null, false);
+
+        mockMvc.perform(post("/projects/{projectId}/delete", projectId)
+                        .header("Authorization", "Bearer " + ownerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(
+                                DeleteProjectRequest.builder()
+                                        .confirmProjectName("Delete Me")
+                                        .build())))
+                .andExpect(status().isNoContent());
+    }
+
+    @Test
+    @DisplayName("PROJ-16: Delete project with wrong name confirmation returns 400")
+    void shouldRejectDeleteProjectWithWrongName() throws Exception {
+        String ownerToken = registerAndLogin("owner", "password");
+        UUID orgId = createOrganization(ownerToken, "My Org", null);
+        UUID projectId = createProject(ownerToken, orgId, "My Project", null, false);
+
+        mockMvc.perform(post("/projects/{projectId}/delete", projectId)
+                        .header("Authorization", "Bearer " + ownerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(
+                                DeleteProjectRequest.builder()
+                                        .confirmProjectName("Wrong Name")
+                                        .build())))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    @DisplayName("PROJ-17: Delete non-existent project returns 404")
+    void shouldReturn404WhenDeletingNonExistentProject() throws Exception {
+        String ownerToken = registerAndLogin("owner", "password");
+
+        mockMvc.perform(post("/projects/{projectId}/delete", UUID.randomUUID())
+                        .header("Authorization", "Bearer " + ownerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(
+                                DeleteProjectRequest.builder()
+                                        .confirmProjectName("anything")
+                                        .build())))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    @DisplayName("PROJ-18: Create project under non-existent org returns 404")
+    void shouldReturn404WhenCreatingProjectUnderNonExistentOrg() throws Exception {
+        String ownerToken = registerAndLogin("owner", "password");
+
+        mockMvc.perform(post("/organizations/{orgId}/projects", UUID.randomUUID())
+                        .header("Authorization", "Bearer " + ownerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(
+                                CreateProjectRequest.builder().name("Some Project").build())))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    @DisplayName("PROJ-19: Non-member cannot list projects")
+    void shouldRejectNonMemberListingProjects() throws Exception {
+        String ownerToken = registerAndLogin("owner", "password");
+        String outsiderToken = registerAndLogin("outsider", "password");
+        UUID orgId = createOrganization(ownerToken, "My Org", null);
+
+        mockMvc.perform(get("/organizations/{orgId}/projects", orgId)
+                        .header("Authorization", "Bearer " + outsiderToken))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @DisplayName("PROJ-20: Non-member cannot access a private project")
+    void shouldRejectNonMemberAccessToPrivateProject() throws Exception {
+        String ownerToken = registerAndLogin("owner", "password");
+        String outsiderToken = registerAndLogin("outsider", "password");
+        UUID orgId = createOrganization(ownerToken, "My Org", null);
+        UUID projectId = createProject(ownerToken, orgId, "Private Project", null, false);
+
+        mockMvc.perform(get("/projects/{projectId}", projectId)
+                        .header("Authorization", "Bearer " + outsiderToken))
+                .andExpect(status().isForbidden());
+    }
+
+    // ═════════════════════════════════════════════════════════════════════
+    // PROJECT MEMBERS
+    // ═════════════════════════════════════════════════════════════════════
+
+    @Test
+    @DisplayName("PROJ-MEM-01: Creator is auto-enrolled as project OWNER")
+    void shouldAutoEnrollCreatorAsProjectOwner() throws Exception {
+        String ownerToken = registerAndLogin("owner", "password");
+        UUID orgId = createOrganization(ownerToken, "My Org", null);
+        UUID projectId = createProject(ownerToken, orgId, "My Project", null, false);
+
+        mockMvc.perform(get("/projects/{projectId}/members", projectId)
+                        .header("Authorization", "Bearer " + ownerToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].projectRole").value("OWNER"));
+    }
+
+    @Test
+    @DisplayName("PROJ-MEM-02: Add project member by email returns 201")
+    void shouldAddProjectMemberByEmail() throws Exception {
+        String ownerToken = registerAndLogin("owner", "password");
+        registerAndLogin("dev", "password");
+        UUID orgId = createOrganization(ownerToken, "My Org", null);
+        UUID projectId = createProject(ownerToken, orgId, "My Project", null, false);
+
+        mockMvc.perform(post("/projects/{projectId}/members", projectId)
+                        .header("Authorization", "Bearer " + ownerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(
+                                AddProjectMemberRequest.builder()
+                                        .email(emailOf("dev"))
+                                        .role(ProjectRole.CONTRIBUTOR)
+                                        .build())))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.projectRole").value("CONTRIBUTOR"));
+    }
+
+    @Test
+    @DisplayName("PROJ-MEM-03: Add duplicate project member returns 409")
+    void shouldRejectDuplicateProjectMember() throws Exception {
+        String ownerToken = registerAndLogin("owner", "password");
+        registerAndLogin("dev", "password");
+        UUID orgId = createOrganization(ownerToken, "My Org", null);
+        UUID projectId = createProject(ownerToken, orgId, "My Project", null, false);
+        addProjectMember(ownerToken, projectId, emailOf("dev"), ProjectRole.VIEWER);
+
+        mockMvc.perform(post("/projects/{projectId}/members", projectId)
+                        .header("Authorization", "Bearer " + ownerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(
+                                AddProjectMemberRequest.builder()
+                                        .email(emailOf("dev"))
+                                        .role(ProjectRole.VIEWER)
+                                        .build())))
+                .andExpect(status().isConflict());
+    }
+
+    @Test
+    @DisplayName("PROJ-MEM-04: Add project member with OWNER role returns 400")
+    void shouldRejectAddingProjectMemberWithOwnerRole() throws Exception {
+        String ownerToken = registerAndLogin("owner", "password");
+        registerAndLogin("dev", "password");
+        UUID orgId = createOrganization(ownerToken, "My Org", null);
+        UUID projectId = createProject(ownerToken, orgId, "My Project", null, false);
+
+        mockMvc.perform(post("/projects/{projectId}/members", projectId)
+                        .header("Authorization", "Bearer " + ownerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(
+                                AddProjectMemberRequest.builder()
+                                        .email(emailOf("dev"))
+                                        .role(ProjectRole.OWNER)
+                                        .build())))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    @DisplayName("PROJ-MEM-05: Update project member role")
+    void shouldUpdateProjectMemberRole() throws Exception {
+        String ownerToken = registerAndLogin("owner", "password");
+        registerAndLogin("dev", "password");
+        UUID orgId = createOrganization(ownerToken, "My Org", null);
+        UUID projectId = createProject(ownerToken, orgId, "My Project", null, false);
+        addProjectMember(ownerToken, projectId, emailOf("dev"), ProjectRole.VIEWER);
+        UUID devUserId = getUserId("dev");
+
+        mockMvc.perform(patch("/projects/{projectId}/members/{userId}", projectId, devUserId)
+                        .header("Authorization", "Bearer " + ownerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(
+                                UpdateProjectMemberRoleRequest.builder()
+                                        .role(ProjectRole.CONTRIBUTOR)
+                                        .build())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.projectRole").value("CONTRIBUTOR"));
+    }
+
+    @Test
+    @DisplayName("PROJ-MEM-06: Update project member role to OWNER returns 400")
+    void shouldRejectUpdateProjectMemberRoleToOwner() throws Exception {
+        String ownerToken = registerAndLogin("owner", "password");
+        registerAndLogin("dev", "password");
+        UUID orgId = createOrganization(ownerToken, "My Org", null);
+        UUID projectId = createProject(ownerToken, orgId, "My Project", null, false);
+        addProjectMember(ownerToken, projectId, emailOf("dev"), ProjectRole.CONTRIBUTOR);
+        UUID devUserId = getUserId("dev");
+
+        mockMvc.perform(patch("/projects/{projectId}/members/{userId}", projectId, devUserId)
+                        .header("Authorization", "Bearer " + ownerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(
+                                UpdateProjectMemberRoleRequest.builder()
+                                        .role(ProjectRole.OWNER)
+                                        .build())))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    @DisplayName("PROJ-MEM-07: List project members")
+    void shouldListProjectMembers() throws Exception {
+        String ownerToken = registerAndLogin("owner", "password");
+        registerAndLogin("dev1", "password");
+        registerAndLogin("dev2", "password");
+        UUID orgId = createOrganization(ownerToken, "My Org", null);
+        UUID projectId = createProject(ownerToken, orgId, "My Project", null, false);
+
+        addProjectMember(ownerToken, projectId, emailOf("dev1"), ProjectRole.CONTRIBUTOR);
+        addProjectMember(ownerToken, projectId, emailOf("dev2"), ProjectRole.VIEWER);
+
+        mockMvc.perform(get("/projects/{projectId}/members", projectId)
+                        .header("Authorization", "Bearer " + ownerToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(3)); // owner + 2 members
+    }
+
+    @Test
+    @DisplayName("PROJ-MEM-08: Remove project member returns 204")
+    void shouldRemoveProjectMember() throws Exception {
+        String ownerToken = registerAndLogin("owner", "password");
+        registerAndLogin("dev", "password");
+        UUID orgId = createOrganization(ownerToken, "My Org", null);
+        UUID projectId = createProject(ownerToken, orgId, "My Project", null, false);
+        addProjectMember(ownerToken, projectId, emailOf("dev"), ProjectRole.CONTRIBUTOR);
+        UUID devUserId = getUserId("dev");
+
+        mockMvc.perform(delete("/projects/{projectId}/members/{userId}", projectId, devUserId)
+                        .header("Authorization", "Bearer " + ownerToken))
+                .andExpect(status().isNoContent());
+    }
+
+    @Test
+    @DisplayName("PROJ-MEM-09: Remove non-existent project member returns 404")
+    void shouldReturn404WhenRemovingNonExistentProjectMember() throws Exception {
+        String ownerToken = registerAndLogin("owner", "password");
+        UUID orgId = createOrganization(ownerToken, "My Org", null);
+        UUID projectId = createProject(ownerToken, orgId, "My Project", null, false);
+
+        mockMvc.perform(delete("/projects/{projectId}/members/{userId}", projectId, UUID.randomUUID())
+                        .header("Authorization", "Bearer " + ownerToken))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    @DisplayName("PROJ-MEM-10: Cannot remove project owner")
+    void shouldRejectRemovingProjectOwner() throws Exception {
+        String ownerToken = registerAndLogin("owner", "password");
+        UUID orgId = createOrganization(ownerToken, "My Org", null);
+        UUID projectId = createProject(ownerToken, orgId, "My Project", null, false);
+        UUID ownerUserId = getUserId("owner");
+
+        mockMvc.perform(delete("/projects/{projectId}/members/{userId}", projectId, ownerUserId)
+                        .header("Authorization", "Bearer " + ownerToken))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @DisplayName("PROJ-MEM-11: Add project member with missing role returns 400")
+    void shouldRejectAddProjectMemberWithMissingRole() throws Exception {
+        String ownerToken = registerAndLogin("owner", "password");
+        registerAndLogin("dev", "password");
+        UUID orgId = createOrganization(ownerToken, "My Org", null);
+        UUID projectId = createProject(ownerToken, orgId, "My Project", null, false);
+
+        mockMvc.perform(post("/projects/{projectId}/members", projectId)
+                        .header("Authorization", "Bearer " + ownerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\": \"" + emailOf("dev") + "\"}"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    @DisplayName("PROJ-MEM-12: Viewer cannot add project members")
+    void shouldForbidViewerFromAddingProjectMembers() throws Exception {
+        String ownerToken  = registerAndLogin("owner",  "password");
+        String viewerToken = registerAndLogin("viewer", "password");
+        registerAndLogin("target", "password");
+        UUID orgId = createOrganization(ownerToken, "My Org", null);
+        UUID projectId = createProject(ownerToken, orgId, "My Project", null, false);
+        addProjectMember(ownerToken, projectId, emailOf("viewer"), ProjectRole.VIEWER);
+
+        mockMvc.perform(post("/projects/{projectId}/members", projectId)
+                        .header("Authorization", "Bearer " + viewerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(
+                                AddProjectMemberRequest.builder()
+                                        .email(emailOf("target"))
+                                        .role(ProjectRole.CONTRIBUTOR)
+                                        .build())))
+                .andExpect(status().isForbidden());
+    }
+
+    // ═════════════════════════════════════════════════════════════════════
+    // REPOS
+    // ═════════════════════════════════════════════════════════════════════
+
+    @Test
+    @DisplayName("REPO-01: Connect repo to project returns 201 with repositoryId")
+    void shouldConnectRepoToProject() throws Exception {
+        String token = registerAndLogin("owner", "password");
+        UUID orgId = createOrganization(token, "Org", null);
+        UUID projectId = createProject(token, orgId, "Project", null, false);
+
+        mockMvc.perform(post("/projects/{projectId}/repos", projectId)
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(
+                                ConnectRepoRequest.builder()
+                                        .provider(RepoProvider.GITHUB)
+                                        .repositoryUrl(repoUrl(RepoProvider.GITHUB, "octo/repo"))
+                                        .accessToken(TEST_ACCESS_TOKEN)
+                                        .defaultBranch("main")
+                                        .build())))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.repositoryId").exists());
+    }
+
+    @Test
+    @DisplayName("REPO-02: Connecting same repo to a second project reuses the same Repo entity")
+    void shouldReuseSameRepoEntityWhenConnectedToSecondProject() throws Exception {
+        String token = registerAndLogin("owner", "password");
+        UUID orgId = createOrganization(token, "Org", null);
+        UUID project1Id = createProject(token, orgId, "Project One", null, false);
+        UUID project2Id = createProject(token, orgId, "Project Two", null, false);
+
+        UUID firstRepoId = connectRepo(token, project1Id, RepoProvider.GITHUB, "shared/repo", "main");
+
+        MvcResult result = mockMvc.perform(post("/projects/{projectId}/repos", project2Id)
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(
+                                ConnectRepoRequest.builder()
+                                        .provider(RepoProvider.GITHUB)
+                                        .repositoryUrl(repoUrl(RepoProvider.GITHUB, "shared/repo"))
+                                        .accessToken(TEST_ACCESS_TOKEN)
+                                        .defaultBranch("main")
+                                        .build())))
+                .andExpect(status().isCreated())
+                .andReturn();
+
+        UUID secondRepoId = UUID.fromString(
+                objectMapper.readTree(result.getResponse().getContentAsString())
+                        .get("repositoryId").asText());
+
+        assert firstRepoId.equals(secondRepoId) : "Same Repo entity must be reused";
+    }
+
+    @Test
+    @DisplayName("REPO-03: Connecting same repo twice to the same project returns 409")
+    void shouldReturn409WhenConnectingSameRepoTwiceToSameProject() throws Exception {
+        String token = registerAndLogin("owner", "password");
+        UUID orgId = createOrganization(token, "Org", null);
+        UUID projectId = createProject(token, orgId, "Project", null, false);
+
+        connectRepo(token, projectId, RepoProvider.GITHUB, "octo/repo", "main");
+
+        mockMvc.perform(post("/projects/{projectId}/repos", projectId)
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(
+                                ConnectRepoRequest.builder()
+                                        .provider(RepoProvider.GITHUB)
+                                        .repositoryUrl(repoUrl(RepoProvider.GITHUB, "octo/repo"))
+                                        .accessToken(TEST_ACCESS_TOKEN)
+                                        .defaultBranch("main")
+                                        .build())))
+                .andExpect(status().isConflict());
+    }
+
+    @Test
+    @DisplayName("REPO-04: Connecting repo already owned by different organization returns 403")
+    void shouldRejectConnectingRepoAcrossOrganizations() throws Exception {
+        String token = registerAndLogin("owner", "password");
+
+        UUID org1Id = createOrganization(token, "Org One", null);
+        UUID proj1Id = createProject(token, org1Id, "Project One", null, false);
+        connectRepo(token, proj1Id, RepoProvider.GITHUB, "shared/repo", "main");
+
+        UUID org2Id = createOrganization(token, "Org Two", null);
+        UUID proj2Id = createProject(token, org2Id, "Project Two", null, false);
+
+        mockMvc.perform(post("/projects/{projectId}/repos", proj2Id)
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(
+                                ConnectRepoRequest.builder()
+                                        .provider(RepoProvider.GITHUB)
+                                        .repositoryUrl(repoUrl(RepoProvider.GITHUB, "shared/repo"))
+                                        .accessToken(TEST_ACCESS_TOKEN)
+                                        .defaultBranch("main")
+                                        .build())))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @DisplayName("REPO-05: Connect repo with invalid URL (not a URL) returns 400")
+    void shouldRejectRepoWithInvalidUrl() throws Exception {
+        String token = registerAndLogin("owner", "password");
+        UUID orgId = createOrganization(token, "Org", null);
+        UUID projectId = createProject(token, orgId, "Project", null, false);
+
+        mockMvc.perform(post("/projects/{projectId}/repos", projectId)
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(
+                                ConnectRepoRequest.builder()
+                                        .provider(RepoProvider.GITHUB)
+                                        .repositoryUrl("not-a-url")
+                                        .accessToken(TEST_ACCESS_TOKEN)
+                                        .build())))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    @DisplayName("REPO-06: Connect repo with missing provider returns 400")
+    void shouldRejectRepoWithMissingProvider() throws Exception {
+        String token = registerAndLogin("owner", "password");
+        UUID orgId = createOrganization(token, "Org", null);
+        UUID projectId = createProject(token, orgId, "Project", null, false);
+
+        mockMvc.perform(post("/projects/{projectId}/repos", projectId)
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"repositoryUrl\": \"https://github.com/owner/repo\", \"accessToken\": \"tok\"}"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    @DisplayName("REPO-07: Connect repo with missing repositoryUrl returns 400")
+    void shouldRejectRepoWithMissingRepositoryUrl() throws Exception {
+        String token = registerAndLogin("owner", "password");
+        UUID orgId = createOrganization(token, "Org", null);
+        UUID projectId = createProject(token, orgId, "Project", null, false);
+
+        mockMvc.perform(post("/projects/{projectId}/repos", projectId)
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"provider\": \"GITHUB\", \"accessToken\": \"tok\"}"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    @DisplayName("REPO-08: List repos linked to a project returns all connected repos")
+    void shouldListReposLinkedToProject() throws Exception {
+        String token = registerAndLogin("owner", "password");
+        UUID orgId = createOrganization(token, "Org", null);
+        UUID projectId = createProject(token, orgId, "Project", null, false);
+
+        connectRepo(token, projectId, RepoProvider.GITHUB, "owner/repo-one", "main");
+        connectRepo(token, projectId, RepoProvider.GITLAB, "owner/repo-two", "main");
+
+        mockMvc.perform(get("/projects/{projectId}/repos", projectId)
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2));
+    }
+
+    @Test
+    @DisplayName("REPO-09: List repos returns empty list when no repos connected")
+    void shouldReturnEmptyListWhenNoReposLinked() throws Exception {
+        String token = registerAndLogin("owner", "password");
+        UUID orgId = createOrganization(token, "Org", null);
+        UUID projectId = createProject(token, orgId, "Project", null, false);
+
+        mockMvc.perform(get("/projects/{projectId}/repos", projectId)
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+    }
+
+    @Test
+    @DisplayName("REPO-10: Get repo by project+repoId returns correct fields")
+    void shouldGetRepoById() throws Exception {
+        String token = registerAndLogin("owner", "password");
+        UUID orgId = createOrganization(token, "Org", null);
+        UUID projectId = createProject(token, orgId, "Project", null, false);
+        UUID repoId = connectRepo(token, projectId, RepoProvider.GITHUB, "owner/repo", "main");
+
+        mockMvc.perform(get("/projects/{projectId}/repos/{repoId}", projectId, repoId)
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.provider").value("GITHUB"))
+                .andExpect(jsonPath("$.defaultBranch").value("main"));
+    }
+
+    @Test
+    @DisplayName("REPO-11: Update repo default branch")
+    void shouldUpdateRepoDefaultBranch() throws Exception {
+        String token = registerAndLogin("owner", "password");
+        UUID orgId = createOrganization(token, "Org", null);
+        UUID projectId = createProject(token, orgId, "Project", null, false);
+        UUID repoId = connectRepo(token, projectId, RepoProvider.GITHUB, "owner/repo", "main");
+
+        mockMvc.perform(patch("/projects/{projectId}/repos/{repoId}", projectId, repoId)
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(
+                                UpdateRepoRequest.builder()
+                                        .defaultBranch("develop")
+                                        .build())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.defaultBranch").value("develop"));
+    }
+
+    @Test
+    @DisplayName("REPO-12: Delete (disconnect) repo from project removes the link but not the repo if linked elsewhere")
+    void shouldDisconnectRepoFromProjectWithoutDeletingIt() throws Exception {
+        String token = registerAndLogin("owner", "password");
+        UUID orgId = createOrganization(token, "Org", null);
+        UUID proj1Id = createProject(token, orgId, "Project One", null, false);
+        UUID proj2Id = createProject(token, orgId, "Project Two", null, false);
+
+        UUID repoId = connectRepo(token, proj1Id, RepoProvider.GITHUB, "owner/repo", "main");
+        connectRepo(token, proj2Id, RepoProvider.GITHUB, "owner/repo", "main");
+
+        mockMvc.perform(delete("/projects/{projectId}/repos/{repoId}", proj1Id, repoId)
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isNoContent());
+
+        mockMvc.perform(get("/projects/{projectId}/repos/{repoId}", proj2Id, repoId)
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(get("/projects/{projectId}/repos", proj1Id)
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+    }
+
+    @Test
+    @DisplayName("REPO-13: Disconnect repo not linked to the given project returns 404")
+    void shouldReturn404WhenDisconnectingUnlinkedRepo() throws Exception {
+        String token = registerAndLogin("owner", "password");
+        UUID orgId = createOrganization(token, "Org", null);
+        UUID projectId = createProject(token, orgId, "Project", null, false);
+        UUID repoId = connectRepo(token, projectId, RepoProvider.GITHUB, "owner/repo", "main");
+
+        UUID otherProjectId = createProject(token, orgId, "Other Project", null, false);
+
+        mockMvc.perform(delete("/projects/{projectId}/repos/{repoId}", otherProjectId, repoId)
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isNotFound());
+    }
+
+    // ═════════════════════════════════════════════════════════════════════
+    // SECURITY: unauthenticated access
+    // ═════════════════════════════════════════════════════════════════════
+
+    @Test
+    @DisplayName("SEC-01: Unauthenticated request to organizations returns 403")
+    void shouldRejectUnauthenticatedOrgRequest() throws Exception {
+        mockMvc.perform(get("/organizations"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @DisplayName("SEC-02: Unauthenticated request to create organization returns 403")
+    void shouldRejectUnauthenticatedCreateOrg() throws Exception {
+        mockMvc.perform(post("/organizations")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(
+                                CreateOrganizationRequest.builder().name("Org").build())))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @DisplayName("SEC-03: Invalid JWT token returns 403")
+    void shouldRejectInvalidJwtToken() throws Exception {
+        mockMvc.perform(get("/organizations")
+                        .header("Authorization", "Bearer invalid.jwt.token"))
+                .andExpect(status().isForbidden());
+    }
+
+    // ═════════════════════════════════════════════════════════════════════
+    // HELPERS
+    // ═════════════════════════════════════════════════════════════════════
+
+    private String registerAndLogin(String username, String password) throws Exception {
+        RegisterRequest register = new RegisterRequest();
+        register.setUsername(username);
+        register.setPassword(password);
+
+        mockMvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(register)))
+                .andExpect(status().isOk());
+
+        // Set email on the user so email-based lookups work
+        User user = userRepository.findByUsername(username).orElseThrow();
+        user.setEmail(emailOf(username));
+        userRepository.save(user);
+
+        LoginRequest login = new LoginRequest();
+        login.setUsername(username);
+        login.setPassword(password);
+
+        MvcResult result = mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(login)))
+                .andExpect(status().isOk())
+                .andReturn();
+
+        return objectMapper.readTree(result.getResponse().getContentAsString())
+                .get("accessToken").asText();
+    }
+
+    private UUID createOrganization(String token, String name, String description) throws Exception {
+        CreateOrganizationRequest.CreateOrganizationRequestBuilder builder =
+                CreateOrganizationRequest.builder().name(name);
+        if (description != null) builder.description(description);
+
+        MvcResult result = mockMvc.perform(post("/organizations")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(builder.build())))
+                .andExpect(status().isCreated())
+                .andReturn();
+
+        return UUID.fromString(
+                objectMapper.readTree(result.getResponse().getContentAsString())
+                        .get("id").asText());
+    }
+
+    private UUID createProject(String token, UUID orgId, String name, String description,
+                               boolean isPublic) throws Exception {
+        CreateProjectRequest.CreateProjectRequestBuilder builder =
+                CreateProjectRequest.builder().name(name).isPublic(isPublic);
+        if (description != null) builder.description(description);
+
+        MvcResult result = mockMvc.perform(post("/organizations/{orgId}/projects", orgId)
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(builder.build())))
+                .andExpect(status().isCreated())
+                .andReturn();
+
+        return UUID.fromString(
+                objectMapper.readTree(result.getResponse().getContentAsString())
+                        .get("id").asText());
+    }
+
+    private void addOrgMember(String token, UUID orgId, String email,
+                              OrganizationMemberRole role) throws Exception {
+        mockMvc.perform(post("/organizations/{orgId}/members", orgId)
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(
+                                AddOrUpdateOrganizationMemberRequest.builder()
+                                        .email(email)
+                                        .role(role)
+                                        .build())))
+                .andExpect(status().isCreated());
+    }
+
+    private void addProjectMember(String token, UUID projectId, String email,
+                                  ProjectRole role) throws Exception {
+        mockMvc.perform(post("/projects/{projectId}/members", projectId)
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(
+                                AddProjectMemberRequest.builder()
+                                        .email(email)
+                                        .role(role)
+                                        .build())))
+                .andExpect(status().isCreated());
+    }
+
+    private UUID connectRepo(String token, UUID projectId, RepoProvider provider,
+                             String slug, String branch) throws Exception {
+        MvcResult result = mockMvc.perform(post("/projects/{projectId}/repos", projectId)
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(
+                                ConnectRepoRequest.builder()
+                                        .provider(provider)
+                                        .repositoryUrl(repoUrl(provider, slug))
+                                        .accessToken(TEST_ACCESS_TOKEN)
+                                        .defaultBranch(branch)
+                                        .build())))
+                .andExpect(status().isCreated())
+                .andReturn();
+
+        return UUID.fromString(
+                objectMapper.readTree(result.getResponse().getContentAsString())
+                        .get("repositoryId").asText());
+    }
+
+    private String emailOf(String username) {
+        return username + "@test.local";
+    }
+
+    private UUID getUserId(String username) {
+        return userRepository.findByUsername(username).orElseThrow().getId();
+    }
+
+    private String repoUrl(RepoProvider provider, String slug) {
+        return switch (provider) {
+            case GITHUB -> "https://github.com/" + slug;
+            case GITLAB -> "https://gitlab.com/" + slug;
+            case AZURE_DEVOPS -> "https://dev.azure.com/" + slug;
+            case BITBUCKET -> "https://bitbucket.org/" + slug;
+        };
+    }
+}
