@@ -19,4 +19,7 @@ public class UserPreferencesResponse {
     private boolean slackNotifications;
     private boolean breakingChangeAlerts;
     private boolean weeklyDigest;
+
+    // Slack integration
+    private String slackWebhookUrl;
 }

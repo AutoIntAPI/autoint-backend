@@ -59,4 +59,8 @@ public class UserPreferences {
     @Builder.Default
     @Column(nullable = false)
     private boolean weeklyDigest = false;
+
+    // Slack integration
+    @Column
+    private String slackWebhookUrl;
 }

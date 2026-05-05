@@ -27,7 +27,6 @@ import io.autoint.model.dto.response.UserProjectRoleResponse;
 import io.autoint.model.dto.response.UserResponse;
 import io.autoint.model.dto.response.UserSummaryResponse;
 import io.autoint.model.entity.Organization;
-import io.autoint.model.entity.ProjectMember;
 import io.autoint.model.entity.User;
 import io.autoint.model.entity.UserPreferences;
 import io.autoint.repository.OrganizationRepository;
@@ -103,6 +102,9 @@ public class UserService {
         if (request.getWeeklyDigest() != null) {
             preferences.setWeeklyDigest(request.getWeeklyDigest());
         }
+        if (request.getSlackWebhookUrl() != null) {
+            preferences.setSlackWebhookUrl(request.getSlackWebhookUrl().isBlank() ? null : request.getSlackWebhookUrl().trim());
+        }
 
         return toPreferencesResponse(userPreferencesRepository.save(preferences));
     }
@@ -140,7 +142,7 @@ public class UserService {
     @Transactional(readOnly = true)
     public UserResponse getUserById(UUID requesterId, UUID targetUserId) {
         authorizationService.requireSelf(requesterId, targetUserId);
-        
+
         User target = findUserById(targetUserId);
 
         return toUserResponse(target);
@@ -148,8 +150,8 @@ public class UserService {
 
     @Transactional
     public UserResponse createUser(UUID adminId, CreateUserRequest request) {
-        authorizationService.requireProjectRole(adminId, null, ProjectRole.PROJECT_ADMIN, ProjectRole.PROJECT_OWNER); 
-        
+        authorizationService.requireProjectRole(adminId, null, ProjectRole.PROJECT_ADMIN, ProjectRole.PROJECT_OWNER);
+
         if (userRepository.existsByEmail(request.getEmail())) {
             throw new UserAlreadyExistsException("A user with this email already exists.");
         }
@@ -175,7 +177,7 @@ public class UserService {
     public MessageResponse deactivateUser(UUID adminId, UUID targetUserId) {
         authorizationService.requireSelf(adminId, targetUserId);
         authorizationService.requireSameOrganization(adminId, targetUserId);
-        
+
         User target = findUserById(targetUserId);
         target.setStatus(UserStatus.INACTIVE);
         userRepository.save(target);
@@ -189,7 +191,7 @@ public class UserService {
     public MessageResponse reactivateUser(UUID adminId, UUID targetUserId) {
         authorizationService.requireSelf(adminId, targetUserId);
         User target = findUserById(targetUserId);
-        
+
         target.setStatus(UserStatus.ACTIVE);
         userRepository.save(target);
         emailService.sendAccountReactivatedEmail(target.getEmail());
@@ -201,7 +203,7 @@ public class UserService {
     public void deleteUser(UUID adminId, UUID targetUserId, DeleteUserRequest request) {
         authorizationService.requireSelf(adminId, targetUserId);
         authorizationService.requireSameOrganization(adminId, targetUserId);
-        
+
         User target = findUserById(targetUserId);
 
         if (!target.getEmail().equalsIgnoreCase(request.getConfirmEmail())) {
@@ -265,17 +267,6 @@ public class UserService {
                 .build();
     }
 
-    private List<UserProjectRoleResponse> resolveProjectRoles(UUID userId) {
-        return projectMemberRepository.findByUserId(userId).stream()
-                .map(member -> UserProjectRoleResponse.builder()
-                        .projectId(member.getProject().getId())
-                        .projectName(member.getProject().getName())
-                        .organizationId(member.getProject().getOrganization().getId())
-                        .projectRole(member.getProjectRole())
-                        .build())
-                .toList();
-    }
-
     private UserPreferencesResponse toPreferencesResponse(UserPreferences preferences) {
         return UserPreferencesResponse.builder()
                 .theme(preferences.getTheme())
@@ -283,6 +274,18 @@ public class UserService {
                 .slackNotifications(preferences.isSlackNotifications())
                 .breakingChangeAlerts(preferences.isBreakingChangeAlerts())
                 .weeklyDigest(preferences.isWeeklyDigest())
+                .slackWebhookUrl(preferences.getSlackWebhookUrl())
                 .build();
+    }
+
+    private List<UserProjectRoleResponse> resolveProjectRoles(UUID userId) {
+        return projectMemberRepository.findByUserId(userId).stream()
+                .map(pm -> UserProjectRoleResponse.builder()
+                        .projectId(pm.getProject().getId())
+                        .projectName(pm.getProject().getName())
+                        .organizationId(pm.getProject().getOrganization().getId())
+                        .projectRole(pm.getProjectRole())
+                        .build())
+                .toList();
     }
 }

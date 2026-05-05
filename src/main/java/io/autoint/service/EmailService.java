@@ -45,6 +45,12 @@ public class EmailService {
         sendSimpleMessage(toEmail, "Welcome to AutoInt", "Welcome " + firstName + ", your account is ready.");
     }
 
+    @Async
+    public void sendTestEmail(String toEmail) {
+        sendSimpleMessage(toEmail, "AutoInt — Email Integration Test",
+                "This is a test message from AutoInt to confirm your email integration is working correctly.");
+    }
+
     private void sendSimpleMessage(String toEmail, String subject, String text) {
         try {
             SimpleMailMessage message = new SimpleMailMessage();
