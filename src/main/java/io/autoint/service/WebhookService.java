@@ -4,8 +4,8 @@ import io.autoint.enums.AnalysisStatus;
 import io.autoint.enums.PRStatus;
 import io.autoint.enums.RepoProvider;
 import io.autoint.event.WebhookReceivedEvent;
-import io.autoint.exception.InvalidWebhookSignatureException;
-import io.autoint.exception.RepoNotFoundException;
+import io.autoint.exception.UnauthorizedException;
+import io.autoint.exception.NotFoundException;
 import io.autoint.model.entity.PullRequest;
 import io.autoint.model.entity.Repo;
 import io.autoint.repository.PullRequestRepository;
@@ -50,11 +50,11 @@ public class WebhookService {
         // Strategy: extract fullName from payload, look up repo, then validate signature.
         String fullName = extractGitHubFullName(rawBody);
         Repo repo = repoRepository.findByProviderAndFullName(RepoProvider.GITHUB, fullName)
-            .orElseThrow(() -> new RepoNotFoundException(
+            .orElseThrow(() -> new NotFoundException(
                 "No connected GitHub repository found for: " + fullName));
 
         if (!validateGitHubSignature(rawBody, signatureHeader, repo.getWebhookSecret())) {
-            throw new InvalidWebhookSignatureException("Invalid GitHub webhook signature.");
+            throw new UnauthorizedException("Invalid GitHub webhook signature.");
         }
 
         if (!"pull_request".equals(eventType)) {
@@ -96,11 +96,11 @@ public class WebhookService {
 
         String fullName = extractGitLabFullName(rawBody);
         Repo repo = repoRepository.findByProviderAndFullName(RepoProvider.GITLAB, fullName)
-            .orElseThrow(() -> new RepoNotFoundException(
+            .orElseThrow(() -> new NotFoundException(
                 "No connected GitLab repository found for: " + fullName));
 
         if (!validateGitLabToken(tokenHeader, repo.getWebhookSecret())) {
-            throw new InvalidWebhookSignatureException("Invalid GitLab webhook token.");
+            throw new UnauthorizedException("Invalid GitLab webhook token.");
         }
 
         if (!"Merge Request Hook".equals(eventType)) {

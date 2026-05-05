@@ -7,8 +7,8 @@ import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 
-import io.autoint.exception.InvalidRepoCredentialsException;
-import io.autoint.exception.RepoNotFoundException;
+import io.autoint.exception.UnauthorizedException;
+import io.autoint.exception.NotFoundException;
 
 /**
  * Thin wrapper around the GitHub REST API.
@@ -36,8 +36,8 @@ public class GitHubApiClient {
     /**
      * Fetches basic metadata about a GitHub repository.
      *
-     * @throws InvalidRepoCredentialsException if the token is missing/invalid (401/403)
-     * @throws RepoNotFoundException           if the repository does not exist (404)
+     * @throws UnauthorizedException if the token is missing/invalid (401/403)
+     * @throws NotFoundException           if the repository does not exist (404)
      */
     public RepoInfo fetchRepo(String fullName, String accessToken) {
         Map<String, Object> body = restClient.get()
@@ -47,13 +47,13 @@ public class GitHubApiClient {
                 .onStatus(
                         status -> status.value() == 401 || status.value() == 403,
                         (request, response) -> {
-                            throw new InvalidRepoCredentialsException(
+                            throw new UnauthorizedException(
                                     "GitHub access token is invalid or lacks access to repository: " + fullName);
                         })
                 .onStatus(
                         status -> status.value() == 404,
                         (request, response) -> {
-                            throw new RepoNotFoundException(
+                            throw new NotFoundException(
                                     "Repository not found on GitHub: " + fullName);
                         })
                 .body(new ParameterizedTypeReference<>() {});

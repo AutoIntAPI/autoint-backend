@@ -1,7 +1,6 @@
 package io.autoint.service;
 
-import io.autoint.exception.AvatarNotFoundException;
-import io.autoint.exception.UserNotFoundException;
+import io.autoint.exception.NotFoundException;
 import io.autoint.model.dto.response.AvatarUploadResponse;
 import io.autoint.model.entity.User;
 import io.autoint.repository.UserRepository;
@@ -34,7 +33,7 @@ public class AvatarService {
         validateFile(file);
 
         User user = userRepository.findById(userId)
-            .orElseThrow(() -> new UserNotFoundException("User not found: " + userId));
+            .orElseThrow(() -> new NotFoundException("User not found: " + userId));
 
         byte[] avatarData;
         try {
@@ -74,7 +73,7 @@ public class AvatarService {
 
     public void deleteAvatar(UUID userId) {
         User user = userRepository.findById(userId)
-            .orElseThrow(() -> new UserNotFoundException("User not found: " + userId));
+            .orElseThrow(() -> new NotFoundException("User not found: " + userId));
 
         attachmentService.deleteByOwner(userId, AttachmentServiceOwner.USER_AVATAR);
         user.setAvatarData(null);
@@ -86,11 +85,11 @@ public class AvatarService {
 
     public AttachmentDownloadResult getAvatarDownloadResult(UUID userId) {
         User user = userRepository.findById(userId)
-            .orElseThrow(() -> new UserNotFoundException("User not found: " + userId));
+            .orElseThrow(() -> new NotFoundException("User not found: " + userId));
 
         String avatarUrl = user.getAvatarUrl();
         if (avatarUrl == null || avatarUrl.isBlank()) {
-            throw new AvatarNotFoundException("Avatar not found for user: " + userId);
+            throw new NotFoundException("Avatar not found for user: " + userId);
         }
 
         AttachmentReference reference = parseAttachmentReference(avatarUrl, userId);
@@ -117,7 +116,7 @@ public class AvatarService {
             URI uri = URI.create(avatarUrl);
             String path = uri.getPath();
             if (path == null || path.isBlank()) {
-                throw new AvatarNotFoundException("Avatar not found for user: " + userId);
+                throw new NotFoundException("Avatar not found for user: " + userId);
             }
 
             String[] segments = path.split("/");
@@ -125,12 +124,12 @@ public class AvatarService {
             UUID attachmentId = UUID.fromString(idSegment);
             String token = extractToken(uri.getQuery());
             if (token == null || token.isBlank()) {
-                throw new AvatarNotFoundException("Avatar not found for user: " + userId);
+                throw new NotFoundException("Avatar not found for user: " + userId);
             }
 
             return new AttachmentReference(attachmentId, token);
         } catch (IllegalArgumentException ex) {
-            throw new AvatarNotFoundException("Avatar not found for user: " + userId);
+            throw new NotFoundException("Avatar not found for user: " + userId);
         }
     }
 

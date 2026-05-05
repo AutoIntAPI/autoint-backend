@@ -7,8 +7,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import io.autoint.enums.AttachmentServiceOwner;
-import io.autoint.exception.AttachmentAccessDeniedException;
-import io.autoint.exception.AttachmentNotFoundException;
+import io.autoint.exception.ForbiddenException;
+import io.autoint.exception.NotFoundException;
 import io.autoint.model.dto.request.AttachmentUploadRequest;
 import io.autoint.model.dto.response.AttachmentDownloadResult;
 import io.autoint.model.dto.response.AttachmentResponse;
@@ -45,10 +45,10 @@ public class AttachmentService {
 
     public AttachmentDownloadResult download(UUID id, String securityToken) {
         Attachment attachment = attachmentRepository.findById(id)
-            .orElseThrow(() -> new AttachmentNotFoundException("Attachment not found: " + id));
+            .orElseThrow(() -> new NotFoundException("Attachment not found: " + id));
 
         if (!attachment.getSecurityToken().equals(securityToken)) {
-            throw new AttachmentAccessDeniedException("Attachment token mismatch.");
+            throw new ForbiddenException("Attachment token mismatch.");
         }
 
         return new AttachmentDownloadResult(attachment.getData(), attachment.getMimeType(), attachment.getFilename());
@@ -57,10 +57,10 @@ public class AttachmentService {
     @Transactional
     public AttachmentResponse replace(UUID id, String securityToken, byte[] newData) {
         Attachment attachment = attachmentRepository.findById(id)
-            .orElseThrow(() -> new AttachmentNotFoundException("Attachment not found: " + id));
+            .orElseThrow(() -> new NotFoundException("Attachment not found: " + id));
 
         if (!attachment.getSecurityToken().equals(securityToken)) {
-            throw new AttachmentAccessDeniedException("Attachment token mismatch.");
+            throw new ForbiddenException("Attachment token mismatch.");
         }
 
         attachment.setData(newData);

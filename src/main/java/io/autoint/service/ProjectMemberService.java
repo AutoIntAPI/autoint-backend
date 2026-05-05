@@ -11,10 +11,9 @@ import org.springframework.transaction.annotation.Transactional;
 import io.autoint.enums.ProjectMemberStatus;
 import io.autoint.enums.ProjectRole;
 import io.autoint.event.ProjectMemberChangedEvent;
-import io.autoint.exception.ForbiddenActionException;
-import io.autoint.exception.MemberAlreadyInProjectException;
-import io.autoint.exception.ProjectMemberNotFoundException;
-import io.autoint.exception.ProjectNotFoundException;
+import io.autoint.exception.ForbiddenException;
+import io.autoint.exception.ConflictException;
+import io.autoint.exception.NotFoundException;
 import io.autoint.model.dto.request.AddProjectMemberRequest;
 import io.autoint.model.dto.request.ProjectMemberListParams;
 import io.autoint.model.dto.request.UpdateProjectMemberRoleRequest;
@@ -70,14 +69,14 @@ public class ProjectMemberService {
 
         String normalizedEmail = req.getEmail().trim().toLowerCase();
         User targetUser = userRepository.findByEmail(normalizedEmail)
-            .orElseThrow(() -> new io.autoint.exception.UserNotFoundException("User not found by email: " + normalizedEmail));
+            .orElseThrow(() -> new io.autoint.exception.NotFoundException("User not found by email: " + normalizedEmail));
 
         if (projectMemberRepository.existsByProjectIdAndUserId(projectId, targetUser.getId())) {
-            throw new MemberAlreadyInProjectException("Member is already in the project.");
+            throw new ConflictException("Member is already in the project.");
         }
 
         if (req.getRole() == ProjectRole.OWNER) {
-            throw new ForbiddenActionException("A project can only have one owner. Transfer ownership instead.");
+            throw new ForbiddenException("A project can only have one owner. Transfer ownership instead.");
         }
 
         ProjectMember member = ProjectMember.builder()
@@ -107,13 +106,13 @@ public class ProjectMemberService {
         ProjectMember targetMember = findMember(projectId, targetUserId);
 
         if (req.getRole() == ProjectRole.OWNER) {
-            throw new ForbiddenActionException("Cannot promote a member to owner. A project can only have one owner.");
+            throw new ForbiddenException("Cannot promote a member to owner. A project can only have one owner.");
         }
 
         if (callerId.equals(targetUserId)
             && callerMember.getProjectRole() == ProjectRole.OWNER
             && req.getRole() != ProjectRole.OWNER) {
-            throw new ForbiddenActionException("Project owner cannot downgrade their own role.");
+            throw new ForbiddenException("Project owner cannot downgrade their own role.");
         }
 
         targetMember.setProjectRole(req.getRole());
@@ -133,7 +132,7 @@ public class ProjectMemberService {
         ProjectMember targetMember = findMember(projectId, targetUserId);
 
         if(targetMember.getProjectRole() == ProjectRole.OWNER) {
-            throw new ForbiddenActionException("Project owner cannot be removed. Transfer ownership before removing.");
+            throw new ForbiddenException("Project owner cannot be removed. Transfer ownership before removing.");
         }
 
         projectMemberRepository.delete(targetMember);
@@ -143,12 +142,12 @@ public class ProjectMemberService {
 
     private Project assertProjectExists(UUID projectId) {
         return projectRepository.findById(projectId)
-            .orElseThrow(() -> new ProjectNotFoundException("Project not found: " + projectId));
+            .orElseThrow(() -> new NotFoundException("Project not found: " + projectId));
     }
 
     private ProjectMember findMember(UUID projectId, UUID userId) {
         return projectMemberRepository.findByProjectIdAndUserId(projectId, userId)
-            .orElseThrow(() -> new ProjectMemberNotFoundException(
+            .orElseThrow(() -> new NotFoundException(
                 "Project member not found for user " + userId + " in project " + projectId));
     }
 
