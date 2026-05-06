@@ -51,6 +51,17 @@ public class EmailService {
                 "This is a test message from AutoInt to confirm your email integration is working correctly.");
     }
 
+    // ── PR / notification emails ──────────────────────────────────────────────
+
+    /**
+     * Generic notification email used by {@code NotificationService#sendNotification}.
+     * The subject and body are composed by the event listener for each event type.
+     */
+    @Async
+    public void sendNotificationEmail(String toEmail, String subject, String body) {
+        sendSimpleMessage(toEmail, subject, body);
+    }
+
     private void sendSimpleMessage(String toEmail, String subject, String text) {
         try {
             SimpleMailMessage message = new SimpleMailMessage();

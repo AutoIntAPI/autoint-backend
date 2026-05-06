@@ -1,6 +1,7 @@
 package io.autoint.service;
 
 import io.autoint.enums.IntegrationType;
+import io.autoint.enums.NotificationCategory;
 import io.autoint.exception.UserNotFoundException;
 import io.autoint.model.dto.request.ConfigureSlackRequest;
 import io.autoint.model.dto.request.TestEmailRequest;
@@ -13,6 +14,8 @@ import io.autoint.model.entity.UserPreferences;
 import io.autoint.repository.UserPreferencesRepository;
 import io.autoint.repository.UserRepository;
 import lombok.AllArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -22,12 +25,63 @@ import java.util.UUID;
 
 @Service
 @AllArgsConstructor
+@Slf4j
 public class NotificationService {
 
     private final UserPreferencesRepository userPreferencesRepository;
     private final UserRepository userRepository;
     private final SlackService slackService;
     private final EmailService emailService;
+
+    // ── Dispatch ──────────────────────────────────────────────────────────────
+
+    /**
+     * Dispatches a notification to a user through whichever channels they have enabled,
+     * gated by the notification category:
+     * <ul>
+     *   <li>{@link NotificationCategory#BREAKING_CHANGE} — also requires {@code breakingChangeAlerts} to be on</li>
+     *   <li>{@link NotificationCategory#GENERAL} — only the base email/Slack toggles are checked</li>
+     * </ul>
+     * Runs asynchronously so callers (event listeners) are never blocked by I/O.
+     */
+    @Async
+    public void sendNotification(UUID userId, NotificationCategory category, String subject, String body) {
+        User user = userRepository.findById(userId).orElse(null);
+        if (user == null) {
+            log.warn("sendNotification: user {} not found, skipping", userId);
+            return;
+        }
+
+        UserPreferences prefs = userPreferencesRepository.findByUserId(userId)
+                .orElse(null);
+
+        // No preferences row means the user has never touched their settings —
+        // fall back to the entity defaults (emailNotifications=true, slackNotifications=false).
+        boolean emailOn  = prefs == null || prefs.isEmailNotifications();
+        boolean slackOn  = prefs != null && prefs.isSlackNotifications()
+                           && prefs.getSlackWebhookUrl() != null;
+        boolean breakingAlertsOn = prefs == null || prefs.isBreakingChangeAlerts();
+
+        if (category == NotificationCategory.BREAKING_CHANGE && !breakingAlertsOn) {
+            log.debug("sendNotification: user {} has breakingChangeAlerts disabled, skipping", userId);
+            return;
+        }
+
+        if (emailOn && user.getEmail() != null) {
+            emailService.sendNotificationEmail(user.getEmail(), subject, body);
+        }
+
+        if (slackOn) {
+            String slackText = subject + "\n" + body;
+            try {
+                slackService.sendMessage(prefs.getSlackWebhookUrl(), slackText);
+            } catch (Exception ex) {
+                // Slack delivery failure is already logged inside SlackService; don't let it
+                // crash the listener or suppress the email that may have already been sent.
+                log.warn("sendNotification: Slack delivery failed for user {}: {}", userId, ex.getMessage());
+            }
+        }
+    }
 
     // ── Notification settings ─────────────────────────────────────────────────
 
