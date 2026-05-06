@@ -67,12 +67,14 @@ public class OrganizationMemberService {
         }
 
         Organization organization = organizationService.findOrganization(organizationId);
+        User callerUser = userRepository.findById(callerId)
+                .orElseThrow(() -> new NotFoundException("Caller user not found"));
 
         OrganizationMember member = OrganizationMember.builder()
                 .organization(organization)
-                .userId(targetUser.getId())
+                .user(targetUser)
                 .role(request.getRole())
-                .invitedBy(callerId)
+                .invitedBy(callerUser)
                 .build();
 
         member = organizationMemberRepository.save(member);

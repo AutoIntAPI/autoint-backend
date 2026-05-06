@@ -29,7 +29,7 @@ class OrganizationMemberControllerTest extends ControllerTestBase {
         organizationMemberRepository.save(
             io.autoint.model.entity.OrganizationMember.builder()
                 .organization(organizationRepository.findById(orgId).orElseThrow())
-                .userId(user.getId())
+                .user(user)
                 .role(role)
                 .build()
         );

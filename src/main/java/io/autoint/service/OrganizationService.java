@@ -10,7 +10,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import io.autoint.enums.OrganizationMemberRole;
 import io.autoint.event.OrganizationCreatedEvent;
-import io.autoint.event.OrganizationDeletedEvent;
 import io.autoint.event.OrganizationUpdatedEvent;
 import io.autoint.exception.BadRequestException;
 import io.autoint.exception.NotFoundException;
@@ -22,10 +21,12 @@ import io.autoint.model.dto.response.OrganizationDetailResponse;
 import io.autoint.model.dto.response.OrganizationSummaryResponse;
 import io.autoint.model.entity.Organization;
 import io.autoint.model.entity.OrganizationMember;
+import io.autoint.model.entity.User;
 import io.autoint.repository.OrganizationMemberRepository;
 import io.autoint.repository.OrganizationRepository;
 import io.autoint.repository.ProjectMemberRepository;
 import io.autoint.repository.ProjectRepository;
+import io.autoint.repository.UserRepository;
 import io.autoint.security.context.AuthorizationService;
 import lombok.AllArgsConstructor;
 
@@ -37,6 +38,7 @@ public class OrganizationService {
     private final OrganizationMemberRepository organizationMemberRepository;
     private final ProjectMemberRepository projectMemberRepository;
     private final ProjectRepository projectRepository;
+    private final UserRepository userRepository;
     private final ApplicationEventPublisher eventPublisher;
     private final AuthorizationService authorizationService;
 
@@ -66,9 +68,11 @@ public class OrganizationService {
         Organization savedOrg = organizationRepository.save(organization);
 
         // Auto-enroll creator as OWNER
+        User creator = userRepository.findById(userId)
+                .orElseThrow(() -> new NotFoundException("User not found: " + userId));
         OrganizationMember ownerMember = OrganizationMember.builder()
                 .organization(savedOrg)
-                .userId(userId)
+                .user(creator)
                 .role(OrganizationMemberRole.OWNER)
                 .build();
         organizationMemberRepository.save(ownerMember);
@@ -158,7 +162,7 @@ public class OrganizationService {
         int memberCount = members.size();
         UUID createdBy = members.stream()
                 .filter(m -> m.getRole() == OrganizationMemberRole.OWNER)
-                .map(OrganizationMember::getUserId)
+                .map(m -> m.getUser().getId())
                 .findFirst()
                 .orElse(null);
 

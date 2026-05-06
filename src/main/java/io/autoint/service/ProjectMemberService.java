@@ -81,14 +81,14 @@ public class ProjectMemberService {
 
         ProjectMember member = ProjectMember.builder()
             .project(project)
-            .userId(targetUser.getId())
+            .user(targetUser)
             .projectRole(req.getRole())
             .status(ProjectMemberStatus.INVITED)
             .build();
 
         ProjectMember saved = projectMemberRepository.save(member);
         // ⚠️ REVIEW LATER: async email invitation strategy is not decided.
-        eventPublisher.publishEvent(new ProjectMemberChangedEvent(projectId, saved.getUserId(), ProjectMemberChangedEvent.ChangeType.ADDED));
+        eventPublisher.publishEvent(new ProjectMemberChangedEvent(projectId, saved.getUser().getId(), ProjectMemberChangedEvent.ChangeType.ADDED));
         return toMemberResponse(saved);
     }
 
@@ -153,7 +153,7 @@ public class ProjectMemberService {
 
     private ProjectMemberSummaryResponse toMemberListResponse(ProjectMember member) {
         return ProjectMemberSummaryResponse.builder()
-            .userId(member.getUserId())
+            .userId(member.getUser().getId())
             .projectRole(member.getProjectRole().name())
             .status(member.getStatus().name())
             .joinedAt(member.getJoinedAt())
@@ -164,7 +164,7 @@ public class ProjectMemberService {
         return ProjectMemberActionResponse.builder()
             .memberId(member.getId())
             .projectId(member.getProject().getId())
-            .userId(member.getUserId())
+            .userId(member.getUser().getId())
             .projectRole(member.getProjectRole().name())
             .status(member.getStatus().name())
             .build();

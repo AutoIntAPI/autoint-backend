@@ -83,9 +83,10 @@ public class ProjectService {
 
         Project saved = projectRepository.save(project);
 
+        User caller = userService.findUserById(callerId);
         ProjectMember ownerMember = ProjectMember.builder()
                 .project(saved)
-                .userId(callerId)
+                .user(caller)
                 .projectRole(ProjectRole.OWNER)
                 .status(ProjectMemberStatus.ACTIVE)
                 .build();
@@ -168,8 +169,9 @@ public class ProjectService {
     }
 
     private void upsertMember(Project project, ProjectMemberRequest memberReq) {
+        User user = userService.findUserById(memberReq.getUserId());
         ProjectMember member = projectMemberRepository.findByProjectIdAndUserId(project.getId(), memberReq.getUserId())
-                .orElseGet(() -> ProjectMember.builder().project(project).userId(memberReq.getUserId()).build());
+                .orElseGet(() -> ProjectMember.builder().project(project).user(user).build());
 
         member.setProjectRole(memberReq.getProjectRole());
         projectMemberRepository.save(member);
@@ -232,10 +234,10 @@ public class ProjectService {
     }
 
     private ProjectMemberSummaryResponse toMemberResponse(ProjectMember member) {
-        User user = userService.findUserById(member.getUserId());
+        User user = member.getUser();
         String avatarUrl = user.getAvatarUrl();
         return ProjectMemberSummaryResponse.builder()
-                .userId(member.getUserId())
+                .userId(user.getId())
                 .email(user.getEmail())
                 .fullName(buildFullName(user))
                 .avatarUrl(avatarUrl)
