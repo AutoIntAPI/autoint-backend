@@ -5,7 +5,6 @@ import java.util.List;
 import java.util.UUID;
 
 import org.springframework.context.ApplicationEventPublisher;
-import org.springframework.security.access.method.P;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -170,7 +169,7 @@ public class ProjectService {
 
     private void upsertMember(Project project, ProjectMemberRequest memberReq) {
         User user = userService.findUserById(memberReq.getUserId());
-        ProjectMember member = projectMemberRepository.findByProjectIdAndUserId(project.getId(), memberReq.getUserId())
+        ProjectMember member = projectMemberRepository.findByProject_IdAndUser_Id(project.getId(), memberReq.getUserId())
                 .orElseGet(() -> ProjectMember.builder().project(project).user(user).build());
 
         member.setProjectRole(memberReq.getProjectRole());
@@ -183,7 +182,7 @@ public class ProjectService {
     }
 
     private ProjectSummaryResponse toSummary(Project project) {
-        List<ProjectMember> rawMembers = projectMemberRepository.findByProjectId(project.getId());
+        List<ProjectMember> rawMembers = projectMemberRepository.findByProject_Id(project.getId());
         List<ProjectMemberSummaryResponse> members = rawMembers.stream()
                 .map(this::toMemberResponse)
                 .toList();
@@ -208,7 +207,7 @@ public class ProjectService {
     }
 
     private ProjectDetailResponse toDetail(Project project) {
-        List<ProjectMember> rawMembers = projectMemberRepository.findByProjectId(project.getId());
+        List<ProjectMember> rawMembers = projectMemberRepository.findByProject_Id(project.getId());
         List<ProjectMemberSummaryResponse> members = rawMembers.stream()
                 .map(this::toMemberResponse)
                 .toList();

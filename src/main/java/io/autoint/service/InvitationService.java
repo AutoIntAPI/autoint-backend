@@ -73,7 +73,7 @@ public class InvitationService {
 
         // If user already exists in the system, check they aren't already a member
         userRepository.findByEmail(normalizedEmail).ifPresent(existingUser -> {
-            if (projectMemberRepository.existsByProjectIdAndUserId(projectId, existingUser.getId())) {
+            if (projectMemberRepository.existsByProject_IdAndUser_Id(projectId, existingUser.getId())) {
                 throw new ConflictException("This user is already a member of the project.");
             }
         });
@@ -221,7 +221,7 @@ public class InvitationService {
             throw new ForbiddenException("This invitation was sent to a different email address.");
         }
 
-        if (projectMemberRepository.existsByProjectIdAndUserId(invitation.getProjectId(), callerId)) {
+        if (projectMemberRepository.existsByProject_IdAndUser_Id(invitation.getProjectId(), callerId)) {
             throw new ConflictException("You are already a member of this project.");
         }
 

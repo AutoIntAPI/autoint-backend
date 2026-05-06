@@ -88,7 +88,7 @@ class InvitationFlowIT extends IntegrationTestBase {
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.userId").exists());
 
-        assertThat(projectMemberRepository.existsByProjectIdAndUserId(
+        assertThat(projectMemberRepository.existsByProject_IdAndUser_Id(
             projectId,
             userRepository.findByUsername("invitee").orElseThrow().getId())).isTrue();
 

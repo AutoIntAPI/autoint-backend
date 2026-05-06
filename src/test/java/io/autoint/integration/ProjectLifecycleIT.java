@@ -78,7 +78,7 @@ class ProjectLifecycleIT extends IntegrationTestBase {
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.projectRole").value("VIEWER"));
 
-        assertThat(projectMemberRepository.findByProjectIdAndUserId(
+        assertThat(projectMemberRepository.findByProject_IdAndUser_Id(
                 projectId,
                 userRepository.findByUsername("member").orElseThrow().getId()).orElseThrow().getProjectRole())
             .isEqualTo(ProjectRole.VIEWER);
@@ -102,7 +102,7 @@ class ProjectLifecycleIT extends IntegrationTestBase {
 
         assertThat(projectRepository.findById(projectId)).isEmpty();
         assertThat(repoRepository.findById(repoId)).isPresent();
-        assertThat(projectMemberRepository.findByProjectId(projectId)).isEmpty();
+        assertThat(projectMemberRepository.findByProject_Id(projectId)).isEmpty();
     }
 
     private UUID createAndAttachRepo(String ownerToken, UUID projectId) throws Exception {

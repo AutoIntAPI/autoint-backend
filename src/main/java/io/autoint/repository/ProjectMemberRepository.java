@@ -15,15 +15,15 @@ import io.autoint.model.entity.ProjectMember;
 
 public interface ProjectMemberRepository extends JpaRepository<ProjectMember, UUID> {
 
-    Optional<ProjectMember> findByProjectIdAndUserId(UUID projectId, UUID userId);
+    Optional<ProjectMember> findByProject_IdAndUser_Id(UUID projectId, UUID userId);
 
-    List<ProjectMember> findByUserId(UUID userId);
+    List<ProjectMember> findByUser_Id(UUID userId);
 
-    boolean existsByProjectIdAndUserId(UUID projectId, UUID userId);
+    boolean existsByProject_IdAndUser_Id(UUID projectId, UUID userId);
 
-    List<ProjectMember> findByProjectId(UUID projectId);
+    List<ProjectMember> findByProject_Id(UUID projectId);
 
-    Page<ProjectMember> findByProjectId(UUID projectId, Pageable pageable);
+    Page<ProjectMember> findByProject_Id(UUID projectId, Pageable pageable);
 
     /**
      * Returns all project IDs within the given organization that the user belongs to.
