@@ -256,7 +256,7 @@ public class UserService {
     }
 
     private List<UserProjectRoleResponse> resolveProjectRoles(UUID userId) {
-        return projectMemberRepository.findByUserId(userId).stream()
+        return projectMemberRepository.findByUser_Id(userId).stream()
                 .map(member -> UserProjectRoleResponse.builder()
                         .projectId(member.getProject().getId())
                         .projectName(member.getProject().getName())

@@ -109,7 +109,7 @@ public class AuthorizationService {
             return;
         }
         ProjectRole actualRole = projectMemberRepo
-                .findByProjectIdAndUserId(projectId, callerId)
+                .findByProject_IdAndUser_Id(projectId, callerId)
                 .map(ProjectMember::getProjectRole)
                 .orElseThrow(() -> new ForbiddenException("You are not a member of this project."));
 

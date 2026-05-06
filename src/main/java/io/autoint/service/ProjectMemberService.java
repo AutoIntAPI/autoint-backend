@@ -11,8 +11,8 @@ import org.springframework.transaction.annotation.Transactional;
 import io.autoint.enums.ProjectMemberStatus;
 import io.autoint.enums.ProjectRole;
 import io.autoint.event.ProjectMemberChangedEvent;
-import io.autoint.exception.ForbiddenException;
 import io.autoint.exception.ConflictException;
+import io.autoint.exception.ForbiddenException;
 import io.autoint.exception.NotFoundException;
 import io.autoint.model.dto.request.AddProjectMemberRequest;
 import io.autoint.model.dto.request.ProjectMemberListParams;
@@ -49,7 +49,7 @@ public class ProjectMemberService {
             ProjectRole.CONTRIBUTOR, 
             ProjectRole.VIEWER );
 
-        return projectMemberRepository.findByProjectId(projectId)
+        return projectMemberRepository.findByProject_Id(projectId)
             .stream()
             .filter(m -> params == null || params.getRole() == null || m.getProjectRole() == params.getRole())
             .filter(m -> params == null || params.getStatus() == null || m.getStatus() == params.getStatus())
@@ -71,7 +71,7 @@ public class ProjectMemberService {
         User targetUser = userRepository.findByEmail(normalizedEmail)
             .orElseThrow(() -> new io.autoint.exception.NotFoundException("User not found by email: " + normalizedEmail));
 
-        if (projectMemberRepository.existsByProjectIdAndUserId(projectId, targetUser.getId())) {
+        if (projectMemberRepository.existsByProject_IdAndUser_Id(projectId, targetUser.getId())) {
             throw new ConflictException("Member is already in the project.");
         }
 
@@ -146,7 +146,7 @@ public class ProjectMemberService {
     }
 
     private ProjectMember findMember(UUID projectId, UUID userId) {
-        return projectMemberRepository.findByProjectIdAndUserId(projectId, userId)
+        return projectMemberRepository.findByProject_IdAndUser_Id(projectId, userId)
             .orElseThrow(() -> new NotFoundException(
                 "Project member not found for user " + userId + " in project " + projectId));
     }
