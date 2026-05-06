@@ -101,7 +101,7 @@ class ProjectLifecycleIT extends IntegrationTestBase {
             .andExpect(status().isNoContent());
 
         assertThat(projectRepository.findById(projectId)).isEmpty();
-        assertThat(repoRepository.findById(repoId)).isPresent();
+        assertThat(repoRepository.findById(repoId)).isEmpty();
         assertThat(projectMemberRepository.findByProject_Id(projectId)).isEmpty();
     }
 

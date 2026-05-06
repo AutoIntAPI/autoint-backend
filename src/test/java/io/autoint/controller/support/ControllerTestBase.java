@@ -57,7 +57,6 @@ import io.autoint.service.GitHubApiClient;
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
-@Transactional
 public abstract class ControllerTestBase {
 
     @Autowired
