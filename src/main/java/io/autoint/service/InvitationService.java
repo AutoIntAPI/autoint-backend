@@ -242,7 +242,7 @@ public class InvitationService {
     private void addProjectMember(Project project, User user, ProjectRole role) {
         ProjectMember member = ProjectMember.builder()
             .project(project)
-            .userId(user.getId())
+            .user(user)
             .projectRole(role)
             .status(ProjectMemberStatus.ACTIVE)
             .build();

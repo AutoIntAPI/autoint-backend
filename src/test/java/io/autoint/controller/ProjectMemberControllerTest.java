@@ -41,7 +41,7 @@ class ProjectMemberControllerTest extends ControllerTestBase {
 
     projectMemberRepository.saveAndFlush(ProjectMember.builder()  // saveAndFlush, not save
         .project(project)
-        .userId(user.getId())
+        .user(user)
         .projectRole(role)
         .status(memberStatus)
         .build());

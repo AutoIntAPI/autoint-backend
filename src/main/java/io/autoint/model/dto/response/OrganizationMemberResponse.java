@@ -12,8 +12,8 @@ import lombok.Getter;
 public class OrganizationMemberResponse {
 
     private UUID id;
-    private UUID userId;
+    private UserSummaryResponse user;
     private OrganizationMemberRole role;
-    private UUID invitedBy;
+    private UserSummaryResponse invitedBy;
     private Instant joinedAt;
 }

@@ -47,7 +47,7 @@ public class ProjectMember {
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "user_id", nullable = false)
-    private UUID userId;
+    private User user;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
