@@ -11,8 +11,8 @@ import org.hibernate.annotations.CreationTimestamp;
 
 import io.autoint.enums.UserRoleName;
 import io.autoint.enums.UserStatus;
-import jakarta.persistence.Column;
 import jakarta.persistence.CollectionTable;
+import jakarta.persistence.Column;
 import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -24,6 +24,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.JoinTable;
 import jakarta.persistence.ManyToMany;
+import jakarta.persistence.OneToMany;
 import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
 import lombok.AllArgsConstructor;
@@ -69,11 +70,6 @@ public class User {
     @Column(nullable = true)
     private UserStatus status = UserStatus.ACTIVE;
 
-    @ManyToMany
-    @JoinTable(name = "organization_members", joinColumns = @JoinColumn(name = "user_id"), inverseJoinColumns = @JoinColumn(name = "organization_id"))
-    @Builder.Default
-    private List<Organization> organizations = new ArrayList<>();
-
     @Column
     private String avatarUrl;
 
@@ -103,4 +99,28 @@ public class User {
 
     @OneToOne(mappedBy = "user", fetch = FetchType.LAZY)
     private UserPreferences preferences;
+
+    @OneToMany(mappedBy = "user", fetch = FetchType.LAZY)
+    @Builder.Default
+    private List<OrganizationMember> organizationMemberships = new ArrayList<>();
+
+    @OneToMany(mappedBy = "user", fetch = FetchType.LAZY)
+    @Builder.Default
+    private List<ProjectMember> projectMemberships = new ArrayList<>();
+
+    // inside User.java
+    public List<Organization> getOrganizations() {
+        return organizationMemberships.stream()
+                // TODO
+                // .filter(m -> m.getStatus() == OrganizationMemberStatus.ACTIVE)
+                .map(OrganizationMember::getOrganization)
+                .toList();
+    }
+
+    public List<Project> getProjectsByOrg(UUID organizationId) {
+        return projectMemberships.stream()
+                .filter(m -> m.getProject().getOrganization().getId().equals(organizationId))
+                .map(ProjectMember::getProject)
+                .toList();
+    }
 }
