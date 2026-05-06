@@ -1,0 +1,185 @@
+package io.autoint.integration;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.http.MediaType.APPLICATION_JSON;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.nio.charset.StandardCharsets;
+import java.util.HexFormat;
+import java.util.UUID;
+
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
+
+import org.junit.jupiter.api.Test;
+
+import io.autoint.enums.AnalysisStatus;
+import io.autoint.enums.RepoProvider;
+import io.autoint.enums.Severity;
+import io.autoint.integration.support.IntegrationTestBase;
+import io.autoint.model.dto.request.AddPRCommentRequest;
+import io.autoint.model.dto.request.AnalyzePRRequest;
+import io.autoint.model.dto.request.ApprovePRRequest;
+import io.autoint.model.dto.request.BlockPRRequest;
+import io.autoint.model.dto.request.ConnectRepoRequest;
+
+class PRAuthorizationAnalysisIT extends IntegrationTestBase {
+
+    @Test
+    void prAnalysisAndApproval_cyclesWorkThroughControllerStack() throws Exception {
+        String ownerToken = registerAndLogin("owner", "password");
+        String reviewerToken = registerAndLogin("reviewer", "password");
+
+        UUID orgId = createOrganization(ownerToken, "Acme Org");
+        UUID projectId = createProject(ownerToken, orgId, "Core Platform");
+
+        ConnectRepoRequest repoRequest = ConnectRepoRequest.builder()
+            .provider(RepoProvider.GITHUB)
+            .repositoryUrl("https://github.com/acme/core-platform")
+            .accessToken("test-token")
+            .webhookSecret("pr-secret")
+            .autoAnalyze(false)
+            .build();
+
+        UUID repoId = UUID.fromString(objectMapper.readTree(mockMvc.perform(post("/projects/{projectId}/repos", projectId)
+                .with(bearerToken(ownerToken))
+                .contentType(APPLICATION_JSON)
+                .content(toJson(repoRequest)))
+            .andExpect(status().isCreated())
+            .andReturn().getResponse().getContentAsString()).get("repositoryId").asText());
+
+        String webhookPayload = """
+            {
+              "action": "opened",
+              "number": 17,
+              "repository": {"full_name": "acme/core-platform"},
+              "pull_request": {
+                "title": "Add feature",
+                "user": {"login": "octocat"},
+                "head": {"ref": "feature"},
+                "base": {"ref": "main"},
+                "merged": false
+              }
+            }
+            """;
+
+        String signature = githubSignature(webhookPayload, "pr-secret");
+
+        mockMvc.perform(post("/webhooks/github")
+                .header("X-GitHub-Event", "pull_request")
+                .header("X-Hub-Signature-256", signature)
+                .contentType(APPLICATION_JSON)
+                .content(webhookPayload))
+            .andExpect(status().isOk());
+
+        UUID prId = pullRequestRepository.findByRepoId(repoId).stream().findFirst().orElseThrow().getId();
+
+        mockMvc.perform(get("/pull-requests/{prId}", prId))
+            .andExpect(status().isForbidden());
+
+        mockMvc.perform(get("/projects/{projectId}/repos/{repositoryId}/pull-requests", projectId, repoId)
+                .with(bearerToken(ownerToken)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$[0].prNumber").value(17));
+
+        mockMvc.perform(get("/pull-requests/{prId}/analysis/status", prId)
+                .with(bearerToken(reviewerToken)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.status").value("PENDING"));
+
+        mockMvc.perform(post("/pull-requests/{prId}/analyze", prId)
+                .with(bearerToken(ownerToken))
+                .contentType(APPLICATION_JSON)
+                .content(toJson(new AnalyzePRRequest())))
+            .andExpect(status().isAccepted());
+
+        pullRequestRepository.findById(prId).ifPresent(pr -> {
+            pr.setAnalysisStatus(AnalysisStatus.IN_PROGRESS);
+            pullRequestRepository.saveAndFlush(pr);
+        });
+
+        mockMvc.perform(post("/pull-requests/{prId}/analyze", prId)
+                .with(bearerToken(ownerToken))
+                .contentType(APPLICATION_JSON)
+                .content(toJson(new AnalyzePRRequest())))
+            .andExpect(status().isConflict());
+
+        pullRequestRepository.findById(prId).ifPresent(pr -> {
+            pr.setAnalysisStatus(AnalysisStatus.COMPLETED);
+            pr.setLlmSummary("Analysis summary");
+            pr.setLlmConfidence(0.91);
+            pr.setLlmSuggestedActions(new java.util.ArrayList<>(java.util.List.of("Update API")));
+            pullRequestRepository.saveAndFlush(pr);
+            seedBreakingChange(pr, Severity.HIGH);
+        });
+
+        mockMvc.perform(get("/pull-requests/{prId}", prId)
+                .with(bearerToken(ownerToken)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.analysisStatus").value("COMPLETED"))
+            .andExpect(jsonPath("$.breakingChanges[0].severity").value("HIGH"));
+
+        mockMvc.perform(post("/pull-requests/{prId}/approve", prId)
+                .with(bearerToken(ownerToken))
+                .contentType(APPLICATION_JSON)
+            .content(toJson(approveRequest(false, "Looks good"))))
+            .andExpect(status().isUnprocessableEntity());
+
+        mockMvc.perform(post("/pull-requests/{prId}/approve", prId)
+                .with(bearerToken(ownerToken))
+                .contentType(APPLICATION_JSON)
+            .content(toJson(approveRequest(true, "Looks good"))))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.message").value("Pull request approved successfully."));
+
+        mockMvc.perform(post("/pull-requests/{prId}/block", prId)
+                .with(bearerToken(reviewerToken))
+                .contentType(APPLICATION_JSON)
+            .content(toJson(blockRequest("Needs changes"))))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.message").value("Pull request blocked successfully."));
+
+        mockMvc.perform(post("/pull-requests/{prId}/comments", prId)
+                .with(bearerToken(ownerToken))
+                .contentType(APPLICATION_JSON)
+            .content(toJson(commentRequest("Please update docs"))))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.content").value("Please update docs"));
+
+        mockMvc.perform(get("/pull-requests/{prId}/comments", prId)
+                .with(bearerToken(ownerToken)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$[0].content").value("Please update docs"));
+
+        assertThat(prCommentRepository.findByPullRequestIdOrderByCreatedAtAsc(prId)).hasSize(1);
+    }
+
+    private String githubSignature(String payload, String secret) throws Exception {
+        Mac mac = Mac.getInstance("HmacSHA256");
+        mac.init(new SecretKeySpec(secret.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
+        byte[] hash = mac.doFinal(payload.getBytes(StandardCharsets.UTF_8));
+        return "sha256=" + HexFormat.of().formatHex(hash);
+    }
+
+    private ApprovePRRequest approveRequest(boolean acknowledgeBreakingChanges, String comment) {
+        ApprovePRRequest request = new ApprovePRRequest();
+        request.setAcknowledgeBreakingChanges(acknowledgeBreakingChanges);
+        request.setComment(comment);
+        return request;
+    }
+
+    private BlockPRRequest blockRequest(String reason) {
+        BlockPRRequest request = new BlockPRRequest();
+        request.setReason(reason);
+        return request;
+    }
+
+    private AddPRCommentRequest commentRequest(String content) {
+        AddPRCommentRequest request = new AddPRCommentRequest();
+        request.setContent(content);
+        return request;
+    }
+}

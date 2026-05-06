@@ -1,0 +1,105 @@
+package io.autoint.integration;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.contains;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.springframework.http.MediaType.APPLICATION_JSON;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.util.UUID;
+
+import org.junit.jupiter.api.Test;
+
+import io.autoint.enums.InvitationStatus;
+import io.autoint.enums.ProjectRole;
+import io.autoint.integration.support.IntegrationTestBase;
+import io.autoint.model.dto.request.AddProjectMemberRequest;
+import io.autoint.model.dto.request.InviteUserRequest;
+
+class InvitationFlowIT extends IntegrationTestBase {
+
+    @Test
+    void inviteAcceptDuplicateAndAuthorization_flowWorks() throws Exception {
+        String ownerToken = registerAndLogin("owner", "password");
+        String contributorToken = registerAndLogin("contributor", "password");
+        String inviteeToken = registerAndLogin("invitee", "password");
+
+        UUID orgId = createOrganization(ownerToken, "Acme Org");
+        UUID projectId = createProject(ownerToken, orgId, "Core Platform");
+
+        mockMvc.perform(post("/projects/{projectId}/members", projectId)
+                .with(bearerToken(ownerToken))
+                .contentType(APPLICATION_JSON)
+                .content(toJson(AddProjectMemberRequest.builder()
+                    .email("contributor@test.com")
+                    .role(ProjectRole.CONTRIBUTOR)
+                    .build())))
+            .andExpect(status().isCreated());
+
+        InviteUserRequest inviteRequest = InviteUserRequest.builder()
+            .email("invitee@test.com")
+            .projectRole(ProjectRole.CONTRIBUTOR)
+            .customMessage("Welcome aboard")
+            .build();
+
+        var inviteResult = mockMvc.perform(post("/projects/{projectId}/invitations", projectId)
+                .with(bearerToken(ownerToken))
+                .contentType(APPLICATION_JSON)
+                .content(toJson(inviteRequest)))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.email").value("invitee@test.com"))
+            .andReturn();
+
+        verify(emailService, times(1)).sendInvitationEmail(
+            eq("invitee@test.com"),
+            contains("/invitations/"),
+            eq("Welcome aboard"));
+
+        UUID invitationId = UUID.fromString(objectMapper.readTree(inviteResult.getResponse().getContentAsString())
+            .get("id").asText());
+        String invitationToken = invitationRepository.findById(invitationId).orElseThrow().getToken();
+
+        assertThat(invitationRepository.findByProjectIdAndEmail(projectId, "invitee@test.com")).isPresent();
+        assertThat(invitationRepository.findByProjectIdAndEmail(projectId, "invitee@test.com").orElseThrow().getStatus())
+            .isEqualTo(InvitationStatus.PENDING);
+
+        mockMvc.perform(post("/projects/{projectId}/invitations", projectId)
+                .with(bearerToken(ownerToken))
+                .contentType(APPLICATION_JSON)
+                .content(toJson(inviteRequest)))
+            .andExpect(status().isConflict());
+
+        mockMvc.perform(post("/projects/{projectId}/invitations", projectId)
+                .with(bearerToken(contributorToken))
+                .contentType(APPLICATION_JSON)
+                .content(toJson(InviteUserRequest.builder()
+                    .email("another@test.com")
+                    .projectRole(ProjectRole.CONTRIBUTOR)
+                    .build())))
+            .andExpect(status().isForbidden());
+
+        mockMvc.perform(post("/invitations/{invitationId}/apply", invitationId)
+                .with(bearerToken(inviteeToken))
+                .param("token", invitationToken))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.userId").exists());
+
+        assertThat(projectMemberRepository.existsByProjectIdAndUserId(
+            projectId,
+            userRepository.findByUsername("invitee").orElseThrow().getId())).isTrue();
+
+        mockMvc.perform(post("/invitations/{invitationId}/apply", invitationId)
+                .with(bearerToken(inviteeToken))
+                .param("token", invitationToken))
+            .andExpect(status().isBadRequest());
+
+        mockMvc.perform(post("/invitations/{invitationId}/apply", UUID.randomUUID())
+                .with(bearerToken(inviteeToken))
+                .param("token", invitationToken))
+            .andExpect(status().isForbidden());
+    }
+}
