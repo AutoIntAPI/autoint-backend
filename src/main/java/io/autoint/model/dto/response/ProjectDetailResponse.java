@@ -24,9 +24,11 @@ public class ProjectDetailResponse {
     private String description;
     private boolean active;
     @JsonProperty("isPublic")
-    private boolean isPublic;
+    private Boolean publicAccess;
     private List<ProjectMemberSummaryResponse> members;
-    private UUID createdBy;
+    private int memberCount;
+    private int repoCount;
+    private List<UUID> repoIds;
     private Instant createdAt;
     private Instant updatedAt;
 }

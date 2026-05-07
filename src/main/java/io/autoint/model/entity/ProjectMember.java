@@ -1,9 +1,8 @@
 package io.autoint.model.entity;
 
+import io.autoint.enums.ProjectMemberStatus;
 import io.autoint.enums.ProjectRole;
-import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
-import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -17,8 +16,6 @@ import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 
 import java.time.Instant;
-import java.util.ArrayList;
-import java.util.List;
 import java.util.UUID;
 
 import org.hibernate.annotations.CreationTimestamp;
@@ -48,27 +45,17 @@ public class ProjectMember {
     @JoinColumn(name = "project_id", nullable = false)
     private Project project;
 
-    @Column(nullable = false)
-    private UUID userId;
-
-    // ⚠️ REVIEW LATER: decide whether to always source email from user service instead of storing snapshot.
-    @Column
-    private String email;
-
-    // ⚠️ REVIEW LATER: decide whether to always source fullName from user service instead of storing snapshot.
-    @Column
-    private String fullName;
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "user_id", nullable = false)
+    private User user;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private ProjectRole projectRole;
 
-    // ⚠️ REVIEW LATER: granular permissions model is not finalized. Align with auth module before expanding usage.
-    @Builder.Default
-    @ElementCollection
-    @CollectionTable(name = "project_member_permissions", joinColumns = @JoinColumn(name = "project_member_id"))
-    @Column(name = "permission")
-    private List<String> permissions = new ArrayList<>();
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private ProjectMemberStatus status;
 
     @CreationTimestamp
     @Column(nullable = false, updatable = false)

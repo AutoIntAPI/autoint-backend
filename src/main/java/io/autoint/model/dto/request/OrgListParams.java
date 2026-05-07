@@ -1,6 +1,5 @@
 package io.autoint.model.dto.request;
 
-import io.autoint.enums.OrgRole;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
@@ -15,5 +14,4 @@ import lombok.Setter;
 public class OrgListParams {
 
     private String search;
-    private OrgRole role;
 }

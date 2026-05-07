@@ -1,6 +1,7 @@
 package io.autoint.model.dto.response;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
@@ -23,8 +24,11 @@ public class ProjectSummaryResponse {
     private String description;
     private boolean active;
     @JsonProperty("isPublic")
-    private boolean isPublic;
+    private Boolean publicAccess;
+    private List<ProjectMemberSummaryResponse> members;
     private int memberCount;
+    private int repoCount;
+    private List<UUID> repoIds;
     private Instant createdAt;
     private Instant updatedAt;
 }

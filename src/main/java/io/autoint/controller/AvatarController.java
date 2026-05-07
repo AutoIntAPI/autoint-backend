@@ -3,9 +3,6 @@
 
 package io.autoint.controller;
 
-import io.autoint.model.dto.response.AvatarUploadResponse;
-import io.autoint.security.context.AuthenticatedUserContextService;
-import io.autoint.service.AvatarService;
 import java.util.UUID;
 
 import org.springframework.http.HttpHeaders;
@@ -20,6 +17,9 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
 import io.autoint.model.dto.response.AttachmentDownloadResult;
+import io.autoint.model.dto.response.AvatarUploadResponse;
+import io.autoint.security.context.AuthenticatedUserContextService;
+import io.autoint.service.AvatarService;
 
 
 @RestController
@@ -44,7 +44,7 @@ public class AvatarController {
 
 
     @PostMapping("/me/avatar")
-    public ResponseEntity<AvatarUploadResponse> uploadAvatar(@RequestParam("file") MultipartFile file) {
+    public ResponseEntity<AvatarUploadResponse> uploadAvatar(@RequestParam(value = "file", required = true) MultipartFile file) {
         UUID userId = authenticatedUserContextService.getCurrentUserId();
         return ResponseEntity.ok(avatarService.uploadAvatar(userId, file));
     }

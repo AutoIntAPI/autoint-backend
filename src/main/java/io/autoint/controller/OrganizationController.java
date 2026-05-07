@@ -9,6 +9,8 @@ import io.autoint.model.dto.response.OrganizationSummaryResponse;
 import io.autoint.security.context.AuthenticatedUserContextService;
 import io.autoint.service.OrganizationService;
 import jakarta.validation.Valid;
+import lombok.AllArgsConstructor;
+
 import java.util.List;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
@@ -26,16 +28,11 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/organizations")
 @Validated
+@AllArgsConstructor
 public class OrganizationController {
 
     private final OrganizationService organizationService;
     private final AuthenticatedUserContextService authenticatedUserContextService;
-
-    public OrganizationController(OrganizationService organizationService,
-                                  AuthenticatedUserContextService authenticatedUserContextService) {
-        this.organizationService = organizationService;
-        this.authenticatedUserContextService = authenticatedUserContextService;
-    }
 
     @GetMapping
     public ResponseEntity<List<OrganizationSummaryResponse>> listMyOrganizations(@Valid @ModelAttribute OrgListParams params) {
@@ -69,4 +66,5 @@ public class OrganizationController {
         organizationService.deleteOrganization(organizationId, userId, request);
         return ResponseEntity.noContent().build();
     }
+
 }

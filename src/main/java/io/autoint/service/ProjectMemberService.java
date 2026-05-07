@@ -1,149 +1,161 @@
 package io.autoint.service;
 
-import io.autoint.enums.OrgRole;
-import io.autoint.enums.ProjectRole;
-import io.autoint.event.ProjectMemberChangedEvent;
-import io.autoint.exception.ForbiddenActionException;
-import io.autoint.exception.ProjectMemberNotFoundException;
-import io.autoint.exception.ProjectNotFoundException;
-import io.autoint.model.dto.request.SetProjectMemberRequest;
-import io.autoint.model.dto.response.ProjectMemberSummaryResponse;
-import io.autoint.model.dto.response.ProjectMemberActionResponse;
-import io.autoint.model.entity.Project;
-import io.autoint.model.entity.ProjectMember;
-import io.autoint.model.entity.User;
-import io.autoint.repository.OrganizationMemberRepository;
-import io.autoint.repository.ProjectMemberRepository;
-import io.autoint.repository.ProjectRepository;
-import io.autoint.repository.UserRepository;
-import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
+
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import io.autoint.enums.ProjectMemberStatus;
+import io.autoint.enums.ProjectRole;
+import io.autoint.event.ProjectMemberChangedEvent;
+import io.autoint.exception.ConflictException;
+import io.autoint.exception.ForbiddenException;
+import io.autoint.exception.NotFoundException;
+import io.autoint.model.dto.request.AddProjectMemberRequest;
+import io.autoint.model.dto.request.ProjectMemberListParams;
+import io.autoint.model.dto.request.UpdateProjectMemberRoleRequest;
+import io.autoint.model.dto.response.ProjectMemberActionResponse;
+import io.autoint.model.dto.response.ProjectMemberSummaryResponse;
+import io.autoint.model.entity.Project;
+import io.autoint.model.entity.ProjectMember;
+import io.autoint.model.entity.User;
+import io.autoint.repository.ProjectMemberRepository;
+import io.autoint.repository.ProjectRepository;
+import io.autoint.repository.UserRepository;
+import io.autoint.security.context.AuthorizationService;
+import lombok.AllArgsConstructor;
+
 @Service
+@AllArgsConstructor
 public class ProjectMemberService {
 
     private final ProjectRepository projectRepository;
     private final ProjectMemberRepository projectMemberRepository;
-    private final OrganizationMemberRepository organizationMemberRepository;
     private final UserRepository userRepository;
+    private final AuthorizationService authorizationService;
     private final ApplicationEventPublisher eventPublisher;
 
-    public ProjectMemberService(ProjectRepository projectRepository,
-                                ProjectMemberRepository projectMemberRepository,
-                                OrganizationMemberRepository organizationMemberRepository,
-                                UserRepository userRepository,
-                                ApplicationEventPublisher eventPublisher) {
-        this.projectRepository = projectRepository;
-        this.projectMemberRepository = projectMemberRepository;
-        this.organizationMemberRepository = organizationMemberRepository;
-        this.userRepository = userRepository;
-        this.eventPublisher = eventPublisher;
-    }
-
     @Transactional(readOnly = true)
-    public List<ProjectMemberSummaryResponse> listProjectMembers(UUID projectId, UUID callerId, String roleFilter) {
-        Project project = findProject(projectId);
-        assertProjectAccessible(project, callerId);
+    public List<ProjectMemberSummaryResponse> listMembers(UUID projectId, UUID callerId, ProjectMemberListParams params) {
+        assertProjectExists(projectId);
+        authorizationService.requireRole(
+            callerId, 
+            projectId, 
+            ProjectRole.ADMIN, 
+            ProjectRole.OWNER, 
+            ProjectRole.CONTRIBUTOR, 
+            ProjectRole.VIEWER );
 
-        return projectMemberRepository.findByProjectId(projectId)
+        return projectMemberRepository.findByProject_Id(projectId)
             .stream()
-            .filter(member -> roleFilter == null || roleFilter.isBlank() || member.getProjectRole().name().equalsIgnoreCase(roleFilter.trim()))
+            .filter(m -> params == null || params.getRole() == null || m.getProjectRole() == params.getRole())
+            .filter(m -> params == null || params.getStatus() == null || m.getStatus() == params.getStatus())
             .sorted(Comparator.comparing(ProjectMember::getJoinedAt, Comparator.nullsLast(Comparator.naturalOrder())).reversed())
             .map(this::toMemberListResponse)
             .toList();
     }
 
     @Transactional
-    public ProjectMemberActionResponse setProjectMember(UUID projectId,
-                                                        UUID callerId,
-                                                        UUID targetUserId,
-                                                        SetProjectMemberRequest req) {
-        Project project = findProject(projectId);
-        assertOrgOwnerOrAdminOrProjectAdmin(project, callerId);
+    public ProjectMemberActionResponse addMember(UUID projectId, UUID callerId, AddProjectMemberRequest req) {
+        Project project = assertProjectExists(projectId);
+        authorizationService.requireRole(
+                callerId,
+                projectId,
+                ProjectRole.ADMIN,
+                ProjectRole.OWNER);
 
-        ProjectMember member = projectMemberRepository.findByProjectIdAndUserId(projectId, targetUserId)
-            .orElseGet(() -> ProjectMember.builder().project(project).userId(targetUserId).build());
+        String normalizedEmail = req.getEmail().trim().toLowerCase();
+        User targetUser = userRepository.findByEmail(normalizedEmail)
+            .orElseThrow(() -> new io.autoint.exception.NotFoundException("User not found by email: " + normalizedEmail));
 
-        userRepository.findById(targetUserId).ifPresent(user -> {
-            member.setEmail(user.getEmail());
-            member.setFullName(buildFullName(user));
-        });
-        member.setProjectRole(req.getProjectRole());
-        member.setPermissions(req.getPermissions() == null ? new ArrayList<>() : new ArrayList<>(req.getPermissions()));
+        if (projectMemberRepository.existsByProject_IdAndUser_Id(projectId, targetUser.getId())) {
+            throw new ConflictException("Member is already in the project.");
+        }
+
+        if (req.getRole() == ProjectRole.OWNER) {
+            throw new ForbiddenException("A project can only have one owner. Transfer ownership instead.");
+        }
+
+        ProjectMember member = ProjectMember.builder()
+            .project(project)
+            .user(targetUser)
+            .projectRole(req.getRole())
+            .status(ProjectMemberStatus.INVITED)
+            .build();
 
         ProjectMember saved = projectMemberRepository.save(member);
-        ProjectMemberChangedEvent.ChangeType changeType = member.getJoinedAt() == null
-            ? ProjectMemberChangedEvent.ChangeType.ADDED
-            : ProjectMemberChangedEvent.ChangeType.UPDATED;
-        // ⚠️ REVIEW LATER: listeners are not implemented yet; event is published for future integrations.
-        eventPublisher.publishEvent(new ProjectMemberChangedEvent(projectId, targetUserId, changeType));
-
+        // ⚠️ REVIEW LATER: async email invitation strategy is not decided.
+        eventPublisher.publishEvent(new ProjectMemberChangedEvent(projectId, saved.getUser().getId(), ProjectMemberChangedEvent.ChangeType.ADDED));
         return toMemberResponse(saved);
     }
 
     @Transactional
-    public void removeProjectMember(UUID projectId, UUID callerId, UUID targetUserId) {
-        Project project = findProject(projectId);
-        assertOrgOwnerOrAdminOrProjectAdmin(project, callerId);
+    public ProjectMemberActionResponse updateMemberRole(UUID projectId,
+                                                        UUID callerId,
+                                                        UUID targetUserId,
+                                                        UpdateProjectMemberRoleRequest req) {
+        ProjectMember callerMember = findMember(projectId, callerId);
+        authorizationService.requireRole(
+                callerId,
+                projectId,
+                ProjectRole.ADMIN,
+                ProjectRole.OWNER);
+        ProjectMember targetMember = findMember(projectId, targetUserId);
 
-        ProjectMember member = projectMemberRepository.findByProjectIdAndUserId(projectId, targetUserId)
-            .orElseThrow(() -> new ProjectMemberNotFoundException(
-            "Project member not found for user " + targetUserId + " in project " + projectId));
-        projectMemberRepository.delete(member);
+        if (req.getRole() == ProjectRole.OWNER) {
+            throw new ForbiddenException("Cannot promote a member to owner. A project can only have one owner.");
+        }
 
+        if (callerId.equals(targetUserId)
+            && callerMember.getProjectRole() == ProjectRole.OWNER
+            && req.getRole() != ProjectRole.OWNER) {
+            throw new ForbiddenException("Project owner cannot downgrade their own role.");
+        }
+
+        targetMember.setProjectRole(req.getRole());
+        ProjectMember saved = projectMemberRepository.save(targetMember);
         // ⚠️ REVIEW LATER: listeners are not implemented yet; event is published for future integrations.
-        eventPublisher.publishEvent(new ProjectMemberChangedEvent(
-            projectId,
-            targetUserId,
-            ProjectMemberChangedEvent.ChangeType.REMOVED
-        ));
+        eventPublisher.publishEvent(new ProjectMemberChangedEvent(projectId, targetUserId, ProjectMemberChangedEvent.ChangeType.UPDATED));
+        return toMemberResponse(saved);
     }
 
-    private Project findProject(UUID projectId) {
+    @Transactional
+    public void removeMember(UUID projectId, UUID callerId, UUID targetUserId) {
+        authorizationService.requireRole(
+                callerId,
+                projectId,
+                ProjectRole.ADMIN,
+                ProjectRole.OWNER);
+        ProjectMember targetMember = findMember(projectId, targetUserId);
+
+        if(targetMember.getProjectRole() == ProjectRole.OWNER) {
+            throw new ForbiddenException("Project owner cannot be removed. Transfer ownership before removing.");
+        }
+
+        projectMemberRepository.delete(targetMember);
+        // ⚠️ REVIEW LATER: listeners are not implemented yet; event is published for future integrations.
+        eventPublisher.publishEvent(new ProjectMemberChangedEvent(projectId, targetUserId, ProjectMemberChangedEvent.ChangeType.REMOVED));
+    }
+
+    private Project assertProjectExists(UUID projectId) {
         return projectRepository.findById(projectId)
-            .orElseThrow(() -> new ProjectNotFoundException("Project not found: " + projectId));
+            .orElseThrow(() -> new NotFoundException("Project not found: " + projectId));
     }
 
-    private void assertProjectAccessible(Project project, UUID userId) {
-        boolean hasOrgMember = organizationMemberRepository.existsByOrganizationIdAndUserId(
-            project.getOrganization().getId(),
-            userId
-        );
-        boolean hasProjectMember = projectMemberRepository.existsByProjectIdAndUserId(project.getId(), userId);
-        if (!hasOrgMember && !hasProjectMember) {
-            throw new ForbiddenActionException("You are not allowed to access this project.");
-        }
-    }
-
-    private void assertOrgOwnerOrAdminOrProjectAdmin(Project project, UUID userId) {
-        boolean isOrgAdminOrOwner = organizationMemberRepository.findByOrganizationIdAndUserId(
-            project.getOrganization().getId(),
-            userId
-        )
-            .map(m -> m.getRole() == OrgRole.ORG_OWNER || m.getRole() == OrgRole.ORG_ADMIN)
-            .orElse(false);
-
-        boolean isProjectAdmin = projectMemberRepository.findByProjectIdAndUserId(project.getId(), userId)
-            .map(m -> m.getProjectRole() == ProjectRole.PROJECT_ADMIN)
-            .orElse(false);
-
-        if (!isOrgAdminOrOwner && !isProjectAdmin) {
-            throw new ForbiddenActionException("Only organization owner/admin or project admin can perform this action.");
-        }
+    private ProjectMember findMember(UUID projectId, UUID userId) {
+        return projectMemberRepository.findByProject_IdAndUser_Id(projectId, userId)
+            .orElseThrow(() -> new NotFoundException(
+                "Project member not found for user " + userId + " in project " + projectId));
     }
 
     private ProjectMemberSummaryResponse toMemberListResponse(ProjectMember member) {
         return ProjectMemberSummaryResponse.builder()
-            .userId(member.getUserId())
-            .email(member.getEmail())
-            .fullName(member.getFullName())
+            .userId(member.getUser().getId())
             .projectRole(member.getProjectRole().name())
-            .permissions(member.getPermissions())
+            .status(member.getStatus().name())
             .joinedAt(member.getJoinedAt())
             .build();
     }
@@ -152,17 +164,9 @@ public class ProjectMemberService {
         return ProjectMemberActionResponse.builder()
             .memberId(member.getId())
             .projectId(member.getProject().getId())
-            .userId(member.getUserId())
+            .userId(member.getUser().getId())
             .projectRole(member.getProjectRole().name())
-            .permissions(member.getPermissions())
-            .updatedAt(member.getUpdatedAt())
+            .status(member.getStatus().name())
             .build();
-    }
-
-    private String buildFullName(User user) {
-        String firstName = user.getFirstName() == null ? "" : user.getFirstName().trim();
-        String lastName = user.getLastName() == null ? "" : user.getLastName().trim();
-        String fullName = (firstName + " " + lastName).trim();
-        return fullName.isEmpty() ? null : fullName;
     }
 }
