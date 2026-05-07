@@ -37,6 +37,9 @@ public class JwtService {
     @Value("${autoint.invitation.token-expiration-days:7}")
     private long invitationExpirationDays;
 
+    @Value("${autoint.email-verification.token-expiration-hours:24}")
+    private long emailVerificationExpirationHours;
+
     public TokenPair generateTokenPair(Authentication authentication) {
         String accessToken = generateAccessToken(authentication);
         String refreshToken = generateRefreshToken(authentication);
@@ -92,6 +95,38 @@ public class JwtService {
                 .expiration(expiryDate)
                 .signWith(getSignInKey())
                 .compact();
+    }
+
+    public String generateEmailVerificationToken(UUID userId, String email) {
+        Date now = new Date();
+        Date expiryDate = new Date(now.getTime() + emailVerificationExpirationHours * 60 * 60 * 1000L);
+
+        Map<String, String> claims = new HashMap<>();
+        claims.put("tokenType", TokenType.EMAIL_VERIFICATION.name());
+        claims.put("userId", userId.toString());
+
+        return Jwts.builder()
+                .header().add("typ", "JWT").and()
+                .subject(email)
+                .claims(claims)
+                .issuedAt(now)
+                .expiration(expiryDate)
+                .signWith(getSignInKey())
+                .compact();
+    }
+
+    public boolean isEmailVerificationToken(String token) {
+        Claims claims = extractAllClaims(token);
+        return claims != null && TokenType.EMAIL_VERIFICATION.name().equals(claims.get("tokenType"));
+    }
+
+    public UUID extractUserIdFromEmailVerificationToken(String token) {
+        Claims claims = extractAllClaims(token);
+        if (claims == null || !TokenType.EMAIL_VERIFICATION.name().equals(claims.get("tokenType"))) {
+            return null;
+        }
+        String id = (String) claims.get("userId");
+        return id != null ? UUID.fromString(id) : null;
     }
 
     public UUID extractInvitationId(String token) {

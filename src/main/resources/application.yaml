@@ -41,6 +41,8 @@ autoint:
   invitation:
     expiry-days: 7
     base-url: ${APP_BASE_URL:http://localhost:8080}
+  email-verification:
+    token-expiration-hours: 24
   avatar:
     max-size-bytes: 5242880
     # ⚠️ REVIEW LATER: add storage config here once strategy is decided
