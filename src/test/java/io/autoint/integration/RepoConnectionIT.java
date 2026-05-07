@@ -131,7 +131,8 @@ class RepoConnectionIT extends IntegrationTestBase {
                 .content(toJson(ConnectRepoRequest.builder()
                     .provider(RepoProvider.GITHUB)
                     .repositoryUrl("https://github.com/acme/app")
-                    .accessToken("test-token")
+                    .accessToken("token")
+                    .webhookSecret("secret")
                     .build())))
             .andExpect(status().isUnauthorized());
     }
@@ -149,7 +150,8 @@ class RepoConnectionIT extends IntegrationTestBase {
                 .content(toJson(ConnectRepoRequest.builder()
                     .provider(RepoProvider.GITHUB)
                     .repositoryUrl("https://github.com/acme/app")
-                    .accessToken("test-token")
+                    .accessToken("token")
+                    .webhookSecret("secret")
                     .build())))
             .andExpect(status().isForbidden());
     }
@@ -166,11 +168,10 @@ class RepoConnectionIT extends IntegrationTestBase {
                 .content(toJson(ConnectRepoRequest.builder()
                     .provider(RepoProvider.GITHUB)
                     .repositoryUrl("not-a-url")
-                    .accessToken("test-token")
+                    .accessToken("token")
+                    .webhookSecret("secret")
                     .build())));
-
-        assertErrorEnvelope(actions, HttpStatus.BAD_REQUEST,
-            "/projects/" + projectId + "/repos");
+        assertErrorEnvelope(actions, HttpStatus.BAD_REQUEST, "/projects/" + projectId + "/repos");
     }
 
     @Test
@@ -183,7 +184,8 @@ class RepoConnectionIT extends IntegrationTestBase {
                 .content(toJson(ConnectRepoRequest.builder()
                     .provider(RepoProvider.GITHUB)
                     .repositoryUrl("https://github.com/acme/app")
-                    .accessToken("test-token")
+                    .accessToken("token")
+                    .webhookSecret("secret")
                     .build())))
             .andExpect(status().isNotFound());
     }
@@ -197,7 +199,7 @@ class RepoConnectionIT extends IntegrationTestBase {
         mockMvc.perform(patch("/projects/{projectId}/repos/{repoId}", projectId, UUID.randomUUID())
                 .with(bearerToken(ownerToken))
                 .contentType(APPLICATION_JSON)
-                .content(toJson(UpdateRepoRequest.builder().defaultBranch("develop").build())))
+                .content(toJson(UpdateRepoRequest.builder().defaultBranch("main").build())))
             .andExpect(status().isNotFound());
     }
 
@@ -214,14 +216,12 @@ class RepoConnectionIT extends IntegrationTestBase {
                 .content(toJson(ConnectRepoRequest.builder()
                     .provider(RepoProvider.GITHUB)
                     .repositoryUrl("https://github.com/acme/app")
-                    .accessToken("test-token")
-                    .webhookSecret("webhook-secret")
+                    .accessToken("token")
+                    .webhookSecret("secret")
                     .autoAnalyze(false)
-                    .defaultBranch("main")
                     .build())))
             .andExpect(status().isCreated())
             .andReturn();
-
         UUID repoId = UUID.fromString(objectMapper.readTree(
             connectResult.getResponse().getContentAsString()).get("repositoryId").asText());
 
@@ -245,14 +245,12 @@ class RepoConnectionIT extends IntegrationTestBase {
                 .content(toJson(ConnectRepoRequest.builder()
                     .provider(RepoProvider.GITHUB)
                     .repositoryUrl("https://github.com/acme/app")
-                    .accessToken("test-token")
-                    .webhookSecret("webhook-secret")
+                    .accessToken("token")
+                    .webhookSecret("secret")
                     .autoAnalyze(false)
-                    .defaultBranch("main")
                     .build())))
             .andExpect(status().isCreated())
             .andReturn();
-
         UUID repoId = UUID.fromString(objectMapper.readTree(
             connectResult.getResponse().getContentAsString()).get("repositoryId").asText());
 
@@ -273,7 +271,7 @@ class RepoConnectionIT extends IntegrationTestBase {
     }
 
     @Test
-    void webhook_invalidSignature_returnsBadRequest() throws Exception {
+    void webhook_invalidSignature_returnsForbidden() throws Exception {
         String ownerToken = registerAndLogin("owner", "password");
         UUID orgId = createOrganization(ownerToken, "Acme Org");
         UUID projectId = createProject(ownerToken, orgId, "Core Platform");
@@ -283,27 +281,24 @@ class RepoConnectionIT extends IntegrationTestBase {
                 .contentType(APPLICATION_JSON)
                 .content(toJson(ConnectRepoRequest.builder()
                     .provider(RepoProvider.GITHUB)
-                    .repositoryUrl("https://github.com/acme/app")
-                    .accessToken("test-token")
+                    .repositoryUrl("https://github.com/acme/core-platform")
+                    .accessToken("token")
                     .webhookSecret("real-secret")
                     .autoAnalyze(false)
-                    .defaultBranch("main")
                     .build())))
             .andExpect(status().isCreated());
 
-        String payload = """
-            {"action":"opened","number":1,
-             "repository":{"full_name":"acme/app"},
-             "pull_request":{"title":"PR","user":{"login":"octo"},
-               "head":{"ref":"feature"},"base":{"ref":"main"},"merged":false}}
-            """;
+        String payload = "{\"action\":\"opened\",\"number\":1," +
+            "\"repository\":{\"full_name\":\"acme/core-platform\"}," +
+            "\"pull_request\":{\"title\":\"T\",\"user\":{\"login\":\"u\"}," +
+            "\"head\":{\"ref\":\"feat\"},\"base\":{\"ref\":\"main\"},\"merged\":false}}";
 
         mockMvc.perform(post("/webhooks/github")
                 .header("X-GitHub-Event", "pull_request")
                 .header("X-Hub-Signature-256", "sha256=badsignature")
                 .contentType(APPLICATION_JSON)
                 .content(payload))
-            .andExpect(status().isBadRequest());
+            .andExpect(status().isForbidden());
     }
 
     @Test
@@ -312,27 +307,24 @@ class RepoConnectionIT extends IntegrationTestBase {
         UUID orgId = createOrganization(ownerToken, "Acme Org");
         UUID projectId = createProject(ownerToken, orgId, "Core Platform");
 
+        // Connect a real repo so its secret is stored; payload references a different repo
         mockMvc.perform(post("/projects/{projectId}/repos", projectId)
                 .with(bearerToken(ownerToken))
                 .contentType(APPLICATION_JSON)
                 .content(toJson(ConnectRepoRequest.builder()
                     .provider(RepoProvider.GITHUB)
-                    .repositoryUrl("https://github.com/acme/app")
-                    .accessToken("test-token")
-                    .webhookSecret("real-secret")
+                    .repositoryUrl("https://github.com/acme/core-platform")
+                    .accessToken("token")
+                    .webhookSecret("secret")
                     .autoAnalyze(false)
-                    .defaultBranch("main")
                     .build())))
             .andExpect(status().isCreated());
 
-        String payload = """
-            {"action":"opened","number":99,
-             "repository":{"full_name":"unknown/repo"},
-             "pull_request":{"title":"PR","user":{"login":"octo"},
-               "head":{"ref":"feature"},"base":{"ref":"main"},"merged":false}}
-            """;
-
-        String sig = hmacSha256(payload, "real-secret");
+        String payload = "{\"action\":\"opened\",\"number\":1," +
+            "\"repository\":{\"full_name\":\"acme/does-not-exist\"}," +
+            "\"pull_request\":{\"title\":\"T\",\"user\":{\"login\":\"u\"}," +
+            "\"head\":{\"ref\":\"feat\"},\"base\":{\"ref\":\"main\"},\"merged\":false}}";
+        String sig = hmacSha256(payload, "secret");
 
         mockMvc.perform(post("/webhooks/github")
                 .header("X-GitHub-Event", "pull_request")
@@ -342,9 +334,12 @@ class RepoConnectionIT extends IntegrationTestBase {
             .andExpect(status().isNotFound());
     }
 
+    // ── Helpers ───────────────────────────────────────────────────────────────
+
     private String hmacSha256(String payload, String secret) throws Exception {
         Mac mac = Mac.getInstance("HmacSHA256");
         mac.init(new SecretKeySpec(secret.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
-        return "sha256=" + HexFormat.of().formatHex(mac.doFinal(payload.getBytes(StandardCharsets.UTF_8)));
+        byte[] raw = mac.doFinal(payload.getBytes(StandardCharsets.UTF_8));
+        return "sha256=" + HexFormat.of().formatHex(raw);
     }
 }

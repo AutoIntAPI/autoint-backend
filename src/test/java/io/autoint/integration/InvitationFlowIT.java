@@ -14,6 +14,7 @@ import java.time.LocalDateTime;
 import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpStatus;
 
 import io.autoint.enums.InvitationStatus;
 import io.autoint.enums.ProjectRole;
@@ -115,8 +116,8 @@ class InvitationFlowIT extends IntegrationTestBase {
         mockMvc.perform(post("/projects/{projectId}/invitations", projectId)
                 .contentType(APPLICATION_JSON)
                 .content(toJson(InviteUserRequest.builder()
-                    .email("invitee@test.com")
-                    .projectRole(ProjectRole.CONTRIBUTOR)
+                    .email("someone@test.com")
+                    .projectRole(ProjectRole.VIEWER)
                     .build())))
             .andExpect(status().isUnauthorized());
     }
@@ -129,8 +130,8 @@ class InvitationFlowIT extends IntegrationTestBase {
                 .with(bearerToken(ownerToken))
                 .contentType(APPLICATION_JSON)
                 .content(toJson(InviteUserRequest.builder()
-                    .email("invitee@test.com")
-                    .projectRole(ProjectRole.CONTRIBUTOR)
+                    .email("someone@test.com")
+                    .projectRole(ProjectRole.VIEWER)
                     .build())))
             .andExpect(status().isNotFound());
     }
@@ -141,20 +142,21 @@ class InvitationFlowIT extends IntegrationTestBase {
         UUID orgId = createOrganization(ownerToken, "Acme Org");
         UUID projectId = createProject(ownerToken, orgId, "Core Platform");
 
-        mockMvc.perform(post("/projects/{projectId}/invitations", projectId)
+        var actions = mockMvc.perform(post("/projects/{projectId}/invitations", projectId)
                 .with(bearerToken(ownerToken))
                 .contentType(APPLICATION_JSON)
                 .content(toJson(InviteUserRequest.builder()
                     .email("not-an-email")
-                    .projectRole(ProjectRole.CONTRIBUTOR)
-                    .build())))
-            .andExpect(status().isBadRequest());
+                    .projectRole(ProjectRole.VIEWER)
+                    .build())));
+        assertErrorEnvelope(actions, HttpStatus.BAD_REQUEST, "/projects/" + projectId + "/invitations");
     }
 
     @Test
     void accept_wrongQueryToken_returnsForbidden() throws Exception {
         String ownerToken = registerAndLogin("owner", "password");
-        String inviteeToken = registerAndLogin("invitee", "password");
+        registerAndLogin("invitee", "password");
+        String inviteeToken = loginAndGetTokens("invitee", "password").getAccessToken();
         UUID orgId = createOrganization(ownerToken, "Acme Org");
         UUID projectId = createProject(ownerToken, orgId, "Core Platform");
 
@@ -163,7 +165,7 @@ class InvitationFlowIT extends IntegrationTestBase {
                 .contentType(APPLICATION_JSON)
                 .content(toJson(InviteUserRequest.builder()
                     .email("invitee@test.com")
-                    .projectRole(ProjectRole.CONTRIBUTOR)
+                    .projectRole(ProjectRole.VIEWER)
                     .build())))
             .andExpect(status().isCreated())
             .andReturn();
@@ -180,7 +182,8 @@ class InvitationFlowIT extends IntegrationTestBase {
     @Test
     void accept_expiredInvitation_returnsBadRequest() throws Exception {
         String ownerToken = registerAndLogin("owner", "password");
-        String inviteeToken = registerAndLogin("invitee", "password");
+        registerAndLogin("invitee", "password");
+        String inviteeToken = loginAndGetTokens("invitee", "password").getAccessToken();
         UUID orgId = createOrganization(ownerToken, "Acme Org");
         UUID projectId = createProject(ownerToken, orgId, "Core Platform");
 
@@ -189,7 +192,7 @@ class InvitationFlowIT extends IntegrationTestBase {
                 .contentType(APPLICATION_JSON)
                 .content(toJson(InviteUserRequest.builder()
                     .email("invitee@test.com")
-                    .projectRole(ProjectRole.CONTRIBUTOR)
+                    .projectRole(ProjectRole.VIEWER)
                     .build())))
             .andExpect(status().isCreated())
             .andReturn();
@@ -198,16 +201,16 @@ class InvitationFlowIT extends IntegrationTestBase {
             inviteResult.getResponse().getContentAsString()).get("id").asText());
         String invitationToken = invitationRepository.findById(invitationId).orElseThrow().getToken();
 
-        // Force expiry by backdating the expiresAt field
+        // Backdating expiry so the invitation is already expired
         invitationRepository.findById(invitationId).ifPresent(inv -> {
             inv.setExpiresAt(LocalDateTime.now().minusHours(1));
             invitationRepository.saveAndFlush(inv);
         });
 
-        mockMvc.perform(post("/invitations/{invitationId}/apply", invitationId)
+        var actions = mockMvc.perform(post("/invitations/{invitationId}/apply", invitationId)
                 .with(bearerToken(inviteeToken))
-                .param("token", invitationToken))
-            .andExpect(status().isBadRequest());
+                .param("token", invitationToken));
+        assertErrorEnvelope(actions, HttpStatus.BAD_REQUEST, "/invitations/" + invitationId + "/apply");
     }
 
     @Test
@@ -220,8 +223,8 @@ class InvitationFlowIT extends IntegrationTestBase {
                 .with(bearerToken(ownerToken))
                 .contentType(APPLICATION_JSON)
                 .content(toJson(InviteUserRequest.builder()
-                    .email("invitee@test.com")
-                    .projectRole(ProjectRole.CONTRIBUTOR)
+                    .email("someone@test.com")
+                    .projectRole(ProjectRole.VIEWER)
                     .build())))
             .andExpect(status().isCreated())
             .andReturn();
@@ -238,8 +241,8 @@ class InvitationFlowIT extends IntegrationTestBase {
     @Test
     void accept_differentUser_returnsForbidden() throws Exception {
         String ownerToken = registerAndLogin("owner", "password");
+        registerAndLogin("invitee", "password");
         String otherToken = registerAndLogin("other", "password");
-        registerUser("invitee", "password");
         UUID orgId = createOrganization(ownerToken, "Acme Org");
         UUID projectId = createProject(ownerToken, orgId, "Core Platform");
 
@@ -248,7 +251,7 @@ class InvitationFlowIT extends IntegrationTestBase {
                 .contentType(APPLICATION_JSON)
                 .content(toJson(InviteUserRequest.builder()
                     .email("invitee@test.com")
-                    .projectRole(ProjectRole.CONTRIBUTOR)
+                    .projectRole(ProjectRole.VIEWER)
                     .build())))
             .andExpect(status().isCreated())
             .andReturn();
@@ -257,7 +260,7 @@ class InvitationFlowIT extends IntegrationTestBase {
             inviteResult.getResponse().getContentAsString()).get("id").asText());
         String invitationToken = invitationRepository.findById(invitationId).orElseThrow().getToken();
 
-        // 'other' user tries to claim an invite addressed to 'invitee'
+        // 'other' user tries to accept an invitation meant for 'invitee'
         mockMvc.perform(post("/invitations/{invitationId}/apply", invitationId)
                 .with(bearerToken(otherToken))
                 .param("token", invitationToken))
