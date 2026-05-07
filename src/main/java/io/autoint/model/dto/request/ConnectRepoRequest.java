@@ -3,14 +3,14 @@ package io.autoint.model.dto.request;
 import io.autoint.enums.RepoProvider;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
-import lombok.Getter;
-import lombok.NoArgsConstructor;
-import lombok.Setter;
+import lombok.*;
 import org.hibernate.validator.constraints.URL;
 
 @Getter
 @Setter
+@Builder
 @NoArgsConstructor
+@AllArgsConstructor
 public class ConnectRepoRequest {
 
     @NotNull(message = "provider is required")
@@ -28,4 +28,7 @@ public class ConnectRepoRequest {
 
     // nullable — defaults to true in service
     private Boolean autoAnalyze;
+
+    // nullable — defaults to RepoConstants.DEFAULT_BRANCH in service
+    private String defaultBranch;
 }

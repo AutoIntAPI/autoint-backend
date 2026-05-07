@@ -3,6 +3,7 @@ package io.autoint.security.auth;
 import jakarta.transaction.Transactional;
 import jakarta.validation.Valid;
 import lombok.AllArgsConstructor;
+import org.springframework.validation.annotation.Validated;
 
 import java.util.Set;
 
@@ -25,6 +26,7 @@ import io.autoint.repository.UserRepository;
 import io.autoint.security.jwt.JwtService;
 
 @Service
+@Validated
 @AllArgsConstructor
 public class AuthService {
 

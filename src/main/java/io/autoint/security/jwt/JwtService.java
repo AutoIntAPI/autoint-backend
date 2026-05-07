@@ -3,6 +3,7 @@ package io.autoint.security.jwt;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.UUID;
 
 import javax.crypto.SecretKey;
 
@@ -32,6 +33,9 @@ public class JwtService {
 
     @Value("${autoint.jwt.refresh-expiration}")
     private long refreshExpirationS;
+
+    @Value("${autoint.invitation.token-expiration-days:7}")
+    private long invitationExpirationDays;
 
     public TokenPair generateTokenPair(Authentication authentication) {
         String accessToken = generateAccessToken(authentication);
@@ -70,6 +74,38 @@ public class JwtService {
                 .expiration(expiryDate)
                 .signWith(getSignInKey())
                 .compact();
+    }
+
+    public String generateInvitationToken(UUID invitationId, String email) {
+        Date now = new Date();
+        Date expiryDate = new Date(now.getTime() + invitationExpirationDays * 24 * 60 * 60 * 1000L);
+
+        Map<String, String> claims = new HashMap<>();
+        claims.put("tokenType", TokenType.INVITATION.name());
+        claims.put("invitationId", invitationId.toString());
+
+        return Jwts.builder()
+                .header().add("typ", "JWT").and()
+                .subject(email)
+                .claims(claims)
+                .issuedAt(now)
+                .expiration(expiryDate)
+                .signWith(getSignInKey())
+                .compact();
+    }
+
+    public UUID extractInvitationId(String token) {
+        Claims claims = extractAllClaims(token);
+        if (claims == null || !TokenType.INVITATION.name().equals(claims.get("tokenType"))) {
+            return null;
+        }
+        String id = (String) claims.get("invitationId");
+        return id != null ? UUID.fromString(id) : null;
+    }
+
+    public boolean isInvitationToken(String token) {
+        Claims claims = extractAllClaims(token);
+        return claims != null && TokenType.INVITATION.name().equals(claims.get("tokenType"));
     }
 
     // Validate token
