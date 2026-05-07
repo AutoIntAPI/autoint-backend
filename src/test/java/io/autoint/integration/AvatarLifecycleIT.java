@@ -45,7 +45,7 @@ class AvatarLifecycleIT extends ControllerTestBase {
             AttachmentServiceOwner.USER_AVATAR)).isEmpty();
 
         mockMvc.perform(get("/users/avatar/image"))
-            .andExpect(status().isForbidden());
+            .andExpect(status().isUnauthorized());
 
         byte[] oversized = new byte[5 * 1024 * 1024 + 1];
         mockMvc.perform(multipart("/users/me/avatar")

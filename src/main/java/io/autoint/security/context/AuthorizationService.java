@@ -11,7 +11,6 @@ import io.autoint.enums.UserRoleName;
 import io.autoint.exception.ForbiddenException;
 import io.autoint.model.entity.OrganizationMember;
 import io.autoint.model.entity.ProjectMember;
-import io.autoint.model.entity.PullRequest;
 import io.autoint.repository.OrganizationMemberRepository;
 import io.autoint.repository.ProjectMemberRepository;
 import io.autoint.repository.PullRequestRepository;
@@ -133,27 +132,25 @@ public class AuthorizationService {
         if (isSystemAdmin(userId)) {
             return;
         }
-        PullRequest pr = pullRequestRepo.findById(prId)
+        UUID projectId = pullRequestRepo.findProjectIdByPrId(prId)
             .orElseThrow(() -> new ForbiddenException("Pull request not found."));
-        // TODO: GET PROJECT ID FROM PR REPO 
-        // requireRole(userId, projectId, ProjectRole.ADMIN, ProjectRole.OWNER, ProjectRole.VIEWER, ProjectRole.CONTRIBUTOR);
+        requireRole(userId, projectId,
+            ProjectRole.OWNER, ProjectRole.ADMIN, ProjectRole.CONTRIBUTOR, ProjectRole.VIEWER);
     }
 
     /**
-     * Throws InsufficientProjectRoleException if user does not have at least CONTRIBUTOR
-     * in any project within the organization that owns the PR's repository.
+     * Throws ForbiddenException if user does not have at least CONTRIBUTOR role
+     * in the project that owns the PR's repository.
      * System admins bypass this check.
      */
     public void requirePRWriteAccess(UUID prId, UUID userId) {
         if (isSystemAdmin(userId)) {
             return;
         }
-        PullRequest pr = pullRequestRepo.findById(prId)
+        UUID projectId = pullRequestRepo.findProjectIdByPrId(prId)
             .orElseThrow(() -> new ForbiddenException("Pull request not found."));
-        // TODO: GET PROJECT ID FROM PR REPO
-        // requireRole(userId, projectId, ProjectRole.ADMIN, ProjectRole.OWNER,
-        // ProjectRole.VIEWER, ProjectRole.CONTRIBUTOR);
-
+        requireRole(userId, projectId,
+            ProjectRole.OWNER, ProjectRole.ADMIN, ProjectRole.CONTRIBUTOR);
     }
 
 }

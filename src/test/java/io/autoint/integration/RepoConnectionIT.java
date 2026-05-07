@@ -175,7 +175,7 @@ class RepoConnectionIT extends IntegrationTestBase {
     }
 
     @Test
-    void connectRepo_unknownProject_returnsNotFound() throws Exception {
+    void connectRepo_unknownProject_returnsForbidden() throws Exception {
         String ownerToken = registerAndLogin("owner", "password");
 
         mockMvc.perform(post("/projects/{projectId}/repos", UUID.randomUUID())
@@ -187,7 +187,7 @@ class RepoConnectionIT extends IntegrationTestBase {
                     .accessToken("token")
                     .webhookSecret("secret")
                     .build())))
-            .andExpect(status().isNotFound());
+            .andExpect(status().isForbidden());
     }
 
     @Test
@@ -298,7 +298,7 @@ class RepoConnectionIT extends IntegrationTestBase {
                 .header("X-Hub-Signature-256", "sha256=badsignature")
                 .contentType(APPLICATION_JSON)
                 .content(payload))
-            .andExpect(status().isForbidden());
+            .andExpect(status().isUnauthorized());
     }
 
     @Test

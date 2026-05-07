@@ -44,11 +44,11 @@ class RepoControllerTest extends ControllerTestBase {
     // ─── Connect Repo ────────────────────────────────────────────────────────────
 
     @Test
-    void connectRepo_unauthenticated_returns403() throws Exception {
+    void connectRepo_unauthenticated_returnsUnauthorized() throws Exception {
         mockMvc.perform(post("/projects/{projectId}/repos", UUID.randomUUID())
                 .contentType(APPLICATION_JSON)
                 .content(toJson(validConnectRequest())))
-            .andExpect(status().isForbidden());
+            .andExpect(status().isUnauthorized());
     }
 
     @Test
@@ -115,9 +115,9 @@ class RepoControllerTest extends ControllerTestBase {
     // ─── List Repos ──────────────────────────────────────────────────────────────
 
     @Test
-    void listRepos_unauthenticated_returns403() throws Exception {
+    void listRepos_unauthenticated_returnsUnauthorized() throws Exception {
         mockMvc.perform(get("/projects/{projectId}/repos", UUID.randomUUID()))
-            .andExpect(status().isForbidden());
+            .andExpect(status().isUnauthorized());
     }
 
     @Test
@@ -152,10 +152,10 @@ class RepoControllerTest extends ControllerTestBase {
     // ─── Get Repo ─────────────────────────────────────────────────────────────────
 
     @Test
-    void getRepo_unauthenticated_returns403() throws Exception {
+    void getRepo_unauthenticated_returnsUnauthorized() throws Exception {
         mockMvc.perform(get("/projects/{projectId}/repos/{repoId}",
                 UUID.randomUUID(), UUID.randomUUID()))
-            .andExpect(status().isForbidden());
+            .andExpect(status().isUnauthorized());
     }
 
     @Test
@@ -193,12 +193,12 @@ class RepoControllerTest extends ControllerTestBase {
     // ─── Update Repo ──────────────────────────────────────────────────────────────
 
     @Test
-    void updateRepo_unauthenticated_returns403() throws Exception {
+    void updateRepo_unauthenticated_returnsUnauthorized() throws Exception {
         mockMvc.perform(patch("/projects/{projectId}/repos/{repoId}",
                 UUID.randomUUID(), UUID.randomUUID())
                 .contentType(APPLICATION_JSON)
                 .content(toJson(UpdateRepoRequest.builder().defaultBranch("main").build())))
-            .andExpect(status().isForbidden());
+            .andExpect(status().isUnauthorized());
     }
 
     @Test
@@ -241,10 +241,10 @@ class RepoControllerTest extends ControllerTestBase {
     // ─── Delete Repo ──────────────────────────────────────────────────────────────
 
     @Test
-    void deleteRepo_unauthenticated_returns403() throws Exception {
+    void deleteRepo_unauthenticated_returnsUnauthorized() throws Exception {
         mockMvc.perform(delete("/projects/{projectId}/repos/{repoId}",
                 UUID.randomUUID(), UUID.randomUUID()))
-            .andExpect(status().isForbidden());
+            .andExpect(status().isUnauthorized());
     }
 
     @Test
@@ -277,11 +277,11 @@ class RepoControllerTest extends ControllerTestBase {
     // ─── Test Credentials ─────────────────────────────────────────────────────────
 
     @Test
-    void checkRepoCredentials_unauthenticated_returns403() throws Exception {
+    void checkRepoCredentials_unauthenticated_returnsUnauthorized() throws Exception {
         mockMvc.perform(get("/repos/test-credentials")
                 .contentType(APPLICATION_JSON)
                 .content(toJson(validConnectRequest())))
-            .andExpect(status().isForbidden());
+            .andExpect(status().isUnauthorized());
     }
 
     @Test

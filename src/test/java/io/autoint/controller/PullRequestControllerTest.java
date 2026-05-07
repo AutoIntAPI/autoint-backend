@@ -41,18 +41,30 @@ class PullRequestControllerTest extends ControllerTestBase {
     // ─── List Pull Requests ───────────────────────────────────────────────────────
 
     @Test
-    void listPullRequests_unauthenticated_returns403() throws Exception {
+    void listPullRequests_unauthenticated_returnsUnauthorized() throws Exception {
         mockMvc.perform(get("/projects/{projectId}/repos/{repositoryId}/pull-requests",
                 UUID.randomUUID(), UUID.randomUUID()))
-            .andExpect(status().isForbidden());
+            .andExpect(status().isUnauthorized());
     }
 
     @Test
-    void listPullRequests_authenticated_returnsEmptyListForUnknownRepo() throws Exception {
+    void listPullRequests_authenticated_unknownProject_returns403() throws Exception {
         String token = registerAndLogin("owner", "password");
 
         mockMvc.perform(get("/projects/{projectId}/repos/{repositoryId}/pull-requests",
                 UUID.randomUUID(), UUID.randomUUID())
+                .with(bearerToken(token)))
+            .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void listPullRequests_authenticated_unknownRepo_returnsEmptyList() throws Exception {
+        String token = registerAndLogin("owner", "password");
+        UUID orgId = createOrganization(token, "Org");
+        UUID projectId = createProject(token, orgId, "Project");
+
+        mockMvc.perform(get("/projects/{projectId}/repos/{repositoryId}/pull-requests",
+                projectId, UUID.randomUUID())
                 .with(bearerToken(token)))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$").isArray());
@@ -111,9 +123,9 @@ class PullRequestControllerTest extends ControllerTestBase {
     // ─── Get Pull Request ──────────────────────────────────────────────────────────
 
     @Test
-    void getPullRequest_unauthenticated_returns403() throws Exception {
+    void getPullRequest_unauthenticated_returnsUnauthorized() throws Exception {
         mockMvc.perform(get("/pull-requests/{prId}", UUID.randomUUID()))
-            .andExpect(status().isForbidden());
+            .andExpect(status().isUnauthorized());
     }
 
     @Test
@@ -146,11 +158,11 @@ class PullRequestControllerTest extends ControllerTestBase {
     // ─── Analyze Pull Request ─────────────────────────────────────────────────────
 
     @Test
-    void analyzePullRequest_unauthenticated_returns403() throws Exception {
+    void analyzePullRequest_unauthenticated_returnsUnauthorized() throws Exception {
         mockMvc.perform(post("/pull-requests/{prId}/analyze", UUID.randomUUID())
                 .contentType(APPLICATION_JSON)
                 .content("{}"))
-            .andExpect(status().isForbidden());
+            .andExpect(status().isUnauthorized());
     }
 
     @Test
@@ -173,9 +185,9 @@ class PullRequestControllerTest extends ControllerTestBase {
     // ─── Get Analysis Status ──────────────────────────────────────────────────────
 
     @Test
-    void getAnalysisStatus_unauthenticated_returns403() throws Exception {
+    void getAnalysisStatus_unauthenticated_returnsUnauthorized() throws Exception {
         mockMvc.perform(get("/pull-requests/{prId}/analysis/status", UUID.randomUUID()))
-            .andExpect(status().isForbidden());
+            .andExpect(status().isUnauthorized());
     }
 
     @Test
@@ -196,11 +208,11 @@ class PullRequestControllerTest extends ControllerTestBase {
     // ─── Approve Pull Request ─────────────────────────────────────────────────────
 
     @Test
-    void approvePullRequest_unauthenticated_returns403() throws Exception {
+    void approvePullRequest_unauthenticated_returnsUnauthorized() throws Exception {
         mockMvc.perform(post("/pull-requests/{prId}/approve", UUID.randomUUID())
                 .contentType(APPLICATION_JSON)
                 .content("{}"))
-            .andExpect(status().isForbidden());
+            .andExpect(status().isUnauthorized());
     }
 
     @Test
@@ -247,11 +259,11 @@ class PullRequestControllerTest extends ControllerTestBase {
     // ─── Block Pull Request ───────────────────────────────────────────────────────
 
     @Test
-    void blockPullRequest_unauthenticated_returns403() throws Exception {
+    void blockPullRequest_unauthenticated_returnsUnauthorized() throws Exception {
         mockMvc.perform(post("/pull-requests/{prId}/block", UUID.randomUUID())
                 .contentType(APPLICATION_JSON)
                 .content("{}"))
-            .andExpect(status().isForbidden());
+            .andExpect(status().isUnauthorized());
     }
 
     @Test
@@ -298,11 +310,11 @@ class PullRequestControllerTest extends ControllerTestBase {
     // ─── PR Comments ──────────────────────────────────────────────────────────────
 
     @Test
-    void addPRComment_unauthenticated_returns403() throws Exception {
+    void addPRComment_unauthenticated_returnsUnauthorized() throws Exception {
         mockMvc.perform(post("/pull-requests/{prId}/comments", UUID.randomUUID())
                 .contentType(APPLICATION_JSON)
                 .content("{}"))
-            .andExpect(status().isForbidden());
+            .andExpect(status().isUnauthorized());
     }
 
     @Test
@@ -348,9 +360,9 @@ class PullRequestControllerTest extends ControllerTestBase {
     }
 
     @Test
-    void listPRComments_unauthenticated_returns403() throws Exception {
+    void listPRComments_unauthenticated_returnsUnauthorized() throws Exception {
         mockMvc.perform(get("/pull-requests/{prId}/comments", UUID.randomUUID()))
-            .andExpect(status().isForbidden());
+            .andExpect(status().isUnauthorized());
     }
 
     @Test

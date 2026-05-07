@@ -149,6 +149,10 @@ public class PullRequestService {
         User caller = findUser(callerId);
         PullRequest pr = findPullRequest(prId);
 
+        if (pr.getApprovedBy() != null) {
+            throw new ConflictException("This pull request has already been approved.");
+        }
+
         boolean hasBreakingChanges = !breakingChangeRepository.findByPullRequestId(prId).isEmpty();
         if (hasBreakingChanges && !Boolean.TRUE.equals(req.getAcknowledgeBreakingChanges())) {
             throw new UnprocessableException(

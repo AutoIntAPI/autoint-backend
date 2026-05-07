@@ -36,10 +36,10 @@ class ProjectControllerTest extends ControllerTestBase {
     }
 
     @Test
-    void listProjects_unauthenticated_returns403() throws Exception {
+    void listProjects_unauthenticated_returnsUnauthorized() throws Exception {
         UUID orgId = UUID.randomUUID();
         mockMvc.perform(get("/organizations/{organizationId}/projects", orgId))
-            .andExpect(status().isForbidden());
+            .andExpect(status().isUnauthorized());
     }
 
     @Test

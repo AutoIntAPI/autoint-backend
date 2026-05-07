@@ -49,7 +49,7 @@ class AttachmentLifecycleIT extends IntegrationTestBase {
     // ── Negative path tests ───────────────────────────────────────────────────
 
     @Test
-    void download_missingTokenParam_returnsForbidden() throws Exception {
+    void download_missingTokenParam_returnsBadRequest() throws Exception {
         registerAndLogin("owner", "password");
         UUID ownerId = userRepository.findByUsername("owner").orElseThrow().getId();
 
@@ -59,7 +59,7 @@ class AttachmentLifecycleIT extends IntegrationTestBase {
 
         // No token query parameter at all
         mockMvc.perform(get("/api/attachments/{id}", response.id()))
-            .andExpect(status().isForbidden());
+            .andExpect(status().isBadRequest());
     }
 
     @Test

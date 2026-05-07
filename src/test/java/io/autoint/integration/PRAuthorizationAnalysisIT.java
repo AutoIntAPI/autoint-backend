@@ -18,11 +18,14 @@ import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 
 import io.autoint.enums.AnalysisStatus;
-import io.autoint.enums.PRStatus;
+import io.autoint.enums.ProjectRole;
 import io.autoint.enums.RepoProvider;
 import io.autoint.enums.Severity;
 import io.autoint.integration.support.IntegrationTestBase;
+import io.autoint.enums.OrganizationMemberRole;
+import io.autoint.model.dto.request.AddOrUpdateOrganizationMemberRequest;
 import io.autoint.model.dto.request.AddPRCommentRequest;
+import io.autoint.model.dto.request.AddProjectMemberRequest;
 import io.autoint.model.dto.request.AnalyzePRRequest;
 import io.autoint.model.dto.request.ApprovePRRequest;
 import io.autoint.model.dto.request.BlockPRRequest;
@@ -37,6 +40,18 @@ class PRAuthorizationAnalysisIT extends IntegrationTestBase {
 
         UUID orgId = createOrganization(ownerToken, "Acme Org");
         UUID projectId = createProject(ownerToken, orgId, "Core Platform");
+
+        // Add reviewer as org member then project contributor so auth checks pass
+        mockMvc.perform(post("/organizations/{organizationId}/members", orgId)
+                .with(bearerToken(ownerToken)).contentType(APPLICATION_JSON)
+                .content(toJson(AddOrUpdateOrganizationMemberRequest.builder()
+                    .username("reviewer").role(OrganizationMemberRole.MEMBER).build())))
+            .andExpect(status().isCreated());
+        mockMvc.perform(post("/projects/{projectId}/members", projectId)
+                .with(bearerToken(ownerToken)).contentType(APPLICATION_JSON)
+                .content(toJson(AddProjectMemberRequest.builder()
+                    .email("reviewer@test.com").role(ProjectRole.CONTRIBUTOR).build())))
+            .andExpect(status().isCreated());
 
         ConnectRepoRequest repoRequest = ConnectRepoRequest.builder()
             .provider(RepoProvider.GITHUB)
@@ -80,7 +95,7 @@ class PRAuthorizationAnalysisIT extends IntegrationTestBase {
         UUID prId = pullRequestRepository.findByRepoId(repoId).stream().findFirst().orElseThrow().getId();
 
         mockMvc.perform(get("/pull-requests/{prId}", prId))
-            .andExpect(status().isForbidden());
+            .andExpect(status().isUnauthorized());
 
         mockMvc.perform(get("/projects/{projectId}/repos/{repositoryId}/pull-requests", projectId, repoId)
                 .with(bearerToken(ownerToken)))
@@ -240,7 +255,7 @@ class PRAuthorizationAnalysisIT extends IntegrationTestBase {
                 .header("X-Hub-Signature-256", "sha256=badsignature")
                 .contentType(APPLICATION_JSON)
                 .content(payload))
-            .andExpect(status().isForbidden());
+            .andExpect(status().isUnauthorized());
     }
 
     @Test
@@ -254,12 +269,12 @@ class PRAuthorizationAnalysisIT extends IntegrationTestBase {
     }
 
     @Test
-    void getPR_unknownId_returnsNotFound() throws Exception {
+    void getPR_unknownId_returnsForbidden() throws Exception {
         SetupResult s = setupWithPR("secret");
 
         mockMvc.perform(get("/pull-requests/{prId}", UUID.randomUUID())
                 .with(bearerToken(s.ownerToken())))
-            .andExpect(status().isNotFound());
+            .andExpect(status().isForbidden());
     }
 
     @Test
@@ -288,10 +303,10 @@ class PRAuthorizationAnalysisIT extends IntegrationTestBase {
     void approve_alreadyApproved_returnsConflict() throws Exception {
         SetupResult s = setupWithPR("secret");
 
-        // Seed completed analysis so approve doesn't fail on status check
+        // Mark PR as already approved so the conflict guard fires
         pullRequestRepository.findById(s.prId()).ifPresent(pr -> {
             pr.setAnalysisStatus(AnalysisStatus.COMPLETED);
-            pr.setStatus(PRStatus.MERGED);
+            pr.setApprovedBy(userRepository.findByUsername("owner").orElseThrow().getId());
             pullRequestRepository.saveAndFlush(pr);
         });
 

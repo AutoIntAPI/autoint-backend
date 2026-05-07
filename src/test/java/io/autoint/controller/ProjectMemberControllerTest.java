@@ -52,9 +52,9 @@ class ProjectMemberControllerTest extends ControllerTestBase {
     // ─── List Project Members ────────────────────────────────────────────────────
 
     @Test
-    void listProjectMembers_unauthenticated_returns403() throws Exception {
+    void listProjectMembers_unauthenticated_returnsUnauthorized() throws Exception {
         mockMvc.perform(get("/projects/{projectId}/members", UUID.randomUUID()))
-            .andExpect(status().isForbidden());
+            .andExpect(status().isUnauthorized());
     }
 
     @Test
@@ -102,14 +102,14 @@ class ProjectMemberControllerTest extends ControllerTestBase {
     // ─── Add Project Member ──────────────────────────────────────────────────────
 
     @Test
-    void addProjectMember_unauthenticated_returns403() throws Exception {
+    void addProjectMember_unauthenticated_returnsUnauthorized() throws Exception {
         mockMvc.perform(post("/projects/{projectId}/members", UUID.randomUUID())
                 .contentType(APPLICATION_JSON)
                 .content(toJson(AddProjectMemberRequest.builder()
                     .email("user@example.com")
                     .role(ProjectRole.CONTRIBUTOR)
                     .build())))
-            .andExpect(status().isForbidden());
+            .andExpect(status().isUnauthorized());
     }
 
     @Test
@@ -172,12 +172,12 @@ class ProjectMemberControllerTest extends ControllerTestBase {
     // ─── Update Member Role ──────────────────────────────────────────────────────
 
     @Test
-    void updateProjectMemberRole_unauthenticated_returns403() throws Exception {
+    void updateProjectMemberRole_unauthenticated_returnsUnauthorized() throws Exception {
         mockMvc.perform(patch("/projects/{projectId}/members/{userId}",
                 UUID.randomUUID(), UUID.randomUUID())
                 .contentType(APPLICATION_JSON)
                 .content(toJson(UpdateProjectMemberRoleRequest.builder().role(ProjectRole.ADMIN).build())))
-            .andExpect(status().isForbidden());
+            .andExpect(status().isUnauthorized());
     }
 
     @Test
@@ -215,10 +215,10 @@ class ProjectMemberControllerTest extends ControllerTestBase {
     // ─── Remove Project Member ───────────────────────────────────────────────────
 
     @Test
-    void removeProjectMember_unauthenticated_returns403() throws Exception {
+    void removeProjectMember_unauthenticated_returnsUnauthorized() throws Exception {
         mockMvc.perform(delete("/projects/{projectId}/members/{userId}",
                 UUID.randomUUID(), UUID.randomUUID()))
-            .andExpect(status().isForbidden());
+            .andExpect(status().isUnauthorized());
     }
 
     @Test

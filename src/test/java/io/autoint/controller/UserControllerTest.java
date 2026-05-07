@@ -121,9 +121,9 @@ class UserControllerTest {
         }
 
         @Test
-        void getCurrentUser_unauthenticated_returns403() throws Exception {
+        void getCurrentUser_unauthenticated_returnsUnauthorized() throws Exception {
                 mockMvc.perform(get("/users/me"))
-                                .andExpect(status().isForbidden());
+                                .andExpect(status().isUnauthorized());
         }
 
         // ----------------------------
