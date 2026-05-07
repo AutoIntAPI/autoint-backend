@@ -51,14 +51,14 @@ class InvitationControllerTest extends ControllerTestBase {
     // ─── Invite User ─────────────────────────────────────────────────────────────
 
     @Test
-    void inviteUser_unauthenticated_returns403() throws Exception {
+    void inviteUser_unauthenticated_returnsUnauthorized() throws Exception {
         mockMvc.perform(post("/projects/{projectId}/invitations", UUID.randomUUID())
                 .contentType(APPLICATION_JSON)
                 .content(toJson(InviteUserRequest.builder()
                     .email("user@example.com")
                     .projectRole(ProjectRole.CONTRIBUTOR)
                     .build())))
-            .andExpect(status().isForbidden());
+            .andExpect(status().isUnauthorized());
     }
 
     @Test
@@ -121,9 +121,9 @@ class InvitationControllerTest extends ControllerTestBase {
     // ─── List Pending Invitations ─────────────────────────────────────────────────
 
     @Test
-    void listPendingInvitations_unauthenticated_returns403() throws Exception {
+    void listPendingInvitations_unauthenticated_returnsUnauthorized() throws Exception {
         mockMvc.perform(get("/projects/{projectId}/invitations", UUID.randomUUID()))
-            .andExpect(status().isForbidden());
+            .andExpect(status().isUnauthorized());
     }
 
     @Test
@@ -143,9 +143,9 @@ class InvitationControllerTest extends ControllerTestBase {
     // ─── Get Invitation By ID ────────────────────────────────────────────────────
 
     @Test
-    void getInvitationById_unauthenticated_returns403() throws Exception {
+    void getInvitationById_unauthenticated_returnsUnauthorized() throws Exception {
         mockMvc.perform(get("/invitations/{invitationId}", UUID.randomUUID()))
-            .andExpect(status().isForbidden());
+            .andExpect(status().isUnauthorized());
     }
 
     @Test
@@ -176,9 +176,9 @@ class InvitationControllerTest extends ControllerTestBase {
     // ─── Revoke Invitation ───────────────────────────────────────────────────────
 
     @Test
-    void revokeInvitation_unauthenticated_returns403() throws Exception {
+    void revokeInvitation_unauthenticated_returnsUnauthorized() throws Exception {
         mockMvc.perform(delete("/invitations/{invitationId}", UUID.randomUUID()))
-            .andExpect(status().isForbidden());
+            .andExpect(status().isUnauthorized());
     }
 
     @Test
@@ -196,9 +196,9 @@ class InvitationControllerTest extends ControllerTestBase {
     // ─── Resend Invitation ───────────────────────────────────────────────────────
 
     @Test
-    void resendInvitation_unauthenticated_returns403() throws Exception {
+    void resendInvitation_unauthenticated_returnsUnauthorized() throws Exception {
         mockMvc.perform(post("/invitations/{invitationId}/resend", UUID.randomUUID()))
-            .andExpect(status().isForbidden());
+            .andExpect(status().isUnauthorized());
     }
 
     @Test
@@ -231,9 +231,9 @@ class InvitationControllerTest extends ControllerTestBase {
     // ─── Apply Invitation ─────────────────────────────────────────────────────────
 
     @Test
-    void applyInvitation_unauthenticated_returns403() throws Exception {
+    void applyInvitation_unauthenticated_returnsUnauthorized() throws Exception {
         mockMvc.perform(post("/invitations/{invitationId}/apply", UUID.randomUUID())
                 .param("token", "some-token"))
-            .andExpect(status().isForbidden());
+            .andExpect(status().isUnauthorized());
     }
 }

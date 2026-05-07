@@ -115,12 +115,12 @@ class AvatarControllerTest {
     // ----------------------------
 
     @Test
-    void uploadAvatar_unauthenticated_returns403() throws Exception {
+    void uploadAvatar_unauthenticated_returnsUnauthorized() throws Exception {
         MockMultipartFile file = new MockMultipartFile(
                 "file", "avatar.png", "image/png", "fake-image".getBytes());
 
         mockMvc.perform(multipart("/users/me/avatar").file(file))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isUnauthorized());
     }
 
     @Test
@@ -175,9 +175,9 @@ class AvatarControllerTest {
     // ----------------------------
 
     @Test
-    void deleteAvatar_unauthenticated_returns403() throws Exception {
+    void deleteAvatar_unauthenticated_returnsUnauthorized() throws Exception {
         mockMvc.perform(delete("/users/me/avatar"))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isUnauthorized());
     }
 
     @Test
@@ -215,9 +215,9 @@ class AvatarControllerTest {
     // ----------------------------
 
     @Test
-    void getAvatarImage_unauthenticated_returns403() throws Exception {
+    void getAvatarImage_unauthenticated_returnsUnauthorized() throws Exception {
         mockMvc.perform(get("/users/avatar/image"))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isUnauthorized());
     }
 
     @Test

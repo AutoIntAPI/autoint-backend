@@ -39,9 +39,9 @@ class OrganizationMemberControllerTest extends ControllerTestBase {
     // ─── List Members ────────────────────────────────────────────────────────────
 
     @Test
-    void listMembers_unauthenticated_returns403() throws Exception {
+    void listMembers_unauthenticated_returnsUnauthorized() throws Exception {
         mockMvc.perform(get("/organizations/{organizationId}/members", UUID.randomUUID()))
-            .andExpect(status().isForbidden());
+            .andExpect(status().isUnauthorized());
     }
 
     @Test
@@ -72,14 +72,14 @@ class OrganizationMemberControllerTest extends ControllerTestBase {
     // ─── Add Member ──────────────────────────────────────────────────────────────
 
     @Test
-    void addMember_unauthenticated_returns403() throws Exception {
+    void addMember_unauthenticated_returnsUnauthorized() throws Exception {
         mockMvc.perform(post("/organizations/{organizationId}/members", UUID.randomUUID())
                 .contentType(APPLICATION_JSON)
                 .content(toJson(AddOrUpdateOrganizationMemberRequest.builder()
                     .email("x@example.com")
                     .role(OrganizationMemberRole.MEMBER)
                     .build())))
-            .andExpect(status().isForbidden());
+            .andExpect(status().isUnauthorized());
     }
 
     @Test
@@ -176,10 +176,10 @@ class OrganizationMemberControllerTest extends ControllerTestBase {
     // ─── Remove Member ───────────────────────────────────────────────────────────
 
     @Test
-    void removeMember_unauthenticated_returns403() throws Exception {
+    void removeMember_unauthenticated_returnsUnauthorized() throws Exception {
         mockMvc.perform(delete("/organizations/{organizationId}/members/{userId}",
                 UUID.randomUUID(), UUID.randomUUID()))
-            .andExpect(status().isForbidden());
+            .andExpect(status().isUnauthorized());
     }
 
     @Test
@@ -196,10 +196,10 @@ class OrganizationMemberControllerTest extends ControllerTestBase {
     // ─── Transfer Ownership ──────────────────────────────────────────────────────
 
     @Test
-    void transferOwnership_unauthenticated_returns403() throws Exception {
+    void transferOwnership_unauthenticated_returnsUnauthorized() throws Exception {
         mockMvc.perform(post("/organizations/{organizationId}/members/transfer-ownership/{userId}",
                 UUID.randomUUID(), UUID.randomUUID()))
-            .andExpect(status().isForbidden());
+            .andExpect(status().isUnauthorized());
     }
 
     @Test

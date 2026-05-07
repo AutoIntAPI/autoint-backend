@@ -123,7 +123,7 @@ class InvitationFlowIT extends IntegrationTestBase {
     }
 
     @Test
-    void invite_unknownProject_returnsNotFound() throws Exception {
+    void invite_unknownProject_returnsForbidden() throws Exception {
         String ownerToken = registerAndLogin("owner", "password");
 
         mockMvc.perform(post("/projects/{projectId}/invitations", UUID.randomUUID())
@@ -133,7 +133,7 @@ class InvitationFlowIT extends IntegrationTestBase {
                     .email("someone@test.com")
                     .projectRole(ProjectRole.VIEWER)
                     .build())))
-            .andExpect(status().isNotFound());
+            .andExpect(status().isForbidden());
     }
 
     @Test

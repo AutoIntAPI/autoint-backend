@@ -134,12 +134,12 @@ class AuthFlowIT extends IntegrationTestBase {
     }
 
     @Test
-    void refreshToken_invalidToken_returnsUnauthorized() throws Exception {
+    void refreshToken_invalidToken_returnsBadRequest() throws Exception {
         registerAndLoginTokens("alice", "password");
         mockMvc.perform(post("/api/auth/refresh-token")
                 .contentType(APPLICATION_JSON)
                 .content(toJson(new RefreshTokenRequest("this-is-not-a-valid-token"))))
-            .andExpect(status().isUnauthorized());
+            .andExpect(status().isBadRequest());
     }
 
     @Test

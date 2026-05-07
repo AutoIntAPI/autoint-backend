@@ -26,9 +26,9 @@ class OrganizationControllerTest extends ControllerTestBase {
     // ─── List ───────────────────────────────────────────────────────────────────
 
     @Test
-    void listMyOrganizations_unauthenticated_returns403() throws Exception {
+    void listMyOrganizations_unauthenticated_returnsUnauthorized() throws Exception {
         mockMvc.perform(get("/organizations"))
-            .andExpect(status().isForbidden());
+            .andExpect(status().isUnauthorized());
     }
 
     @Test
@@ -72,11 +72,11 @@ class OrganizationControllerTest extends ControllerTestBase {
     // ─── Create ──────────────────────────────────────────────────────────────────
 
     @Test
-    void createOrganization_unauthenticated_returns403() throws Exception {
+    void createOrganization_unauthenticated_returnsUnauthorized() throws Exception {
         mockMvc.perform(post("/organizations")
                 .contentType(APPLICATION_JSON)
                 .content(toJson(CreateOrganizationRequest.builder().name("Org").build())))
-            .andExpect(status().isForbidden());
+            .andExpect(status().isUnauthorized());
     }
 
     @Test
@@ -125,9 +125,9 @@ class OrganizationControllerTest extends ControllerTestBase {
     // ─── Get ─────────────────────────────────────────────────────────────────────
 
     @Test
-    void getOrganization_unauthenticated_returns403() throws Exception {
+    void getOrganization_unauthenticated_returnsUnauthorized() throws Exception {
         mockMvc.perform(get("/organizations/{organizationId}", UUID.randomUUID()))
-            .andExpect(status().isForbidden());
+            .andExpect(status().isUnauthorized());
     }
 
     @Test
@@ -158,11 +158,11 @@ class OrganizationControllerTest extends ControllerTestBase {
     // ─── Update ──────────────────────────────────────────────────────────────────
 
     @Test
-    void updateOrganization_unauthenticated_returns403() throws Exception {
+    void updateOrganization_unauthenticated_returnsUnauthorized() throws Exception {
         mockMvc.perform(patch("/organizations/{organizationId}", UUID.randomUUID())
                 .contentType(APPLICATION_JSON)
                 .content(toJson(UpdateOrganizationRequest.builder().name("Name").build())))
-            .andExpect(status().isForbidden());
+            .andExpect(status().isUnauthorized());
     }
 
     @Test
@@ -200,11 +200,11 @@ class OrganizationControllerTest extends ControllerTestBase {
     // ─── Delete ──────────────────────────────────────────────────────────────────
 
     @Test
-    void deleteOrganization_unauthenticated_returns403() throws Exception {
+    void deleteOrganization_unauthenticated_returnsUnauthorized() throws Exception {
         mockMvc.perform(post("/organizations/{organizationId}/delete", UUID.randomUUID())
                 .contentType(APPLICATION_JSON)
                 .content(toJson(DeleteOrganizationRequest.builder().confirmOrganizationName("x").build())))
-            .andExpect(status().isForbidden());
+            .andExpect(status().isUnauthorized());
     }
 
     @Test

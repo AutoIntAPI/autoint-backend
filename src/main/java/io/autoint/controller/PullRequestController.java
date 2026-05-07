@@ -1,5 +1,6 @@
 package io.autoint.controller;
 
+import io.autoint.enums.ProjectRole;
 import io.autoint.model.dto.request.AddPRCommentRequest;
 import io.autoint.model.dto.request.AnalyzePRRequest;
 import io.autoint.model.dto.request.ApprovePRRequest;
@@ -52,6 +53,8 @@ public class PullRequestController {
             @PathVariable UUID repositoryId,
             @Valid @ModelAttribute PRListParams params) {
         UUID userId = authenticatedUserContextService.getCurrentUserId();
+        authorizationService.requireRole(userId, projectId,
+            ProjectRole.OWNER, ProjectRole.ADMIN, ProjectRole.CONTRIBUTOR, ProjectRole.VIEWER);
         return ResponseEntity.ok(pullRequestService.listPullRequests(repositoryId, userId, params));
     }
 

@@ -5,10 +5,12 @@ package io.autoint.service;
 import java.util.List;
 import java.util.UUID;
 
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import io.autoint.enums.UserStatus;
+import io.autoint.exception.BadRequestException;
 import io.autoint.exception.ForbiddenException;
 import io.autoint.exception.NotFoundException;
 import io.autoint.model.dto.request.DeleteUserRequest;
@@ -40,6 +42,7 @@ public class UserService {
     private final EmailService emailService;
     private final SessionService sessionService;
     private final AuthorizationService authorizationService;
+    private final PasswordEncoder passwordEncoder;
 
     @Transactional(readOnly = true)
     public UserResponse getCurrentUser(UUID userId) {
@@ -103,6 +106,10 @@ public class UserService {
     public MessageResponse selfDeactivate(UUID userId, SelfDeactivateRequest request) {
         authorizationService.requireSelf(userId, userId);
         User user = findUserById(userId);
+
+        if (!passwordEncoder.matches(request.getConfirmPassword(), user.getPassword())) {
+            throw new BadRequestException("Incorrect password.");
+        }
 
         user.setStatus(UserStatus.INACTIVE);
         userRepository.save(user);
