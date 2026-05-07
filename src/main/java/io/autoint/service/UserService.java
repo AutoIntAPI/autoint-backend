@@ -67,7 +67,8 @@ public class UserService {
         if (request.getEmail() != null && !request.getEmail().isBlank()) {
             // review later email
             // if (userRepository.existsByEmail(request.getEmail().trim().toLowerCase())) {
-            //     throw new UserAlreadyExistsException("A user with this email already exists.");
+            // throw new UserAlreadyExistsException("A user with this email already
+            // exists.");
             // }
             user.setEmail(request.getEmail().trim().toLowerCase());
         }
@@ -147,53 +148,59 @@ public class UserService {
 
     // @Transactional
     // public UserResponse createUser(UUID adminId, CreateUserRequest request) {
-    //     authorizationService.requireProjectRole(adminId, null, ProjectRole.ADMIN, ProjectRole.OWNER); 
+    // authorizationService.requireProjectRole(adminId, null, ProjectRole.ADMIN,
+    // ProjectRole.OWNER);
 
-    //     if (userRepository.existsByEmail(request.getEmail())) {
-    //         throw new UserAlreadyExistsException("A user with this email already exists.");
-    //     }
+    // if (userRepository.existsByEmail(request.getEmail())) {
+    // throw new UserAlreadyExistsException("A user with this email already
+    // exists.");
+    // }
 
-    //     User user = User.builder()
-    //             .email(request.getEmail().trim().toLowerCase())
-    //             .firstName(request.getFirstName().trim())
-    //             .lastName(request.getLastName().trim())
-    //             .roles(Set.of(UserRoleName.USER))
-    //             .status(UserStatus.INVITED)
-    //             .build();
+    // User user = User.builder()
+    // .email(request.getEmail().trim().toLowerCase())
+    // .firstName(request.getFirstName().trim())
+    // .lastName(request.getLastName().trim())
+    // .roles(Set.of(UserRoleName.USER))
+    // .status(UserStatus.INVITED)
+    // .build();
 
-    //     User saved = userRepository.save(user);
-    //     userPreferencesRepository.save(UserPreferences.builder().userId(saved.getId()).build());
+    // User saved = userRepository.save(user);
+    // userPreferencesRepository.save(UserPreferences.builder().userId(saved.getId()).build());
 
-    //     // todo send invitation email with magic link to set password and activate account
-    //     emailService.sendInvitationEmail(saved.getEmail(), "Pending auth module", null);
+    // // todo send invitation email with magic link to set password and activate
+    // account
+    // emailService.sendInvitationEmail(saved.getEmail(), "Pending auth module",
+    // null);
 
-    //     return toUserResponse(saved);
+    // return toUserResponse(saved);
     // }
 
     // @Transactional
     // public MessageResponse deactivateUser(UUID adminId, UUID targetUserId) {
-    //     authorizationService.requireSelf(adminId, targetUserId);
-    //     authorizationService.requireSameOrganization(adminId, targetUserId);
+    // authorizationService.requireSelf(adminId, targetUserId);
+    // authorizationService.requireSameOrganization(adminId, targetUserId);
 
-    //     User target = findUserById(targetUserId);
-    //     target.setStatus(UserStatus.INACTIVE);
-    //     userRepository.save(target);
-    //     sessionService.revokeAllUserSessions(target.getId());
-    //     emailService.sendAccountDeactivatedEmail(target.getEmail());
+    // User target = findUserById(targetUserId);
+    // target.setStatus(UserStatus.INACTIVE);
+    // userRepository.save(target);
+    // sessionService.revokeAllUserSessions(target.getId());
+    // emailService.sendAccountDeactivatedEmail(target.getEmail());
 
-    //     return MessageResponse.builder().message("User deactivated successfully.").build();
+    // return MessageResponse.builder().message("User deactivated
+    // successfully.").build();
     // }
 
     // @Transactional
     // public MessageResponse reactivateUser(UUID adminId, UUID targetUserId) {
-    //     authorizationService.requireSelf(adminId, targetUserId);
-    //     User target = findUserById(targetUserId);
+    // authorizationService.requireSelf(adminId, targetUserId);
+    // User target = findUserById(targetUserId);
 
-    //     target.setStatus(UserStatus.ACTIVE);
-    //     userRepository.save(target);
-    //     emailService.sendAccountReactivatedEmail(target.getEmail());
+    // target.setStatus(UserStatus.ACTIVE);
+    // userRepository.save(target);
+    // emailService.sendAccountReactivatedEmail(target.getEmail());
 
-    //     return MessageResponse.builder().message("User reactivated successfully.").build();
+    // return MessageResponse.builder().message("User reactivated
+    // successfully.").build();
     // }
 
     @Transactional
@@ -207,7 +214,8 @@ public class UserService {
         }
 
         sessionService.revokeAllUserSessions(target.getId());
-        // ⚠️ REVIEW LATER: deleteUser triggers anonymize_audit_logs — coordinate with audit log module
+        // ⚠️ REVIEW LATER: deleteUser triggers anonymize_audit_logs — coordinate with
+        // audit log module
         userRepository.delete(target);
     }
 

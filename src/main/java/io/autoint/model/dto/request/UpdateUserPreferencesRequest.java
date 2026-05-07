@@ -19,4 +19,7 @@ public class UpdateUserPreferencesRequest {
     private Boolean slackNotifications;
     private Boolean breakingChangeAlerts;
     private Boolean weeklyDigest;
+
+    // Slack integration
+    private String slackWebhookUrl;
 }
