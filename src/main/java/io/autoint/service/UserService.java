@@ -5,6 +5,7 @@ package io.autoint.service;
 import java.util.List;
 import java.util.UUID;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -31,10 +32,9 @@ import io.autoint.repository.UserPreferencesRepository;
 import io.autoint.repository.UserRepository;
 import io.autoint.security.auth.SessionService;
 import io.autoint.security.context.AuthorizationService;
-import lombok.AllArgsConstructor;
+import io.autoint.security.jwt.JwtService;
 
 @Service
-@AllArgsConstructor
 public class UserService {
     private final UserRepository userRepository;
     private final UserPreferencesRepository userPreferencesRepository;
@@ -43,6 +43,28 @@ public class UserService {
     private final SessionService sessionService;
     private final AuthorizationService authorizationService;
     private final PasswordEncoder passwordEncoder;
+    private final JwtService jwtService;
+    private final String baseUrl;
+
+    public UserService(UserRepository userRepository,
+                       UserPreferencesRepository userPreferencesRepository,
+                       ProjectMemberRepository projectMemberRepository,
+                       EmailService emailService,
+                       SessionService sessionService,
+                       AuthorizationService authorizationService,
+                       PasswordEncoder passwordEncoder,
+                       JwtService jwtService,
+                       @Value("${autoint.invitation.base-url:http://localhost:8080}") String baseUrl) {
+        this.userRepository = userRepository;
+        this.userPreferencesRepository = userPreferencesRepository;
+        this.projectMemberRepository = projectMemberRepository;
+        this.emailService = emailService;
+        this.sessionService = sessionService;
+        this.authorizationService = authorizationService;
+        this.passwordEncoder = passwordEncoder;
+        this.jwtService = jwtService;
+        this.baseUrl = baseUrl;
+    }
 
     @Transactional(readOnly = true)
     public UserResponse getCurrentUser(UUID userId) {
@@ -64,16 +86,21 @@ public class UserService {
         if (request.getAvatarUrl() != null) {
             user.setAvatarUrl(request.getAvatarUrl().trim());
         }
+        boolean emailChanged = false;
         if (request.getEmail() != null && !request.getEmail().isBlank()) {
-            // review later email
-            // if (userRepository.existsByEmail(request.getEmail().trim().toLowerCase())) {
-            // throw new UserAlreadyExistsException("A user with this email already
-            // exists.");
-            // }
-            user.setEmail(request.getEmail().trim().toLowerCase());
+            String newEmail = request.getEmail().trim().toLowerCase();
+            if (!newEmail.equals(user.getEmail())) {
+                user.setEmail(newEmail);
+                user.setEmailVerified(false);
+                emailChanged = true;
+            }
         }
 
-        return toUserResponse(userRepository.save(user));
+        User saved = userRepository.save(user);
+        if (emailChanged) {
+            sendVerificationEmail(saved.getId());
+        }
+        return toUserResponse(saved);
     }
 
     @Transactional
@@ -217,6 +244,17 @@ public class UserService {
         // ⚠️ REVIEW LATER: deleteUser triggers anonymize_audit_logs — coordinate with
         // audit log module
         userRepository.delete(target);
+    }
+
+    public void sendVerificationEmail(UUID userId) {
+        User user = findUserById(userId);
+        String email = user.getEmail();
+        if (email == null || email.isBlank()) {
+            throw new BadRequestException("No email address set on this account.");
+        }
+        String token = jwtService.generateEmailVerificationToken(userId, email);
+        String link = baseUrl + "/api/auth/verify-email?token=" + token;
+        emailService.sendEmailVerificationEmail(email, link);
     }
 
     public User findUserById(UUID userId) {

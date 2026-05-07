@@ -6,6 +6,7 @@ import lombok.AllArgsConstructor;
 import org.springframework.validation.annotation.Validated;
 
 import java.util.Set;
+import java.util.UUID;
 
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -18,6 +19,8 @@ import org.springframework.stereotype.Service;
 
 import io.autoint.model.dto.TokenPair;
 import io.autoint.enums.UserRoleName;
+import io.autoint.exception.ForbiddenException;
+import io.autoint.exception.NotFoundException;
 import io.autoint.model.dto.request.LoginRequest;
 import io.autoint.model.dto.request.RefreshTokenRequest;
 import io.autoint.model.dto.request.RegisterRequest;
@@ -68,6 +71,25 @@ public class AuthService {
 
         // Generate Token Pair
         return jwtService.generateTokenPair(authentication);
+    }
+
+    @Transactional
+    public void verifyEmail(String token) {
+        if (!jwtService.isEmailVerificationToken(token)) {
+            throw new ForbiddenException("Invalid or malformed email verification token.");
+        }
+        UUID userId = jwtService.extractUserIdFromEmailVerificationToken(token);
+        String email = jwtService.extractUsernameFromToken(token);
+
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new NotFoundException("User not found."));
+
+        if (!email.equalsIgnoreCase(user.getEmail())) {
+            throw new ForbiddenException("Verification token does not match the current email address.");
+        }
+
+        user.setEmailVerified(true);
+        userRepository.save(user);
     }
 
     public TokenPair refreshToken(@Valid RefreshTokenRequest request) {
