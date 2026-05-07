@@ -47,6 +47,7 @@ public class SecurityConfiguration {
                                         "/api-docs/**",
                                         "/api/attachments/**"
                                 ).permitAll()
+                                .requestMatchers(HttpMethod.GET, "/api/auth/verify-email").permitAll()
                                 .requestMatchers(HttpMethod.POST, "/invitations/*/validate").permitAll()
                                 .requestMatchers(HttpMethod.POST, "/webhooks/github").permitAll()
                                 .requestMatchers(HttpMethod.POST, "/webhooks/gitlab").permitAll()

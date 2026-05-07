@@ -4,4 +4,5 @@ public enum TokenType {
     ACCESS,
     REFRESH,
     INVITATION,
+    EMAIL_VERIFICATION,
 }
