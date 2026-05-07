@@ -45,4 +45,69 @@ class AttachmentLifecycleIT extends IntegrationTestBase {
         assertThat(attachmentRepository.findByOwnerIdAndServiceOwner(ownerId, AttachmentServiceOwner.ORGANIZATION_ASSET))
             .isEmpty();
     }
+
+    // ── Negative path tests ───────────────────────────────────────────────────
+
+    @Test
+    void download_missingTokenParam_returnsForbidden() throws Exception {
+        registerAndLogin("owner", "password");
+        UUID ownerId = userRepository.findByUsername("owner").orElseThrow().getId();
+
+        var response = attachmentService.upload(
+            new AttachmentUploadRequest("spec.pdf", "application/pdf", AttachmentServiceOwner.ORGANIZATION_ASSET, ownerId),
+            "hello".getBytes());
+
+        // No token query parameter at all
+        mockMvc.perform(get("/api/attachments/{id}", response.id()))
+            .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void download_unknownId_returnsNotFound() throws Exception {
+        registerAndLogin("owner", "password");
+        UUID ownerId = userRepository.findByUsername("owner").orElseThrow().getId();
+
+        var response = attachmentService.upload(
+            new AttachmentUploadRequest("spec.pdf", "application/pdf", AttachmentServiceOwner.ORGANIZATION_ASSET, ownerId),
+            "hello".getBytes());
+        String validToken = attachmentRepository.findById(response.id()).orElseThrow().getSecurityToken();
+
+        mockMvc.perform(get("/api/attachments/{id}", UUID.randomUUID())
+                .param("token", validToken))
+            .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void download_afterDeletion_returnsNotFound() throws Exception {
+        registerAndLogin("owner", "password");
+        UUID ownerId = userRepository.findByUsername("owner").orElseThrow().getId();
+
+        var response = attachmentService.upload(
+            new AttachmentUploadRequest("spec.pdf", "application/pdf", AttachmentServiceOwner.ORGANIZATION_ASSET, ownerId),
+            "hello".getBytes());
+        String tokenValue = attachmentRepository.findById(response.id()).orElseThrow().getSecurityToken();
+
+        attachmentService.deleteByOwner(ownerId, AttachmentServiceOwner.ORGANIZATION_ASSET);
+
+        mockMvc.perform(get("/api/attachments/{id}", response.id())
+                .param("token", tokenValue))
+            .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void deleteByOwner_differentOwner_leavesAttachmentIntact() throws Exception {
+        registerAndLogin("owner", "password");
+        UUID ownerId = userRepository.findByUsername("owner").orElseThrow().getId();
+        UUID otherId = UUID.randomUUID();
+
+        var response = attachmentService.upload(
+            new AttachmentUploadRequest("spec.pdf", "application/pdf", AttachmentServiceOwner.ORGANIZATION_ASSET, ownerId),
+            "hello".getBytes());
+
+        // Delete with a different ownerId — should be a no-op, not throw
+        attachmentService.deleteByOwner(otherId, AttachmentServiceOwner.ORGANIZATION_ASSET);
+
+        // Original attachment must still exist
+        assertThat(attachmentRepository.findById(response.id())).isPresent();
+    }
 }
