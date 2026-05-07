@@ -41,6 +41,13 @@ public class EmailService {
     }
 
     @Async
+    public void sendEmailVerificationEmail(String toEmail, String verificationLink) {
+        sendSimpleMessage(toEmail, "Verify your AutoInt email",
+                "Please verify your email address by clicking the link below:\n\n" + verificationLink
+                        + "\n\nThis link expires in 24 hours.");
+    }
+
+    @Async
     public void sendWelcomeEmail(String toEmail, String firstName) {
         sendSimpleMessage(toEmail, "Welcome to AutoInt", "Welcome " + firstName + ", your account is ready.");
     }
