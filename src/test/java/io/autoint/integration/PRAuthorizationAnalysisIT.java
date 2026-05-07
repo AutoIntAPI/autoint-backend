@@ -15,6 +15,7 @@ import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpStatus;
 
 import io.autoint.enums.AnalysisStatus;
 import io.autoint.enums.RepoProvider;
@@ -156,6 +157,243 @@ class PRAuthorizationAnalysisIT extends IntegrationTestBase {
 
         assertThat(prCommentRepository.findByPullRequestIdOrderByCreatedAtAsc(prId)).hasSize(1);
     }
+
+    // ── Negative path tests ───────────────────────────────────────────────────
+
+    /** Shared setup: owner + org + project + repo + one PR ingested via webhook. */
+    private SetupResult setupWithPR(String secret) throws Exception {
+        String ownerToken = registerAndLogin("owner", "password");
+        UUID orgId = createOrganization(ownerToken, "Acme Org");
+        UUID projectId = createProject(ownerToken, orgId, "Core Platform");
+
+        ConnectRepoRequest repoRequest = ConnectRepoRequest.builder()
+            .provider(RepoProvider.GITHUB)
+            .repositoryUrl("https://github.com/acme/core-platform")
+            .accessToken("test-token")
+            .webhookSecret(secret)
+            .autoAnalyze(false)
+            .build();
+
+        UUID repoId = UUID.fromString(objectMapper.readTree(
+            mockMvc.perform(post("/projects/{projectId}/repos", projectId)
+                    .with(bearerToken(ownerToken))
+                    .contentType(APPLICATION_JSON)
+                    .content(toJson(repoRequest)))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString())
+            .get("repositoryId").asText());
+
+        String payload = """
+            {"action":"opened","number":42,
+             "repository":{"full_name":"acme/core-platform"},
+             "pull_request":{"title":"Test PR","user":{"login":"octocat"},
+               "head":{"ref":"feature"},"base":{"ref":"main"},"merged":false}}
+            """;
+
+        mockMvc.perform(post("/webhooks/github")
+                .header("X-GitHub-Event", "pull_request")
+                .header("X-Hub-Signature-256", githubSignature(payload, secret))
+                .contentType(APPLICATION_JSON)
+                .content(payload))
+            .andExpect(status().isOk());
+
+        UUID prId = pullRequestRepository.findByRepoId(repoId).stream().findFirst().orElseThrow().getId();
+        return new SetupResult(ownerToken, orgId, projectId, repoId, prId);
+    }
+
+    private record SetupResult(String ownerToken, UUID orgId, UUID projectId, UUID repoId, UUID prId) {}
+
+    @Test
+    void webhook_badSignature_returnsBadRequest() throws Exception {
+        String ownerToken = registerAndLogin("owner", "password");
+        UUID orgId = createOrganization(ownerToken, "Acme Org");
+        UUID projectId = createProject(ownerToken, orgId, "Core Platform");
+
+        mockMvc.perform(post("/projects/{projectId}/repos", projectId)
+                .with(bearerToken(ownerToken))
+                .contentType(APPLICATION_JSON)
+                .content(toJson(ConnectRepoRequest.builder()
+                    .provider(RepoProvider.GITHUB)
+                    .repositoryUrl("https://github.com/acme/core-platform")
+                    .accessToken("test-token")
+                    .webhookSecret("real-secret")
+                    .autoAnalyze(false)
+                    .build())))
+            .andExpect(status().isCreated());
+
+        String payload = """
+            {"action":"opened","number":1,
+             "repository":{"full_name":"acme/core-platform"},
+             "pull_request":{"title":"PR","user":{"login":"octo"},
+               "head":{"ref":"feature"},"base":{"ref":"main"},"merged":false}}
+            """;
+
+        mockMvc.perform(post("/webhooks/github")
+                .header("X-GitHub-Event", "pull_request")
+                .header("X-Hub-Signature-256", "sha256=invalidsignature")
+                .contentType(APPLICATION_JSON)
+                .content(payload))
+            .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void getPR_byNonMember_returnsForbidden() throws Exception {
+        SetupResult s = setupWithPR("pr-secret");
+        String outsiderToken = registerAndLogin("outsider", "password");
+
+        mockMvc.perform(get("/pull-requests/{prId}", s.prId())
+                .with(bearerToken(outsiderToken)))
+            .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void getPR_unknownId_returnsNotFound() throws Exception {
+        SetupResult s = setupWithPR("pr-secret");
+
+        mockMvc.perform(get("/pull-requests/{prId}", UUID.randomUUID())
+                .with(bearerToken(s.ownerToken())))
+            .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void analysisStatus_byNonMember_returnsForbidden() throws Exception {
+        SetupResult s = setupWithPR("pr-secret");
+        String outsiderToken = registerAndLogin("outsider", "password");
+
+        mockMvc.perform(get("/pull-requests/{prId}/analysis/status", s.prId())
+                .with(bearerToken(outsiderToken)))
+            .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void analyze_byNonMember_returnsForbidden() throws Exception {
+        SetupResult s = setupWithPR("pr-secret");
+        String outsiderToken = registerAndLogin("outsider", "password");
+
+        mockMvc.perform(post("/pull-requests/{prId}/analyze", s.prId())
+                .with(bearerToken(outsiderToken))
+                .contentType(APPLICATION_JSON)
+                .content(toJson(new AnalyzePRRequest())))
+            .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void approve_alreadyApproved_returnsConflict() throws Exception {
+        SetupResult s = setupWithPR("pr-secret");
+
+        pullRequestRepository.findById(s.prId()).ifPresent(pr -> {
+            pr.setAnalysisStatus(AnalysisStatus.COMPLETED);
+            pr.setLlmSummary("summary");
+            pr.setLlmConfidence(0.9);
+            pr.setLlmSuggestedActions(new java.util.ArrayList<>());
+            pullRequestRepository.saveAndFlush(pr);
+        });
+
+        mockMvc.perform(post("/pull-requests/{prId}/approve", s.prId())
+                .with(bearerToken(s.ownerToken()))
+                .contentType(APPLICATION_JSON)
+                .content(toJson(approveRequest(true, "LGTM"))))
+            .andExpect(status().isOk());
+
+        mockMvc.perform(post("/pull-requests/{prId}/approve", s.prId())
+                .with(bearerToken(s.ownerToken()))
+                .contentType(APPLICATION_JSON)
+                .content(toJson(approveRequest(true, "LGTM again"))))
+            .andExpect(status().isConflict());
+    }
+
+    @Test
+    void approve_byNonMember_returnsForbidden() throws Exception {
+        SetupResult s = setupWithPR("pr-secret");
+        String outsiderToken = registerAndLogin("outsider", "password");
+
+        pullRequestRepository.findById(s.prId()).ifPresent(pr -> {
+            pr.setAnalysisStatus(AnalysisStatus.COMPLETED);
+            pr.setLlmSummary("summary");
+            pr.setLlmConfidence(0.9);
+            pr.setLlmSuggestedActions(new java.util.ArrayList<>());
+            pullRequestRepository.saveAndFlush(pr);
+        });
+
+        mockMvc.perform(post("/pull-requests/{prId}/approve", s.prId())
+                .with(bearerToken(outsiderToken))
+                .contentType(APPLICATION_JSON)
+                .content(toJson(approveRequest(true, "LGTM"))))
+            .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void block_byNonMember_returnsForbidden() throws Exception {
+        SetupResult s = setupWithPR("pr-secret");
+        String outsiderToken = registerAndLogin("outsider", "password");
+
+        mockMvc.perform(post("/pull-requests/{prId}/block", s.prId())
+                .with(bearerToken(outsiderToken))
+                .contentType(APPLICATION_JSON)
+                .content(toJson(blockRequest("Needs changes"))))
+            .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void block_missingReason_returnsBadRequest() throws Exception {
+        SetupResult s = setupWithPR("pr-secret");
+
+        var actions = mockMvc.perform(post("/pull-requests/{prId}/block", s.prId())
+                .with(bearerToken(s.ownerToken()))
+                .contentType(APPLICATION_JSON)
+                .content("{}"));
+
+        assertErrorEnvelope(actions, HttpStatus.BAD_REQUEST,
+            "/pull-requests/" + s.prId() + "/block");
+    }
+
+    @Test
+    void addComment_byNonMember_returnsForbidden() throws Exception {
+        SetupResult s = setupWithPR("pr-secret");
+        String outsiderToken = registerAndLogin("outsider", "password");
+
+        mockMvc.perform(post("/pull-requests/{prId}/comments", s.prId())
+                .with(bearerToken(outsiderToken))
+                .contentType(APPLICATION_JSON)
+                .content(toJson(commentRequest("Looks bad"))))
+            .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void addComment_blankContent_returnsBadRequest() throws Exception {
+        SetupResult s = setupWithPR("pr-secret");
+
+        var actions = mockMvc.perform(post("/pull-requests/{prId}/comments", s.prId())
+                .with(bearerToken(s.ownerToken()))
+                .contentType(APPLICATION_JSON)
+                .content(toJson(commentRequest(""))));
+
+        assertErrorEnvelope(actions, HttpStatus.BAD_REQUEST,
+            "/pull-requests/" + s.prId() + "/comments");
+    }
+
+    @Test
+    void listComments_byNonMember_returnsForbidden() throws Exception {
+        SetupResult s = setupWithPR("pr-secret");
+        String outsiderToken = registerAndLogin("outsider", "password");
+
+        mockMvc.perform(get("/pull-requests/{prId}/comments", s.prId())
+                .with(bearerToken(outsiderToken)))
+            .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void listPRs_byNonMember_returnsForbidden() throws Exception {
+        SetupResult s = setupWithPR("pr-secret");
+        String outsiderToken = registerAndLogin("outsider", "password");
+
+        mockMvc.perform(get("/projects/{projectId}/repos/{repositoryId}/pull-requests",
+                s.projectId(), s.repoId())
+                .with(bearerToken(outsiderToken)))
+            .andExpect(status().isForbidden());
+    }
+
+    // ── helpers ───────────────────────────────────────────────────────────────
 
     private String githubSignature(String payload, String secret) throws Exception {
         Mac mac = Mac.getInstance("HmacSHA256");
