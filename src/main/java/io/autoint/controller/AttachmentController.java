@@ -26,7 +26,7 @@ public class AttachmentController {
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<byte[]> downloadAttachment(@PathVariable UUID id, @RequestParam("token") String token) {
+    public ResponseEntity<byte[]> downloadAttachment(@PathVariable UUID id, @RequestParam(value = "token",required = true) String token) {
         AttachmentDownloadResult result = attachmentService.download(id, token);
 
         boolean inline = isInlineContent(result.mimeType());

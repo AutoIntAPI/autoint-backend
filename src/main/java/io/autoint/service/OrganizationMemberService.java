@@ -1,182 +1,195 @@
 package io.autoint.service;
 
-import io.autoint.enums.OrgMemberStatus;
-import io.autoint.enums.OrgRole;
-import io.autoint.event.OrgMemberRemovedEvent;
-import io.autoint.event.OrgMemberUpdatedEvent;
-import io.autoint.exception.ForbiddenActionException;
-import io.autoint.exception.MemberAlreadyInOrganizationException;
-import io.autoint.exception.OrganizationMemberNotFoundException;
-import io.autoint.exception.OrganizationNotFoundException;
-import io.autoint.model.dto.request.AddOrganizationMemberRequest;
-import io.autoint.model.dto.request.MemberListParams;
-import io.autoint.model.dto.request.UpdateOrganizationMemberRoleRequest;
-import io.autoint.model.dto.response.OrganizationMemberSummaryResponse;
-import io.autoint.model.dto.response.OrganizationMemberActionResponse;
-import io.autoint.model.entity.Organization;
-import io.autoint.model.entity.OrganizationMember;
-import io.autoint.model.entity.User;
-import io.autoint.repository.OrganizationMemberRepository;
-import io.autoint.repository.OrganizationRepository;
-import io.autoint.repository.UserRepository;
-import java.util.Comparator;
+import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
-import org.springframework.context.ApplicationEventPublisher;
+
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import io.autoint.enums.OrganizationMemberRole;
+import io.autoint.exception.BadRequestException;
+import io.autoint.exception.ConflictException;
+import io.autoint.exception.NotFoundException;
+import io.autoint.model.dto.request.AddOrUpdateOrganizationMemberRequest;
+import io.autoint.model.dto.response.OrganizationMemberResponse;
+import io.autoint.model.entity.Organization;
+import io.autoint.model.entity.OrganizationMember;
+import io.autoint.model.entity.User;
+import io.autoint.model.mapper.OrganizationMemberMapper;
+import io.autoint.repository.OrganizationMemberRepository;
+import io.autoint.repository.UserRepository;
+import io.autoint.security.context.AuthorizationService;
+import lombok.AllArgsConstructor;
+
 @Service
+@AllArgsConstructor
 public class OrganizationMemberService {
 
-    private final OrganizationRepository organizationRepository;
     private final OrganizationMemberRepository organizationMemberRepository;
+    private final OrganizationService organizationService;
     private final UserRepository userRepository;
-    private final ApplicationEventPublisher eventPublisher;
+    private final AuthorizationService authorizationService;
+    private final OrganizationMemberMapper organizationMemberMapper;
 
-    public OrganizationMemberService(OrganizationRepository organizationRepository,
-                                     OrganizationMemberRepository organizationMemberRepository,
-                                     UserRepository userRepository,
-                                     ApplicationEventPublisher eventPublisher) {
-        this.organizationRepository = organizationRepository;
-        this.organizationMemberRepository = organizationMemberRepository;
-        this.userRepository = userRepository;
-        this.eventPublisher = eventPublisher;
+    // ─── List Members
+    // ──────────────────────────────────────────────────────────────
+
+    public List<OrganizationMemberResponse> listMembers(UUID organizationId, UUID callerId) {
+        authorizationService.requireRole(
+                callerId,
+                organizationId,
+                OrganizationMemberRole.OWNER,
+                OrganizationMemberRole.ADMIN,
+                OrganizationMemberRole.MEMBER);
+
+        return organizationMemberMapper.toResponseList(
+                organizationMemberRepository.findAllByOrganizationId(organizationId));
     }
 
-    @Transactional(readOnly = true)
-    public List<OrganizationMemberSummaryResponse> listMembers(UUID orgId, UUID callerId, MemberListParams params) {
-        assertOrganizationExists(orgId);
-        assertOrgMember(orgId, callerId);
-
-        return organizationMemberRepository.findByOrganizationId(orgId)
-            .stream()
-            .filter(m -> params == null || params.getRole() == null || m.getRole() == params.getRole())
-            .filter(m -> params == null || params.getStatus() == null || m.getStatus() == params.getStatus())
-            .sorted(Comparator.comparing(OrganizationMember::getJoinedAt, Comparator.nullsLast(Comparator.naturalOrder())).reversed())
-            .map(this::toMemberListResponse)
-            .toList();
-    }
+    // ─── Add Member ─────────────────────────────────────────────────────────────
 
     @Transactional
-    public OrganizationMemberActionResponse addMember(UUID orgId, UUID callerId, AddOrganizationMemberRequest req) {
-        Organization organization = assertOrganizationExists(orgId);
-        assertOrgAdminOrOwner(orgId, callerId);
+    public OrganizationMemberResponse addMember(UUID organizationId, UUID callerId,
+            AddOrUpdateOrganizationMemberRequest request) {
+        authorizationService.requireRole(
+                callerId,
+                organizationId,
+                OrganizationMemberRole.ADMIN,
+                OrganizationMemberRole.OWNER);
 
-        String normalizedEmail = req.getEmail().trim().toLowerCase();
-        User targetUser = userRepository.findByEmail(normalizedEmail)
-            .orElseThrow(() -> new io.autoint.exception.UserNotFoundException("User not found by email: " + normalizedEmail));
+        // Resolve target user by email or username
+        User targetUser = resolveUser(request);
 
-        if (organizationMemberRepository.existsByOrganizationIdAndUserId(orgId, targetUser.getId())) {
-            throw new MemberAlreadyInOrganizationException("User is already a member of this organization.");
+        if (organizationMemberRepository
+                .existsByOrganizationIdAndUserId(organizationId, targetUser.getId())) {
+            throw new ConflictException("User is already a member of this organization");
         }
+
+        Organization organization = organizationService.findOrganization(organizationId);
+        User callerUser = userRepository.findById(callerId)
+                .orElseThrow(() -> new NotFoundException("Caller user not found"));
 
         OrganizationMember member = OrganizationMember.builder()
-            .organization(organization)
-            .userId(targetUser.getId())
-            .email(normalizedEmail)
-            .fullName(buildFullName(targetUser))
-            .role(req.getRole())
-            .status(OrgMemberStatus.INVITED)
-            .build();
+                .organization(organization)
+                .user(targetUser)
+                .role(request.getRole())
+                .invitedBy(callerUser)
+                .build();
 
-        OrganizationMember saved = organizationMemberRepository.save(member);
-        // ⚠️ REVIEW LATER: async email invitation strategy is not decided.
-        return toMemberResponse(saved);
+        member = organizationMemberRepository.save(member);
+
+        return organizationMemberMapper
+                .toResponse(member);
     }
 
     @Transactional
-    public OrganizationMemberActionResponse updateMemberRole(UUID orgId,
-                                                             UUID callerId,
-                                                             UUID targetUserId,
-                                                             UpdateOrganizationMemberRoleRequest req) {
-        OrganizationMember callerMember = assertOrgAdminOrOwner(orgId, callerId);
-        OrganizationMember targetMember = findMember(orgId, targetUserId);
+    public OrganizationMemberResponse updateMemberRole(UUID organizationId, UUID callerId,
+            UUID targetUserId,
+            AddOrUpdateOrganizationMemberRequest request) {
+        authorizationService.requireRole(
+                callerId,
+                organizationId,
+                OrganizationMemberRole.OWNER,
+                OrganizationMemberRole.ADMIN);
 
-        if (callerId.equals(targetUserId)
-            && callerMember.getRole() == OrgRole.ORG_OWNER
-            && req.getRole() != OrgRole.ORG_OWNER) {
-            throw new ForbiddenActionException("Organization owner cannot downgrade their own role.");
+        // OWNER cannot be assigned manually
+        if (request.getRole() == OrganizationMemberRole.OWNER) {
+            throw new BadRequestException("OWNER role cannot be assigned manually");
         }
 
-        targetMember.setRole(req.getRole());
-        OrganizationMember saved = organizationMemberRepository.save(targetMember);
-        // ⚠️ REVIEW LATER: listeners are not implemented yet; event is published for future integrations.
-        eventPublisher.publishEvent(new OrgMemberUpdatedEvent(orgId, targetUserId, saved.getRole()));
-        return toMemberResponse(saved);
+        OrganizationMember member = organizationMemberRepository
+                .findByOrganizationIdAndUserId(organizationId, targetUserId)
+                .orElseThrow(() -> new NotFoundException("Member not found in this organization"));
+
+        // Protect existing OWNER from being demoted by anyone
+        if (member.getRole() == OrganizationMemberRole.OWNER) {
+            throw new BadRequestException("OWNER role cannot be changed directly — use ownership transfer");
+        }
+
+        // apply action
+        member.setRole(request.getRole());
+        member = organizationMemberRepository.save(member);
+
+        return organizationMemberMapper
+                .toResponse(member);
     }
 
     @Transactional
-    public void removeMember(UUID orgId, UUID callerId, UUID targetUserId) {
-        assertOrgAdminOrOwner(orgId, callerId);
-        OrganizationMember targetMember = findMember(orgId, targetUserId);
+    public void removeMember(UUID organizationId, UUID callerId, UUID targetUserId) {
+        authorizationService.requireRole(
+                callerId,
+                organizationId,
+                OrganizationMemberRole.ADMIN,
+                OrganizationMemberRole.OWNER);
 
-        if (targetMember.getRole() == OrgRole.ORG_OWNER) {
-            long ownerCount = organizationMemberRepository.findByOrganizationId(orgId)
-                .stream()
-                .filter(member -> member.getRole() == OrgRole.ORG_OWNER)
-                .count();
-            if (ownerCount <= 1) {
-                throw new ForbiddenActionException("Cannot remove the last organization owner.");
-            }
+        // Cannot remove yourself
+        if (callerId.equals(targetUserId)) {
+            throw new BadRequestException("You cannot remove yourself from the organization");
         }
 
-        organizationMemberRepository.delete(targetMember);
-        // ⚠️ REVIEW LATER: listeners are not implemented yet; event is published for future integrations.
-        eventPublisher.publishEvent(new OrgMemberRemovedEvent(orgId, targetUserId));
-    }
+        OrganizationMember target = organizationMemberRepository
+                .findByOrganizationIdAndUserId(organizationId, targetUserId)
+                .orElseThrow(() -> new NotFoundException("Member not found in this organization"));
 
-    private Organization assertOrganizationExists(UUID orgId) {
-        return organizationRepository.findById(orgId)
-            .orElseThrow(() -> new OrganizationNotFoundException("Organization not found: " + orgId));
-    }
-
-    private void assertOrgMember(UUID orgId, UUID userId) {
-        if (!organizationMemberRepository.existsByOrganizationIdAndUserId(orgId, userId)) {
-            throw new ForbiddenActionException("You are not a member of this organization.");
+        // OWNER cannot be removed — must transfer ownership first
+        if (target.getRole() == OrganizationMemberRole.OWNER) {
+            throw new BadRequestException("OWNER cannot be removed — transfer ownership first");
         }
-    }
 
-    private OrganizationMember assertOrgAdminOrOwner(UUID orgId, UUID userId) {
-        OrganizationMember member = findMember(orgId, userId);
-        if (member.getRole() != OrgRole.ORG_OWNER && member.getRole() != OrgRole.ORG_ADMIN) {
-            throw new ForbiddenActionException("Only organization owner or admin can perform this action.");
+        // ADMIN cannot remove another ADMIN — only OWNER can
+        if (target.getRole() == OrganizationMemberRole.ADMIN) {
+            authorizationService.requireRole(
+                    callerId,
+                    organizationId,
+                    OrganizationMemberRole.OWNER);
         }
-        return member;
+
+        organizationMemberRepository.deleteByOrganizationIdAndUserId(organizationId, targetUserId);
+
+        // TODO: cascade remove this user from all projects in this org
+        // projectMemberService.removeFromAllProjectsInOrg(organizationId,
+        // targetUserId);
     }
 
-    private OrganizationMember findMember(UUID orgId, UUID userId) {
-        return organizationMemberRepository.findByOrganizationIdAndUserId(orgId, userId)
-            .orElseThrow(() -> new OrganizationMemberNotFoundException(
-                "Organization member not found for user " + userId + " in organization " + orgId));
+    @Transactional
+    public List<OrganizationMemberResponse> transferOwnership(UUID organizationId, UUID callerId,
+            UUID targetUserId) {
+        authorizationService.requireRole(callerId, organizationId, OrganizationMemberRole.OWNER);
+
+        if (callerId.equals(targetUserId)) {
+            throw new BadRequestException("You are already the owner");
+        }
+
+        OrganizationMember currentOwner = organizationMemberRepository
+                .findByOrganizationIdAndUserId(organizationId, callerId)
+                .orElseThrow(() -> new NotFoundException("Current owner record not found"));
+
+        OrganizationMember newOwner = organizationMemberRepository
+                .findByOrganizationIdAndUserId(organizationId, targetUserId)
+                .orElseThrow(() -> new NotFoundException("Target user is not a member of this organization"));
+
+        currentOwner.setRole(OrganizationMemberRole.ADMIN);
+        newOwner.setRole(OrganizationMemberRole.OWNER);
+
+        currentOwner = organizationMemberRepository.save(currentOwner);
+        newOwner = organizationMemberRepository.save(newOwner);
+
+        return organizationMemberMapper.toResponseList(
+                Arrays.asList(currentOwner, newOwner));
     }
 
-    private OrganizationMemberSummaryResponse toMemberListResponse(OrganizationMember member) {
-        return OrganizationMemberSummaryResponse.builder()
-            .userId(member.getUserId())
-            .email(member.getEmail())
-            .fullName(member.getFullName())
-            .role(member.getRole().name())
-            .status(member.getStatus().name())
-            .joinedAt(member.getJoinedAt())
-            .build();
+    // ─── Helpers ────────────────────────────────────────────────────────────────
+
+    private User resolveUser(AddOrUpdateOrganizationMemberRequest request) {
+        if (request.getEmail() != null && !request.getEmail().isBlank()) {
+            String normalizedEmail = request.getEmail().trim().toLowerCase();
+            return userRepository.findByEmail(normalizedEmail)
+                    .orElseThrow(() -> new NotFoundException("No user found with email: " + normalizedEmail));
+        }
+        String normalizedUsername = request.getUsername().trim().toLowerCase();
+        return userRepository.findByUsername(normalizedUsername)
+                .orElseThrow(() -> new NotFoundException("No user found with username: " + normalizedUsername));
     }
 
-    private OrganizationMemberActionResponse toMemberResponse(OrganizationMember member) {
-        return OrganizationMemberActionResponse.builder()
-            .memberId(member.getId())
-            .organizationId(member.getOrganization().getId())
-            .userId(member.getUserId())
-            .email(member.getEmail())
-            .role(member.getRole().name())
-            .status(member.getStatus().name())
-            .build();
-    }
-
-    private String buildFullName(User user) {
-        String firstName = user.getFirstName() == null ? "" : user.getFirstName().trim();
-        String lastName = user.getLastName() == null ? "" : user.getLastName().trim();
-        String fullName = (firstName + " " + lastName).trim();
-        return fullName.isEmpty() ? null : fullName;
-    }
 }

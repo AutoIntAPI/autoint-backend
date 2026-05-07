@@ -56,9 +56,6 @@ public class Project {
     @JsonProperty("isPublic")
     private boolean isPublic = false;
 
-    @Column(nullable = false)
-    private UUID createdBy;
-
     @CreationTimestamp
     @Column(nullable = false, updatable = false)
     private Instant createdAt;
@@ -73,5 +70,5 @@ public class Project {
 
     @Builder.Default
     @OneToMany(mappedBy = "project", cascade = CascadeType.ALL, orphanRemoval = true)
-    private List<ProjectRepo> projectRepos = new ArrayList<>();
+    private List<Repo> repos = new ArrayList<>();
 }

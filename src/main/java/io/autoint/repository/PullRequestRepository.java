@@ -11,14 +11,17 @@ import org.springframework.data.repository.query.Param;
 
 public interface PullRequestRepository extends JpaRepository<PullRequest, UUID> {
 
-    List<PullRequest> findByConnectedRepoId(UUID repoId);
+    List<PullRequest> findByRepoId(UUID repoId);
 
-    List<PullRequest> findByConnectedRepoIdAndStatus(UUID repoId, PRStatus status);
+    List<PullRequest> findByRepoIdAndStatus(UUID repoId, PRStatus status);
 
-    List<PullRequest> findByConnectedRepoIdAndAnalysisStatus(UUID repoId, AnalysisStatus status);
+    List<PullRequest> findByRepoIdAndAnalysisStatus(UUID repoId, AnalysisStatus status);
 
-    @Query("SELECT COUNT(pr) FROM PullRequest pr WHERE pr.connectedRepo.id = :repoId AND pr.analysisStatus = 'COMPLETED'")
-    long countByConnectedRepoIdAndAnalysisStatusCompleted(@Param("repoId") UUID repoId);
+    @Query("SELECT COUNT(pr) FROM PullRequest pr WHERE pr.repo.id = :repoId AND pr.analysisStatus = 'COMPLETED'")
+    long countByRepoIdAndAnalysisStatusCompleted(@Param("repoId") UUID repoId);
 
-    boolean existsByConnectedRepoIdAndPrNumber(UUID repoId, int prNumber);
+    boolean existsByRepoIdAndPrNumber(UUID repoId, int prNumber);
+
+    @Query("SELECT pr.repo.project.id FROM PullRequest pr WHERE pr.id = :prId")
+    java.util.Optional<UUID> findProjectIdByPrId(@Param("prId") UUID prId);
 }

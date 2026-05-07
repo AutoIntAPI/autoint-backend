@@ -6,10 +6,6 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
-import jakarta.persistence.PrePersist;
-import jakarta.persistence.Table;
-import java.time.LocalDateTime;
-import java.util.UUID;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
 import java.time.Instant;
@@ -43,9 +39,6 @@ public class Organization {
     @Column(length = 1000)
     private String description;
 
-    @Column(nullable = false)
-    private UUID createdBy;
-
     @CreationTimestamp
     @Column(nullable = false, updatable = false)
     private Instant createdAt;
@@ -53,10 +46,6 @@ public class Organization {
     @UpdateTimestamp
     @Column(nullable = false)
     private Instant updatedAt;
-
-    @Builder.Default
-    @OneToMany(mappedBy = "organization", cascade = CascadeType.ALL, orphanRemoval = true)
-    private List<OrganizationMember> members = new ArrayList<>();
 
     @Builder.Default
     @OneToMany(mappedBy = "organization", cascade = CascadeType.ALL, orphanRemoval = true)

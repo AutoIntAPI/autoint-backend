@@ -18,8 +18,7 @@ public class OrganizationSummaryResponse {
     private UUID id;
     private String name;
     private String description;
-    private String myRole;
     private int memberCount;
-    private int repositoryCount;
+
     private Instant createdAt;
 }

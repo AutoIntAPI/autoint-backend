@@ -4,12 +4,12 @@ import io.autoint.enums.AnalysisStatus;
 import io.autoint.enums.PRStatus;
 import io.autoint.enums.RepoProvider;
 import io.autoint.event.WebhookReceivedEvent;
-import io.autoint.exception.ConnectedRepoNotFoundException;
-import io.autoint.exception.InvalidWebhookSignatureException;
-import io.autoint.model.entity.ConnectedRepo;
+import io.autoint.exception.UnauthorizedException;
+import io.autoint.exception.NotFoundException;
 import io.autoint.model.entity.PullRequest;
-import io.autoint.repository.ConnectedRepoRepository;
+import io.autoint.model.entity.Repo;
 import io.autoint.repository.PullRequestRepository;
+import io.autoint.repository.RepoRepository;
 import java.nio.charset.StandardCharsets;
 import java.security.InvalidKeyException;
 import java.security.MessageDigest;
@@ -28,14 +28,14 @@ public class WebhookService {
 
     private static final String HMAC_SHA256 = "HmacSHA256";
 
-    private final ConnectedRepoRepository connectedRepoRepository;
+    private final RepoRepository repoRepository;
     private final PullRequestRepository pullRequestRepository;
     private final ApplicationEventPublisher eventPublisher;
 
-    public WebhookService(ConnectedRepoRepository connectedRepoRepository,
+    public WebhookService(RepoRepository repoRepository,
                           PullRequestRepository pullRequestRepository,
                           ApplicationEventPublisher eventPublisher) {
-        this.connectedRepoRepository = connectedRepoRepository;
+        this.repoRepository = repoRepository;
         this.pullRequestRepository = pullRequestRepository;
         this.eventPublisher = eventPublisher;
     }
@@ -49,14 +49,12 @@ public class WebhookService {
         // Resolve repo from payload before signature check requires knowing the repo secret.
         // Strategy: extract fullName from payload, look up repo, then validate signature.
         String fullName = extractGitHubFullName(rawBody);
-        ConnectedRepo repo = connectedRepoRepository.findAll().stream()
-            .filter(r -> r.getProvider() == RepoProvider.GITHUB && r.getFullName().equals(fullName))
-            .findFirst()
-            .orElseThrow(() -> new ConnectedRepoNotFoundException(
+        Repo repo = repoRepository.findByProviderAndFullName(RepoProvider.GITHUB, fullName)
+            .orElseThrow(() -> new NotFoundException(
                 "No connected GitHub repository found for: " + fullName));
 
         if (!validateGitHubSignature(rawBody, signatureHeader, repo.getWebhookSecret())) {
-            throw new InvalidWebhookSignatureException("Invalid GitHub webhook signature.");
+            throw new UnauthorizedException("Invalid GitHub webhook signature.");
         }
 
         if (!"pull_request".equals(eventType)) {
@@ -78,7 +76,7 @@ public class WebhookService {
 
         PRStatus prStatus = switch (action != null ? action : "") {
             case "closed" -> {
-                boolean merged = "true".equals(extractNestedJsonStringField(rawBody, "pull_request", "merged"));
+                boolean merged = extractNestedJsonBooleanField(rawBody, "pull_request", "merged");
                 yield merged ? PRStatus.MERGED : PRStatus.CLOSED;
             }
             default -> PRStatus.OPEN;
@@ -97,14 +95,12 @@ public class WebhookService {
         }
 
         String fullName = extractGitLabFullName(rawBody);
-        ConnectedRepo repo = connectedRepoRepository.findAll().stream()
-            .filter(r -> r.getProvider() == RepoProvider.GITLAB && r.getFullName().equals(fullName))
-            .findFirst()
-            .orElseThrow(() -> new ConnectedRepoNotFoundException(
+        Repo repo = repoRepository.findByProviderAndFullName(RepoProvider.GITLAB, fullName)
+            .orElseThrow(() -> new NotFoundException(
                 "No connected GitLab repository found for: " + fullName));
 
         if (!validateGitLabToken(tokenHeader, repo.getWebhookSecret())) {
-            throw new InvalidWebhookSignatureException("Invalid GitLab webhook token.");
+            throw new UnauthorizedException("Invalid GitLab webhook token.");
         }
 
         if (!"Merge Request Hook".equals(eventType)) {
@@ -168,15 +164,15 @@ public class WebhookService {
 
     // ── private helpers ───────────────────────────────────────────────────────
 
-    private void upsertPullRequest(ConnectedRepo repo, int prNumber, String title,
+    private void upsertPullRequest(Repo repo, int prNumber, String title,
                                    String author, String sourceBranch, String targetBranch,
                                    PRStatus status) {
         PullRequest pr = pullRequestRepository
-            .findByConnectedRepoId(repo.getId()).stream()
+            .findByRepoId(repo.getId()).stream()
             .filter(p -> p.getPrNumber() == prNumber)
             .findFirst()
             .orElseGet(() -> PullRequest.builder()
-                .connectedRepo(repo)
+                .repo(repo)
                 .prNumber(prNumber)
                 .analysisStatus(AnalysisStatus.PENDING)
                 .build());
@@ -233,6 +229,28 @@ public class WebhookService {
         } catch (NumberFormatException e) {
             return null;
         }
+    }
+
+    private boolean extractJsonBooleanField(String json, String field) {
+        String key = "\"" + field + "\"";
+        int idx = json.indexOf(key);
+        if (idx < 0) return false;
+        int colon = json.indexOf(':', idx + key.length());
+        if (colon < 0) return false;
+        int start = colon + 1;
+        while (start < json.length() && Character.isWhitespace(json.charAt(start))) start++;
+        return json.startsWith("true", start);
+    }
+
+    private boolean extractNestedJsonBooleanField(String json, String parent, String field) {
+        String parentKey = "\"" + parent + "\"";
+        int parentIdx = json.indexOf(parentKey);
+        if (parentIdx < 0) return false;
+        int brace = json.indexOf('{', parentIdx);
+        if (brace < 0) return false;
+        int end = findClosingBrace(json, brace);
+        if (end < 0) return false;
+        return extractJsonBooleanField(json.substring(brace, end + 1), field);
     }
 
     private String extractNestedJsonStringField(String json, String parent, String field) {

@@ -42,3 +42,16 @@ autoint:
     expiration: 86400
     # rember for 2 weeks
     refresh-expiration: 604800
+
+springdoc:
+  api-docs:
+    path: /api-docs        # raw OpenAPI JSON → import this into Postman
+  swagger-ui:
+    path: /swagger-ui.html # interactive browser UI
+    tags-sorter: alpha
+    operations-sorter: alpha
+  show-actuator: false
+
+logging:
+  level:
+    io.autoint: DEBUG
