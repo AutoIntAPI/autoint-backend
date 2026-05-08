@@ -38,3 +38,5 @@ PROJECT_SUMMARY.md
 .env
 
 .claude/
+
+*.pem
