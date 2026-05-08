@@ -51,6 +51,7 @@ public class SecurityConfiguration {
                                 .requestMatchers(HttpMethod.POST, "/invitations/*/validate").permitAll()
                                 .requestMatchers(HttpMethod.POST, "/webhooks/github").permitAll()
                                 .requestMatchers(HttpMethod.POST, "/webhooks/gitlab").permitAll()
+                                .requestMatchers(HttpMethod.GET, "/github/app/callback").permitAll()
                                 .anyRequest().authenticated())
                 .sessionManagement(
                         session -> session

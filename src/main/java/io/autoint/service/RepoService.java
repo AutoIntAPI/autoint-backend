@@ -25,13 +25,16 @@ import io.autoint.exception.UnauthorizedException;
 import io.autoint.model.dto.request.ConnectRepoRequest;
 import io.autoint.model.dto.request.UpdateRepoRequest;
 import io.autoint.model.dto.response.ConnectRepoResponse;
+import io.autoint.model.dto.response.GitHubAppInstallResponse;
 import io.autoint.model.dto.response.RepoDetailResponse;
 import io.autoint.model.dto.response.RepoSettingsResponse;
 import io.autoint.model.dto.response.RepoSummaryResponse;
+import io.autoint.model.entity.GitHubInstallation;
 import io.autoint.model.entity.Project;
 import io.autoint.model.entity.PullRequest;
 import io.autoint.model.entity.Repo;
 import io.autoint.repository.BreakingChangeRepository;
+import io.autoint.repository.GitHubInstallationRepository;
 import io.autoint.repository.ProjectRepository;
 import io.autoint.repository.PullRequestRepository;
 import io.autoint.repository.RepoRepository;
@@ -49,8 +52,10 @@ public class RepoService {
     private final PullRequestRepository pullRequestRepository;
     private final BreakingChangeRepository breakingChangeRepository;
     private final ProjectRepository projectRepository;
+    private final GitHubInstallationRepository gitHubInstallationRepository;
     private final ApplicationEventPublisher eventPublisher;
     private final GitHubApiClient gitHubApiClient;
+    private final GitHubAppService gitHubAppService;
     @Value("${autoint.webhook.base-url:http://localhost:8080}")
     private String webhookBaseUrl;
 
@@ -238,13 +243,110 @@ public class RepoService {
         repoRepository.delete(repo);
     }
 
+    // ── GitHub App installation (bulk connect) ────────────────────────────────
+
+    @Transactional
+    public GitHubAppInstallResponse connectViaGitHubApp(Long installationId, UUID projectId, UUID callerId) {
+        authorizationService.requireRole(callerId, projectId, ProjectRole.OWNER, ProjectRole.ADMIN);
+
+        Project project = findProject(projectId);
+        UUID orgId = project.getOrganization().getId();
+
+        // Fetch installation account info and save/upsert the installation record
+        String appJwt = gitHubAppService.generateAppJwt();
+        GitHubApiClient.InstallationInfo info = gitHubApiClient.fetchInstallationInfo(installationId, appJwt);
+
+        GitHubInstallation installation = gitHubInstallationRepository
+                .findByInstallationIdAndProjectId(installationId, projectId)
+                .orElseGet(() -> gitHubInstallationRepository.save(
+                        GitHubInstallation.builder()
+                                .installationId(installationId)
+                                .accountLogin(info.accountLogin())
+                                .accountType(info.accountType())
+                                .project(project)
+                                .installedBy(callerId)
+                                .build()));
+
+        // List all repos granted in this installation
+        String installationToken = gitHubAppService.getInstallationToken(installationId);
+        List<GitHubApiClient.RepoInfo> grantedRepos = gitHubApiClient.listInstallationRepos(installationToken);
+
+        List<ConnectRepoResponse> connected = grantedRepos.stream()
+                .map(ghRepo -> connectSingleRepoViaApp(ghRepo, project, installation, callerId, orgId))
+                .toList();
+
+        return GitHubAppInstallResponse.builder()
+                .installationId(installation.getId())
+                .githubInstallationId(installationId)
+                .accountLogin(info.accountLogin())
+                .accountType(info.accountType())
+                .installedAt(installation.getInstalledAt())
+                .connectedRepos(connected)
+                .build();
+    }
+
+    private ConnectRepoResponse connectSingleRepoViaApp(
+            GitHubApiClient.RepoInfo ghRepo,
+            Project project,
+            GitHubInstallation installation,
+            UUID callerId,
+            UUID orgId) {
+
+        // Skip if already connected to this project
+        if (repoRepository.existsByProjectIdAndFullName(project.getId(), ghRepo.fullName())) {
+            Repo existing = repoRepository.findByProjectIdAndFullName(project.getId(), ghRepo.fullName())
+                    .orElseThrow();
+            existing.setGithubInstallation(installation);
+            repoRepository.save(existing);
+            return toConnectResponse(existing);
+        }
+
+        String webhookSecret = UUID.randomUUID().toString();
+
+        Repo repo = Repo.builder()
+                .project(project)
+                .name(ghRepo.name())
+                .fullName(ghRepo.fullName())
+                .repositoryUrl(ghRepo.htmlUrl())
+                .provider(RepoProvider.GITHUB)
+                .githubInstallation(installation)
+                .webhookSecret(webhookSecret)
+                .webhookUrl(webhookBaseUrl + RepoConstants.WEBHOOK_BASE_PATH_GITHUB)
+                .webhookStatus(WebhookStatus.ACTIVE)
+                .status(RepoStatus.CONNECTED)
+                .defaultBranch(ghRepo.defaultBranch() != null ? ghRepo.defaultBranch() : "main")
+                .connectedBy(callerId)
+                .build();
+
+        Repo saved = repoRepository.save(repo);
+
+        syncOpenPullRequests(saved);
+        installGitHubWebhook(saved);
+
+        eventPublisher.publishEvent(new RepoConnectedEvent(saved.getId(), orgId, callerId, saved.getProvider()));
+
+        return toConnectResponse(saved);
+    }
+
+    private ConnectRepoResponse toConnectResponse(Repo repo) {
+        return ConnectRepoResponse.builder()
+                .repositoryId(repo.getId())
+                .name(repo.getName())
+                .provider(repo.getProvider().name())
+                .webhookUrl(repo.getWebhookUrl())
+                .webhookSecret(repo.getWebhookSecret())
+                .status(repo.getStatus().name())
+                .createdAt(repo.getCreatedAt())
+                .build();
+    }
+
     // ── GitHub API (delegated to GitHubApiClient) ─────────────────────────────
 
     private void installGitHubWebhook(Repo repo) {
         log.info("[Webhook] Installing GitHub webhook for repo: {} → {}", repo.getFullName(), repo.getWebhookUrl());
         try {
             gitHubApiClient.installWebhook(
-                    repo.getFullName(), repo.getAccessToken(),
+                    repo.getFullName(), gitHubApiClient.resolveToken(repo),
                     repo.getWebhookUrl(), repo.getWebhookSecret());
             log.info("[Webhook] Successfully installed GitHub webhook for repo: {}", repo.getFullName());
         } catch (Exception e) {
@@ -257,7 +359,7 @@ public class RepoService {
     private void syncOpenPullRequests(Repo repo) {
         try {
             List<Map<String, Object>> prs = gitHubApiClient.listOpenPullRequests(
-                    repo.getFullName(), repo.getAccessToken());
+                    repo.getFullName(), gitHubApiClient.resolveToken(repo));
 
             for (Map<String, Object> pr : prs) {
                 int prNumber = (Integer) pr.get("number");
