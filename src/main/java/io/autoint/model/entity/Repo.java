@@ -66,6 +66,10 @@ public class Repo {
     @Column
     private String accessToken;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "github_installation_id")
+    private GitHubInstallation githubInstallation;
+
     @Column(nullable = false)
     private String webhookSecret;
 
