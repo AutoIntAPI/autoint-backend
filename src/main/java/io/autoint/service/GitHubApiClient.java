@@ -9,6 +9,7 @@ import org.springframework.web.client.RestClient;
 
 import io.autoint.exception.UnauthorizedException;
 import io.autoint.exception.NotFoundException;
+import io.autoint.model.entity.Repo;
 
 /**
  * Thin wrapper around the GitHub REST API.
@@ -18,13 +19,27 @@ import io.autoint.exception.NotFoundException;
 public class GitHubApiClient {
 
     private final RestClient restClient;
+    private final GitHubAppService gitHubAppService;
 
-    public GitHubApiClient() {
+    public GitHubApiClient(GitHubAppService gitHubAppService) {
+        this.gitHubAppService = gitHubAppService;
         this.restClient = RestClient.builder()
                 .baseUrl("https://api.github.com")
                 .defaultHeader("Accept", "application/vnd.github+json")
                 .defaultHeader("X-GitHub-Api-Version", "2022-11-28")
                 .build();
+    }
+
+    /**
+     * Resolves the correct access token for a repo — uses GitHub App installation
+     * token when the repo was connected via GitHub App, falls back to stored PAT otherwise.
+     */
+    public String resolveToken(Repo repo) {
+        if (repo.getGithubInstallation() != null) {
+            return gitHubAppService.getInstallationToken(
+                    repo.getGithubInstallation().getInstallationId());
+        }
+        return repo.getAccessToken();
     }
 
     // ── Records ───────────────────────────────────────────────────────────────
@@ -103,4 +118,67 @@ public class GitHubApiClient {
                 .body(new ParameterizedTypeReference<>() {});
         return prs != null ? prs : List.of();
     }
+
+    /**
+     * Lists all repositories accessible by the given installation token.
+     * GitHub paginates at 100; returns the first page (sufficient for typical installs).
+     */
+    @SuppressWarnings("unchecked")
+    public List<RepoInfo> listInstallationRepos(String installationToken) {
+        Map<String, Object> response = restClient.get()
+                .uri("/installation/repositories?per_page=100")
+                .header("Authorization", "Bearer " + installationToken)
+                .retrieve()
+                .body(new ParameterizedTypeReference<>() {});
+
+        if (response == null || !response.containsKey("repositories")) {
+            return List.of();
+        }
+
+        List<Map<String, Object>> repos = (List<Map<String, Object>>) response.get("repositories");
+        return repos.stream()
+                .map(r -> new RepoInfo(
+                        (String) r.get("name"),
+                        (String) r.get("full_name"),
+                        (String) r.get("default_branch"),
+                        (String) r.get("html_url")))
+                .toList();
+    }
+
+    /**
+     * Fetches account info (login, type) for a GitHub App installation.
+     */
+    @SuppressWarnings("unchecked")
+    public InstallationInfo fetchInstallationInfo(Long installationId, String appJwt) {
+        Map<String, Object> body = restClient.get()
+                .uri("/app/installations/" + installationId)
+                .header("Authorization", "Bearer " + appJwt)
+                .retrieve()
+                .onStatus(
+                        status -> status.value() == 401 || status.value() == 403,
+                        (req, res) -> {
+                            throw new UnauthorizedException(
+                                    "GitHub App JWT rejected when fetching installation info — check app ID and private key");
+                        })
+                .onStatus(
+                        status -> status.value() == 404,
+                        (req, res) -> {
+                            throw new NotFoundException(
+                                    "GitHub App installation not found: " + installationId);
+                        })
+                .body(new ParameterizedTypeReference<>() {});
+
+        if (body == null) {
+            throw new IllegalStateException("Empty response from GitHub for installation: " + installationId);
+        }
+        Map<String, Object> account = (Map<String, Object>) body.get("account");
+        if (account == null) {
+            throw new IllegalStateException("No account field in GitHub installation response for: " + installationId);
+        }
+        return new InstallationInfo(
+                (String) account.get("login"),
+                (String) account.get("type"));
+    }
+
+    public record InstallationInfo(String accountLogin, String accountType) {}
 }
