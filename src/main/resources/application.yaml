@@ -47,7 +47,12 @@ autoint:
     max-size-bytes: 5242880
     # ⚠️ REVIEW LATER: add storage config here once strategy is decided
   webhook:
-    base-url: ${APP_BASE_URL:https://good-beds-agree.loca.lt}
+    base-url: ${APP_BASE_URL:https://autoint-dev.loca.lt}
+  github:
+    app-id: ${GITHUB_APP_ID}
+    app-slug: ${GITHUB_APP_SLUG}
+    private-key: ${GITHUB_APP_PRIVATE_KEY}
+    webhook-secret: ${GITHUB_WEBHOOK_SECRET}
 
   jwt:
     secret: ZCDDa/o3qyLL7jS6n1+UpKIaWqihZulfPhbuB+vy07c=

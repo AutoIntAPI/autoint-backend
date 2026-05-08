@@ -1,0 +1,66 @@
+package io.autoint.controller;
+
+import io.autoint.model.dto.response.GitHubAppInstallResponse;
+import io.autoint.security.context.AuthenticatedUserContextService;
+import io.autoint.service.GitHubAppService;
+import io.autoint.service.GitHubAppService.PendingInstall;
+import io.autoint.service.RepoService;
+import java.net.URI;
+import java.util.UUID;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+@Slf4j
+@RestController
+@RequestMapping("/github/app")
+@RequiredArgsConstructor
+public class GitHubAppController {
+
+    private final GitHubAppService gitHubAppService;
+    private final RepoService repoService;
+    private final AuthenticatedUserContextService authenticatedUserContextService;
+
+    /**
+     * Step 1 — Authenticated user initiates GitHub App installation for a project.
+     * Redirects to GitHub's app install page with an opaque state token.
+     */
+    @GetMapping("/install")
+    public ResponseEntity<Void> initiateInstall(@RequestParam UUID projectId) {
+        UUID userId = authenticatedUserContextService.getCurrentUserId();
+        String state = gitHubAppService.createState(userId, projectId);
+        String installUrl = gitHubAppService.buildInstallUrl(state);
+        return ResponseEntity.status(302)
+                .location(URI.create(installUrl))
+                .build();
+    }
+
+    /**
+     * Step 2 — GitHub redirects here after the user installs the app.
+     * No Bearer token required — user identity is recovered from the state token.
+     */
+    @GetMapping("/callback")
+    public ResponseEntity<GitHubAppInstallResponse> handleCallback(
+            @RequestParam("installation_id") Long installationId,
+            @RequestParam String state,
+            @RequestParam(value = "setup_action", required = false) String setupAction,
+            @RequestParam(value = "code", required = false) String code) {
+
+        log.info("[GitHubApp] Callback received — installation_id={} setup_action={}", installationId, setupAction);
+
+        PendingInstall pending = gitHubAppService.consumeState(state);
+        log.info("[GitHubApp] State resolved — userId={} projectId={}", pending.userId(), pending.projectId());
+
+        GitHubAppInstallResponse response = repoService.connectViaGitHubApp(
+                installationId,
+                pending.projectId(),
+                pending.userId());
+
+        log.info("[GitHubApp] Connected {} repos for installation {}", response.getConnectedRepos().size(), installationId);
+        return ResponseEntity.ok(response);
+    }
+}
