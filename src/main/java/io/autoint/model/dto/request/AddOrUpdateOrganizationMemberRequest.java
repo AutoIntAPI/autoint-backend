@@ -3,6 +3,7 @@ package io.autoint.model.dto.request;
 import io.autoint.enums.OrganizationMemberRole;
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -17,18 +18,12 @@ import lombok.Setter;
 @Builder
 public class AddOrUpdateOrganizationMemberRequest {
 
+    @NotBlank
     @Email
     private String email;
 
-    private String username;
-
     @NotNull
     private OrganizationMemberRole role;
-
-    @AssertTrue(message = "Either email or username must be provided")
-    public boolean isIdentifierProvided() {
-        return (email != null && !email.isBlank()) || (username != null && !username.isBlank());
-    }
 
     @AssertTrue(message = "OWNER role cannot be assigned manually")
     public boolean isAssignableRole() {

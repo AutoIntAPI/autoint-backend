@@ -17,10 +17,6 @@ public interface UserRepository extends JpaRepository<User, UUID> {
 
     boolean existsByEmail(String email);
 
-    Optional<User> findByUsername(String username);
-
-    boolean existsByUsername(String username);
-
     @Query("SELECT u.avatarData FROM User u WHERE u.id = :userId")
     Optional<byte[]> findAvatarDataByUserId(@Param("userId") UUID userId);
 

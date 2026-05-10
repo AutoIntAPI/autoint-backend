@@ -47,12 +47,10 @@ public class User {
     private UUID id;
 
     @Column(nullable = false, unique = true)
-    private String username;
+    private String email;
 
     @Column(nullable = false)
     private String password;
-
-    private String email;
 
     private String firstName;
 
@@ -108,7 +106,6 @@ public class User {
     @Builder.Default
     private List<ProjectMember> projectMemberships = new ArrayList<>();
 
-    // inside User.java
     public List<Organization> getOrganizations() {
         return organizationMemberships.stream()
                 // TODO

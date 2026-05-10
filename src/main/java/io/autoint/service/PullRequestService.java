@@ -170,7 +170,7 @@ public class PullRequestService {
 
         String approverName = caller.getFirstName() != null
             ? caller.getFirstName() + " " + (caller.getLastName() != null ? caller.getLastName() : "")
-            : caller.getUsername();
+            : caller.getEmail();
 
         return PRApprovalResponse.builder()
             .message("Pull request approved successfully.")

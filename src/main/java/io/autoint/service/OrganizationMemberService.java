@@ -182,14 +182,9 @@ public class OrganizationMemberService {
     // ─── Helpers ────────────────────────────────────────────────────────────────
 
     private User resolveUser(AddOrUpdateOrganizationMemberRequest request) {
-        if (request.getEmail() != null && !request.getEmail().isBlank()) {
-            String normalizedEmail = request.getEmail().trim().toLowerCase();
-            return userRepository.findByEmail(normalizedEmail)
-                    .orElseThrow(() -> new NotFoundException("No user found with email: " + normalizedEmail));
-        }
-        String normalizedUsername = request.getUsername().trim().toLowerCase();
-        return userRepository.findByUsername(normalizedUsername)
-                .orElseThrow(() -> new NotFoundException("No user found with username: " + normalizedUsername));
+        String normalizedEmail = request.getEmail().trim().toLowerCase();
+        return userRepository.findByEmail(normalizedEmail)
+                .orElseThrow(() -> new NotFoundException("No user found with email: " + normalizedEmail));
     }
 
 }

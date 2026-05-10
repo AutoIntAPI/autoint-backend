@@ -179,7 +179,7 @@ public class NotificationEventListener {
                         }
                         return full;
                     }
-                    return u.getUsername();
+                    return u.getEmail();
                 })
                 .orElse("Unknown user");
     }
