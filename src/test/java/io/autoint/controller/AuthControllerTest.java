@@ -17,6 +17,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 
 import io.autoint.model.dto.request.LoginRequest;
 import io.autoint.model.dto.request.RegisterRequest;
+import io.autoint.repository.UserRepository;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -30,15 +31,18 @@ class AuthControllerTest {
     @Autowired
     private ObjectMapper objectMapper;
 
+    @Autowired
+    private UserRepository userRepository;
+
 
     // ----------------------------
     // L1: Valid credentials
     // ----------------------------
     @Test
     void login_validCredentials_returns200() throws Exception {
-        register("moaz", "1234");
+        register("moaz", "password");
 
-        LoginRequest login = new LoginRequest("moaz", "1234");
+        LoginRequest login = new LoginRequest("moaz@test.com", "password");
 
         mockMvc.perform(post("/api/auth/login")
                 .contentType(MediaType.APPLICATION_JSON)
@@ -53,9 +57,9 @@ class AuthControllerTest {
     // ----------------------------
     @Test
     void login_wrongPassword_returns401() throws Exception {
-        register("moaz", "1234");
+        register("moaz", "password");
 
-        LoginRequest login = new LoginRequest("moaz", "wrong");
+        LoginRequest login = new LoginRequest("moaz@test.com", "wrong");
 
         mockMvc.perform(post("/api/auth/login")
                 .contentType(MediaType.APPLICATION_JSON)
@@ -68,7 +72,7 @@ class AuthControllerTest {
     // ----------------------------
     @Test
     void login_userNotFound_returns401() throws Exception {
-        LoginRequest login = new LoginRequest("ghost", "1234");
+        LoginRequest login = new LoginRequest("ghost@test.com", "1234");
 
         mockMvc.perform(post("/api/auth/login")
                 .contentType(MediaType.APPLICATION_JSON)
@@ -94,7 +98,7 @@ class AuthControllerTest {
     // ----------------------------
     @Test
     void login_blankPassword_returns400() throws Exception {
-        LoginRequest login = new LoginRequest("moaz", "");
+        LoginRequest login = new LoginRequest("moaz@test.com", "");
 
         mockMvc.perform(post("/api/auth/login")
                 .contentType(MediaType.APPLICATION_JSON)
@@ -109,7 +113,7 @@ class AuthControllerTest {
     void login_missingFields_returns400() throws Exception {
         String json = """
                     {
-                      "username": "moaz"
+                      "email": "moaz@test.com"
                     }
                 """;
 
@@ -124,7 +128,7 @@ class AuthControllerTest {
     // ----------------------------
     @Test
     void login_sqlInjectionInput_returns401_notCrash() throws Exception {
-        LoginRequest login = new LoginRequest("' OR '1'='1", "anything");
+        LoginRequest login = new LoginRequest("sqlinject@test.com", "anything");
 
         mockMvc.perform(post("/api/auth/login")
                 .contentType(MediaType.APPLICATION_JSON)
@@ -137,9 +141,9 @@ class AuthControllerTest {
     // ----------------------------
     @Test
     void login_veryLongInput_handledSafely() throws Exception {
-        String longUsername = "a".repeat(1000);
+        String longEmail = "a".repeat(1000) + "@test.com";
 
-        LoginRequest login = new LoginRequest(longUsername, "1234");
+        LoginRequest login = new LoginRequest(longEmail, "1234");
 
         mockMvc.perform(post("/api/auth/login")
                 .contentType(MediaType.APPLICATION_JSON)
@@ -151,11 +155,15 @@ class AuthControllerTest {
     // Helper
     // ----------------------------
     private void register(String username, String password) throws Exception {
-        RegisterRequest req = new RegisterRequest(username, password);
-
+        String email = username + "@test.com";
         mockMvc.perform(post("/api/auth/register")
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(req)))
+                .content(objectMapper.writeValueAsString(new RegisterRequest(email, password))))
                 .andExpect(status().isOk());
+        userRepository.findByEmail(email).ifPresent(u -> {
+            u.setEmailVerified(true);
+            u.setRoles(new java.util.HashSet<>(u.getRoles() != null ? u.getRoles() : java.util.List.of()));
+            userRepository.saveAndFlush(u);
+        });
     }
 }

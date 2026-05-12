@@ -33,7 +33,7 @@ class ProjectMemberControllerTest extends ControllerTestBase {
     String token = registerAndLogin(username, "password");
     // registerAndLogin already asserts isOk() on registration, so if we get here it succeeded
 
-    io.autoint.model.entity.User user = userRepository.findByUsername(username)
+    io.autoint.model.entity.User user = userRepository.findByEmail(username + "@test.com")
         .orElseThrow(() -> new IllegalStateException("User not found after registration: " + username));
 
     io.autoint.model.entity.Project project = projectRepository.findById(projectId)

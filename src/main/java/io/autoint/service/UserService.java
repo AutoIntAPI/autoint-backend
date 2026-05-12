@@ -77,11 +77,8 @@ public class UserService {
         authorizationService.requireSelf(userId, userId);
         User user = findUserById(userId);
 
-        if (request.getFirstName() != null && !request.getFirstName().isBlank()) {
-            user.setFirstName(request.getFirstName().trim());
-        }
-        if (request.getLastName() != null && !request.getLastName().isBlank()) {
-            user.setLastName(request.getLastName().trim());
+        if (request.getDisplayName() != null && !request.getDisplayName().isBlank()) {
+            user.setDisplayName(request.getDisplayName().trim());
         }
         if (request.getAvatarUrl() != null) {
             user.setAvatarUrl(request.getAvatarUrl().trim());
@@ -185,8 +182,7 @@ public class UserService {
 
     // User user = User.builder()
     // .email(request.getEmail().trim().toLowerCase())
-    // .firstName(request.getFirstName().trim())
-    // .lastName(request.getLastName().trim())
+    // .displayName(request.getDisplayName().trim())
     // .roles(Set.of(UserRoleName.USER))
     // .status(UserStatus.INVITED)
     // .build();
@@ -280,8 +276,7 @@ public class UserService {
         return UserResponse.builder()
                 .id(user.getId())
                 .email(user.getEmail())
-                .firstName(user.getFirstName())
-                .lastName(user.getLastName())
+                .displayName(user.getDisplayName())
                 .roles(user.getRoles())
                 .organizations(organizations)
                 .avatarUrl(user.getAvatarUrl())
@@ -298,8 +293,7 @@ public class UserService {
         return UserSummaryResponse.builder()
                 .id(user.getId())
                 .email(user.getEmail())
-                .firstName(user.getFirstName())
-                .lastName(user.getLastName())
+                .displayName(user.getDisplayName())
                 .roles(user.getRoles())
                 .status(user.getStatus())
                 .projectRoles(projectRoles)

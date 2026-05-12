@@ -52,9 +52,7 @@ public class User {
     @Column(nullable = false)
     private String password;
 
-    private String firstName;
-
-    private String lastName;
+    private String displayName;
 
     @ElementCollection(fetch = FetchType.EAGER)
     @CollectionTable(name = "user_roles", joinColumns = @JoinColumn(name = "user_id"))

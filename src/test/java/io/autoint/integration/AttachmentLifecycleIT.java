@@ -19,7 +19,7 @@ class AttachmentLifecycleIT extends IntegrationTestBase {
     @Test
     void attachmentDownloadAndDeletion_workThroughControllerAndService() throws Exception {
         String token = registerAndLogin("owner", "password");
-        UUID ownerId = userRepository.findByUsername("owner").orElseThrow().getId();
+        UUID ownerId = userRepository.findByEmail("owner@test.com").orElseThrow().getId();
 
         var response = attachmentService.upload(
             new AttachmentUploadRequest("spec.pdf", "application/pdf", AttachmentServiceOwner.ORGANIZATION_ASSET, ownerId),
@@ -51,7 +51,7 @@ class AttachmentLifecycleIT extends IntegrationTestBase {
     @Test
     void download_missingTokenParam_returnsBadRequest() throws Exception {
         registerAndLogin("owner", "password");
-        UUID ownerId = userRepository.findByUsername("owner").orElseThrow().getId();
+        UUID ownerId = userRepository.findByEmail("owner@test.com").orElseThrow().getId();
 
         var response = attachmentService.upload(
             new AttachmentUploadRequest("spec.pdf", "application/pdf", AttachmentServiceOwner.ORGANIZATION_ASSET, ownerId),
@@ -65,7 +65,7 @@ class AttachmentLifecycleIT extends IntegrationTestBase {
     @Test
     void download_unknownId_returnsNotFound() throws Exception {
         registerAndLogin("owner", "password");
-        UUID ownerId = userRepository.findByUsername("owner").orElseThrow().getId();
+        UUID ownerId = userRepository.findByEmail("owner@test.com").orElseThrow().getId();
 
         var response = attachmentService.upload(
             new AttachmentUploadRequest("spec.pdf", "application/pdf", AttachmentServiceOwner.ORGANIZATION_ASSET, ownerId),
@@ -80,7 +80,7 @@ class AttachmentLifecycleIT extends IntegrationTestBase {
     @Test
     void download_afterDeletion_returnsNotFound() throws Exception {
         registerAndLogin("owner", "password");
-        UUID ownerId = userRepository.findByUsername("owner").orElseThrow().getId();
+        UUID ownerId = userRepository.findByEmail("owner@test.com").orElseThrow().getId();
 
         var response = attachmentService.upload(
             new AttachmentUploadRequest("spec.pdf", "application/pdf", AttachmentServiceOwner.ORGANIZATION_ASSET, ownerId),
@@ -97,7 +97,7 @@ class AttachmentLifecycleIT extends IntegrationTestBase {
     @Test
     void deleteByOwner_differentOwner_leavesAttachmentIntact() throws Exception {
         registerAndLogin("owner", "password");
-        UUID ownerId = userRepository.findByUsername("owner").orElseThrow().getId();
+        UUID ownerId = userRepository.findByEmail("owner@test.com").orElseThrow().getId();
         UUID otherId = UUID.randomUUID();
 
         var response = attachmentService.upload(

@@ -11,7 +11,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import java.util.HashSet;
+
 import java.util.List;
 import java.util.UUID;
 
@@ -68,22 +68,21 @@ class UserControllerTest {
 
         private String registerAndLogin(String username, String password) throws Exception {
                 stubExternalClients();
+                String email = username + "@test.com";
 
                 mockMvc.perform(post("/api/auth/register")
                                 .contentType(APPLICATION_JSON)
-                                .content(objectMapper.writeValueAsString(new RegisterRequest(username, password))))
+                                .content(objectMapper.writeValueAsString(new RegisterRequest(email, password))))
                                 .andExpect(status().isOk());
 
-                User user = userRepository.findByUsername(username).orElseThrow();
-                user.setEmail(username + "@test.com");
-                if (user.getRoles() != null) {
-                        user.setRoles(new HashSet<>(user.getRoles()));
-                }
+                User user = userRepository.findByEmail(email).orElseThrow();
+                user.setEmailVerified(true);
+                user.setRoles(new java.util.HashSet<>(user.getRoles() != null ? user.getRoles() : java.util.List.of()));
                 userRepository.saveAndFlush(user);
 
                 String response = mockMvc.perform(post("/api/auth/login")
                                 .contentType(APPLICATION_JSON)
-                                .content(objectMapper.writeValueAsString(new LoginRequest(username, password))))
+                                .content(objectMapper.writeValueAsString(new LoginRequest(email, password))))
                                 .andReturn()
                                 .getResponse()
                                 .getContentAsString();
@@ -111,7 +110,7 @@ class UserControllerTest {
         @Test
         void getCurrentUser_authenticated_returns200() throws Exception {
                 String token = registerAndLogin("tester", "password");
-                UUID userId = userRepository.findByUsername("tester").orElseThrow().getId();
+                UUID userId = userRepository.findByEmail("tester@test.com").orElseThrow().getId();
 
                 mockMvc.perform(get("/users/me")
                                 .header("Authorization", "Bearer " + token))
@@ -135,8 +134,7 @@ class UserControllerTest {
                 String token = registerAndLogin("tester", "password");
 
                 UpdateCurrentUserRequest request = UpdateCurrentUserRequest.builder()
-                                .firstName("Ada")
-                                .lastName("Lovelace")
+                                .displayName("Ada Lovelace")
                                 .email("ada@example.com")
                                 .build();
 
@@ -145,7 +143,7 @@ class UserControllerTest {
                                 .contentType(APPLICATION_JSON)
                                 .content(objectMapper.writeValueAsString(request)))
                                 .andExpect(status().isOk())
-                                .andExpect(jsonPath("$.firstName").value("Ada"))
+                                .andExpect(jsonPath("$.displayName").value("Ada Lovelace"))
                                 .andExpect(jsonPath("$.email").value("ada@example.com"));
         }
 
@@ -236,7 +234,7 @@ class UserControllerTest {
                 String callerToken = registerAndLogin("caller", "password");
                 registerAndLogin("target", "password");
 
-                UUID targetId = userRepository.findByUsername("target").orElseThrow().getId();
+                UUID targetId = userRepository.findByEmail("target@test.com").orElseThrow().getId();
 
                 var actions = mockMvc.perform(get("/users/{userId}", targetId)
                                 .header("Authorization", "Bearer " + callerToken));

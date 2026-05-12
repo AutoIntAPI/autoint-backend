@@ -46,7 +46,7 @@ class WebhookControllerTest extends ControllerTestBase {
         String token = registerAndLogin("owner", "password");
         UUID orgId = createOrganization(token, "Org");
         UUID projectId = createProject(token, orgId, "Project");
-        UUID ownerId = userRepository.findByUsername("owner").orElseThrow().getId();
+        UUID ownerId = userRepository.findByEmail("owner@test.com").orElseThrow().getId();
         Project project = projectRepository.findById(projectId).orElseThrow();
         Repo repo = createRepo(project, ownerId, "acme/webhook-repo", RepoProvider.GITHUB);
 
