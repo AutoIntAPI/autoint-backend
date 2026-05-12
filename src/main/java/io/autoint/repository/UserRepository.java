@@ -17,10 +17,6 @@ public interface UserRepository extends JpaRepository<User, UUID> {
 
     boolean existsByEmail(String email);
 
-    Optional<User> findByUsername(String username);
-
-    boolean existsByUsername(String username);
-
     @Query("SELECT u.avatarData FROM User u WHERE u.id = :userId")
     Optional<byte[]> findAvatarDataByUserId(@Param("userId") UUID userId);
 
@@ -68,8 +64,7 @@ public interface UserRepository extends JpaRepository<User, UUID> {
             JOIN u.organizationMemberships om
             WHERE om.organization.id = :organizationId
               AND (
-                LOWER(u.firstName) LIKE LOWER(CONCAT('%', :keyword, '%'))
-                OR LOWER(u.lastName) LIKE LOWER(CONCAT('%', :keyword, '%'))
+                LOWER(u.displayName) LIKE LOWER(CONCAT('%', :keyword, '%'))
                 OR LOWER(u.email) LIKE LOWER(CONCAT('%', :keyword, '%'))
               )
             ORDER BY u.createdAt DESC

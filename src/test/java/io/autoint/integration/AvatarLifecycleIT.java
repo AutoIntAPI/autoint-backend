@@ -28,7 +28,7 @@ class AvatarLifecycleIT extends ControllerTestBase {
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.avatarUrl").exists());
 
-        assertThat(userRepository.findByUsername("avataruser").orElseThrow().getAvatarUrl()).isNotBlank();
+        assertThat(userRepository.findByEmail("avataruser@test.com").orElseThrow().getAvatarUrl()).isNotBlank();
 
         mockMvc.perform(get("/users/avatar/image")
                 .with(bearerToken(token)))
@@ -39,9 +39,9 @@ class AvatarLifecycleIT extends ControllerTestBase {
                 .with(bearerToken(token)))
             .andExpect(status().isNoContent());
 
-        assertThat(userRepository.findByUsername("avataruser").orElseThrow().getAvatarUrl()).isNull();
+        assertThat(userRepository.findByEmail("avataruser@test.com").orElseThrow().getAvatarUrl()).isNull();
         assertThat(attachmentRepository.findByOwnerIdAndServiceOwner(
-            userRepository.findByUsername("avataruser").orElseThrow().getId(),
+            userRepository.findByEmail("avataruser@test.com").orElseThrow().getId(),
             AttachmentServiceOwner.USER_AVATAR)).isEmpty();
 
         mockMvc.perform(get("/users/avatar/image"))

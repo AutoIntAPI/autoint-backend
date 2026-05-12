@@ -20,9 +20,6 @@ public class CreateUserRequest {
     private String email;
 
     @NotBlank
-    private String firstName;
-
-    @NotBlank
-    private String lastName;
+    private String displayName;
 
 }

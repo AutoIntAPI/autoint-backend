@@ -40,14 +40,14 @@ spring:
 autoint:
   invitation:
     expiry-days: 7
-    base-url: ${APP_BASE_URL:http://localhost:8080}
+    base-url: ${APP_BASE_URL:https://autoint.loca.lt}
   email-verification:
     token-expiration-hours: 24
   avatar:
     max-size-bytes: 5242880
     # ⚠️ REVIEW LATER: add storage config here once strategy is decided
   webhook:
-    base-url: ${APP_BASE_URL:https://autoint-dev.loca.lt}
+    base-url: ${APP_BASE_URL:https://autoint.loca.lt}
   github:
     app-id: ${GITHUB_APP_ID}
     app-slug: ${GITHUB_APP_SLUG}

@@ -47,16 +47,12 @@ public class User {
     private UUID id;
 
     @Column(nullable = false, unique = true)
-    private String username;
+    private String email;
 
     @Column(nullable = false)
     private String password;
 
-    private String email;
-
-    private String firstName;
-
-    private String lastName;
+    private String displayName;
 
     @ElementCollection(fetch = FetchType.EAGER)
     @CollectionTable(name = "user_roles", joinColumns = @JoinColumn(name = "user_id"))
@@ -108,7 +104,6 @@ public class User {
     @Builder.Default
     private List<ProjectMember> projectMemberships = new ArrayList<>();
 
-    // inside User.java
     public List<Organization> getOrganizations() {
         return organizationMemberships.stream()
                 // TODO

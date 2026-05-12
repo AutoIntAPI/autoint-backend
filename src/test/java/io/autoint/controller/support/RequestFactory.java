@@ -14,13 +14,13 @@ public final class RequestFactory {
 
     public static RegisterRequest validRegisterRequest() {
         return RegisterRequest.builder()
-            .username("tester")
+            .email("tester@test.com")
             .password("password")
             .build();
     }
 
     public static LoginRequest validLoginRequest() {
-        return new LoginRequest("tester", "password");
+        return new LoginRequest("tester@test.com", "password");
     }
 
     public static RefreshTokenRequest validRefreshTokenRequest() {

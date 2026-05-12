@@ -21,8 +21,7 @@ public class UserSummaryResponse {
 
     private UUID id;
     private String email;
-    private String firstName;
-    private String lastName;
+    private String displayName;
     private Set<UserRoleName> roles;
     private UserStatus status;
     private List<UserProjectRoleResponse> projectRoles;

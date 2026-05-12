@@ -13,9 +13,10 @@ import lombok.AllArgsConstructor;
 public class CustomUserDetails implements UserDetails {
 
     private UUID id;
-    private String username;
+    private String email;
     private String password;
     private Collection<? extends GrantedAuthority> authorities;
+    private boolean emailVerified;
 
     public UUID getId() {
         return id;
@@ -33,7 +34,7 @@ public class CustomUserDetails implements UserDetails {
 
     @Override
     public String getUsername() {
-        return username;
+        return email;
     }
 
     @Override
@@ -53,6 +54,6 @@ public class CustomUserDetails implements UserDetails {
 
     @Override
     public boolean isEnabled() {
-        return true;
+        return emailVerified;
     }
 }

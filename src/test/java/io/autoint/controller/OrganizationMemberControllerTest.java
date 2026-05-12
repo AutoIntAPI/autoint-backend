@@ -25,7 +25,7 @@ class OrganizationMemberControllerTest extends ControllerTestBase {
     // Helper: seed a second user as an org MEMBER via repository directly
     private UUID seedMemberUser(String username, UUID orgId, OrganizationMemberRole role) throws Exception {
         registerAndLogin(username, "password");
-        io.autoint.model.entity.User user = userRepository.findByUsername(username).orElseThrow();
+        io.autoint.model.entity.User user = userRepository.findByEmail(username + "@test.com").orElseThrow();
         organizationMemberRepository.save(
             io.autoint.model.entity.OrganizationMember.builder()
                 .organization(organizationRepository.findById(orgId).orElseThrow())
@@ -96,7 +96,7 @@ class OrganizationMemberControllerTest extends ControllerTestBase {
                     .build())));
 
         assertErrorEnvelope(actions, HttpStatus.BAD_REQUEST, "/organizations/" + orgId + "/members")
-            .andExpect(jsonPath("$.message", containsString("Either email or username")));
+            .andExpect(jsonPath("$.message", containsString("email must not be blank")));
     }
 
     @Test

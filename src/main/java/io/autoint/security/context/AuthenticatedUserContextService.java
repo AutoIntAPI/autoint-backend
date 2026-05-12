@@ -43,8 +43,8 @@ public class AuthenticatedUserContextService {
             throw new ForbiddenException("Unauthenticated request.");
         }
 
-        String username = authentication.getName();
-        return userRepository.findByUsername(username)
-            .orElseThrow(() -> new NotFoundException("Authenticated user not found: " + username));
+        String email = authentication.getName();
+        return userRepository.findByEmail(email)
+            .orElseThrow(() -> new NotFoundException("Authenticated user not found: " + email));
     }
 }

@@ -125,7 +125,7 @@ class RepoControllerTest extends ControllerTestBase {
         String token = registerAndLogin("owner", "password");
         UUID orgId = createOrganization(token, "Org");
         UUID projectId = createProject(token, orgId, "Project");
-        UUID ownerId = userRepository.findByUsername("owner").orElseThrow().getId();
+        UUID ownerId = userRepository.findByEmail("owner@test.com").orElseThrow().getId();
         seedRepo(projectId, ownerId);
 
         mockMvc.perform(get("/projects/{projectId}/repos", projectId)
@@ -163,7 +163,7 @@ class RepoControllerTest extends ControllerTestBase {
         String token = registerAndLogin("owner", "password");
         UUID orgId = createOrganization(token, "Org");
         UUID projectId = createProject(token, orgId, "Project");
-        UUID ownerId = userRepository.findByUsername("owner").orElseThrow().getId();
+        UUID ownerId = userRepository.findByEmail("owner@test.com").orElseThrow().getId();
         UUID repoId = seedRepo(projectId, ownerId);
 
         mockMvc.perform(get("/projects/{projectId}/repos/{repoId}", projectId, repoId)
@@ -178,7 +178,7 @@ class RepoControllerTest extends ControllerTestBase {
         String ownerToken = registerAndLogin("owner", "password");
         UUID orgId = createOrganization(ownerToken, "Org");
         UUID projectId = createProject(ownerToken, orgId, "Project");
-        UUID ownerId = userRepository.findByUsername("owner").orElseThrow().getId();
+        UUID ownerId = userRepository.findByEmail("owner@test.com").orElseThrow().getId();
         UUID repoId = seedRepo(projectId, ownerId);
 
         String outsiderToken = registerAndLogin("outsider", "password");
@@ -206,7 +206,7 @@ class RepoControllerTest extends ControllerTestBase {
         String token = registerAndLogin("owner", "password");
         UUID orgId = createOrganization(token, "Org");
         UUID projectId = createProject(token, orgId, "Project");
-        UUID ownerId = userRepository.findByUsername("owner").orElseThrow().getId();
+        UUID ownerId = userRepository.findByEmail("owner@test.com").orElseThrow().getId();
         UUID repoId = seedRepo(projectId, ownerId);
 
         var actions = mockMvc.perform(patch("/projects/{projectId}/repos/{repoId}", projectId, repoId)
@@ -224,7 +224,7 @@ class RepoControllerTest extends ControllerTestBase {
         String token = registerAndLogin("owner", "password");
         UUID orgId = createOrganization(token, "Org");
         UUID projectId = createProject(token, orgId, "Project");
-        UUID ownerId = userRepository.findByUsername("owner").orElseThrow().getId();
+        UUID ownerId = userRepository.findByEmail("owner@test.com").orElseThrow().getId();
         UUID repoId = seedRepo(projectId, ownerId);
 
         mockMvc.perform(patch("/projects/{projectId}/repos/{repoId}", projectId, repoId)
@@ -252,7 +252,7 @@ class RepoControllerTest extends ControllerTestBase {
         String token = registerAndLogin("owner", "password");
         UUID orgId = createOrganization(token, "Org");
         UUID projectId = createProject(token, orgId, "Project");
-        UUID ownerId = userRepository.findByUsername("owner").orElseThrow().getId();
+        UUID ownerId = userRepository.findByEmail("owner@test.com").orElseThrow().getId();
         UUID repoId = seedRepo(projectId, ownerId);
 
         mockMvc.perform(delete("/projects/{projectId}/repos/{repoId}", projectId, repoId)
@@ -265,7 +265,7 @@ class RepoControllerTest extends ControllerTestBase {
         String token = registerAndLogin("owner", "password");
         UUID orgId = createOrganization(token, "Org");
         UUID projectId = createProject(token, orgId, "Project");
-        UUID ownerId = userRepository.findByUsername("owner").orElseThrow().getId();
+        UUID ownerId = userRepository.findByEmail("owner@test.com").orElseThrow().getId();
         UUID repoId = seedRepo(projectId, ownerId);
 
         mockMvc.perform(delete("/projects/{projectId}/repos/{repoId}", projectId, repoId)

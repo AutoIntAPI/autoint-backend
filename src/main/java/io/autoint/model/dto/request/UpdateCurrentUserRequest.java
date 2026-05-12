@@ -16,10 +16,7 @@ import lombok.Setter;
 public class UpdateCurrentUserRequest {
 
     @Size(max = 100)
-    private String firstName;
-
-    @Size(max = 100)
-    private String lastName;
+    private String displayName;
 
     @Size(max = 2048)
     private String avatarUrl;

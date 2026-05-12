@@ -22,17 +22,18 @@ public class CustomUserDetailsService implements UserDetailsService {
     private final UserRepository userRepository;
 
     @Override
-    public UserDetails loadUserByUsername(String username) throws UsernameNotFoundException {
-        User  user = userRepository.findByUsername(username)
+    public UserDetails loadUserByUsername(String email) throws UsernameNotFoundException {
+        User user = userRepository.findByEmail(email.trim().toLowerCase())
                 .orElseThrow(() -> new UsernameNotFoundException("User not found"));
         if (user.getStatus() != UserStatus.ACTIVE) {
             throw new UsernameNotFoundException("User not found");
         }
         return new CustomUserDetails(
                 user.getId(),
-                user.getUsername(),
+                user.getEmail(),
                 user.getPassword(),
-                getAuthority(user)
+                getAuthority(user),
+                user.isEmailVerified()
         );
     }
 

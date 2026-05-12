@@ -41,7 +41,7 @@ class ProjectLifecycleIT extends IntegrationTestBase {
         mockMvc.perform(post("/organizations/{organizationId}/members", orgId)
                 .with(bearerToken(ownerToken)).contentType(APPLICATION_JSON)
                 .content(toJson(AddOrUpdateOrganizationMemberRequest.builder()
-                    .username("member").role(OrganizationMemberRole.MEMBER).build())))
+                    .email("member@test.com").role(OrganizationMemberRole.MEMBER).build())))
             .andExpect(status().isCreated());
         UUID projectId = createProject(ownerToken, orgId, "Core Platform");
         mockMvc.perform(get("/projects/{projectId}", projectId).with(bearerToken(memberToken)))
@@ -54,15 +54,15 @@ class ProjectLifecycleIT extends IntegrationTestBase {
         mockMvc.perform(get("/projects/{projectId}", projectId).with(bearerToken(memberToken)))
             .andExpect(status().isOk()).andExpect(jsonPath("$.id").value(projectId.toString()));
         mockMvc.perform(patch("/projects/{projectId}/members/{userId}", projectId,
-                userRepository.findByUsername("member").orElseThrow().getId())
+                userRepository.findByEmail("member@test.com").orElseThrow().getId())
                 .with(bearerToken(ownerToken)).contentType(APPLICATION_JSON)
                 .content(toJson(UpdateProjectMemberRoleRequest.builder().role(ProjectRole.VIEWER).build())))
             .andExpect(status().isOk()).andExpect(jsonPath("$.projectRole").value("VIEWER"));
         assertThat(projectMemberRepository.findByProject_IdAndUser_Id(
-                projectId, userRepository.findByUsername("member").orElseThrow().getId())
+                projectId, userRepository.findByEmail("member@test.com").orElseThrow().getId())
             .orElseThrow().getProjectRole()).isEqualTo(ProjectRole.VIEWER);
         mockMvc.perform(delete("/projects/{projectId}/members/{userId}", projectId,
-                userRepository.findByUsername("member").orElseThrow().getId())
+                userRepository.findByEmail("member@test.com").orElseThrow().getId())
                 .with(bearerToken(ownerToken)))
             .andExpect(status().isNoContent());
         mockMvc.perform(get("/projects/{projectId}", projectId).with(bearerToken(memberToken)))
@@ -128,7 +128,7 @@ class ProjectLifecycleIT extends IntegrationTestBase {
         mockMvc.perform(post("/organizations/{organizationId}/members", orgId)
                 .with(bearerToken(ownerToken)).contentType(APPLICATION_JSON)
                 .content(toJson(AddOrUpdateOrganizationMemberRequest.builder()
-                    .username("member").role(OrganizationMemberRole.MEMBER).build())))
+                    .email("member@test.com").role(OrganizationMemberRole.MEMBER).build())))
             .andExpect(status().isCreated());
         UUID projectId = createProject(ownerToken, orgId, "Core Platform");
         mockMvc.perform(post("/projects/{projectId}/members", projectId)
@@ -152,7 +152,7 @@ class ProjectLifecycleIT extends IntegrationTestBase {
         mockMvc.perform(post("/organizations/{organizationId}/members", orgId)
                 .with(bearerToken(ownerToken)).contentType(APPLICATION_JSON)
                 .content(toJson(AddOrUpdateOrganizationMemberRequest.builder()
-                    .username("contributor").role(OrganizationMemberRole.MEMBER).build())))
+                    .email("contributor@test.com").role(OrganizationMemberRole.MEMBER).build())))
             .andExpect(status().isCreated());
         UUID projectId = createProject(ownerToken, orgId, "Core Platform");
         mockMvc.perform(post("/projects/{projectId}/members", projectId)
@@ -173,7 +173,7 @@ class ProjectLifecycleIT extends IntegrationTestBase {
         registerUser("stranger", "password");
         UUID orgId = createOrganization(ownerToken, "Acme Org");
         UUID projectId = createProject(ownerToken, orgId, "Core Platform");
-        UUID strangerId = userRepository.findByUsername("stranger").orElseThrow().getId();
+        UUID strangerId = userRepository.findByEmail("stranger@test.com").orElseThrow().getId();
         mockMvc.perform(patch("/projects/{projectId}/members/{userId}", projectId, strangerId)
                 .with(bearerToken(ownerToken)).contentType(APPLICATION_JSON)
                 .content(toJson(UpdateProjectMemberRoleRequest.builder().role(ProjectRole.VIEWER).build())))
@@ -189,12 +189,12 @@ class ProjectLifecycleIT extends IntegrationTestBase {
         mockMvc.perform(post("/organizations/{organizationId}/members", orgId)
                 .with(bearerToken(ownerToken)).contentType(APPLICATION_JSON)
                 .content(toJson(AddOrUpdateOrganizationMemberRequest.builder()
-                    .username("contributor").role(OrganizationMemberRole.MEMBER).build())))
+                    .email("contributor@test.com").role(OrganizationMemberRole.MEMBER).build())))
             .andExpect(status().isCreated());
         mockMvc.perform(post("/organizations/{organizationId}/members", orgId)
                 .with(bearerToken(ownerToken)).contentType(APPLICATION_JSON)
                 .content(toJson(AddOrUpdateOrganizationMemberRequest.builder()
-                    .username("target").role(OrganizationMemberRole.MEMBER).build())))
+                    .email("target@test.com").role(OrganizationMemberRole.MEMBER).build())))
             .andExpect(status().isCreated());
         UUID projectId = createProject(ownerToken, orgId, "Core Platform");
         mockMvc.perform(post("/projects/{projectId}/members", projectId)
@@ -207,7 +207,7 @@ class ProjectLifecycleIT extends IntegrationTestBase {
                 .content(toJson(AddProjectMemberRequest.builder()
                     .email("target@test.com").role(ProjectRole.VIEWER).build())))
             .andExpect(status().isCreated());
-        UUID targetId = userRepository.findByUsername("target").orElseThrow().getId();
+        UUID targetId = userRepository.findByEmail("target@test.com").orElseThrow().getId();
         mockMvc.perform(delete("/projects/{projectId}/members/{userId}", projectId, targetId)
                 .with(bearerToken(contributorToken)))
             .andExpect(status().isForbidden());
@@ -232,7 +232,7 @@ class ProjectLifecycleIT extends IntegrationTestBase {
         mockMvc.perform(post("/organizations/{organizationId}/members", orgId)
                 .with(bearerToken(ownerToken)).contentType(APPLICATION_JSON)
                 .content(toJson(AddOrUpdateOrganizationMemberRequest.builder()
-                    .username("member").role(OrganizationMemberRole.MEMBER).build())))
+                    .email("member@test.com").role(OrganizationMemberRole.MEMBER).build())))
             .andExpect(status().isCreated());
         UUID projectId = createProject(ownerToken, orgId, "Core Platform");
         mockMvc.perform(post("/projects/{projectId}/members", projectId)
