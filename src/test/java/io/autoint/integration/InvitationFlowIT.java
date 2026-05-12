@@ -92,7 +92,7 @@ class InvitationFlowIT extends IntegrationTestBase {
 
         assertThat(projectMemberRepository.existsByProject_IdAndUser_Id(
             projectId,
-            userRepository.findByUsername("invitee").orElseThrow().getId())).isTrue();
+            userRepository.findByEmail("invitee@test.com").orElseThrow().getId())).isTrue();
 
         mockMvc.perform(post("/invitations/{invitationId}/apply", invitationId)
                 .with(bearerToken(inviteeToken))

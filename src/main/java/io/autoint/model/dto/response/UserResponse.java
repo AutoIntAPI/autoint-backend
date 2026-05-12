@@ -20,8 +20,7 @@ public class UserResponse {
 
     private UUID id;
     private String email;
-    private String firstName;
-    private String lastName;
+    private String displayName;
     private Set<UserRoleName> roles;
     private List<OrganizationSummaryResponse> organizations;
     private String avatarUrl;

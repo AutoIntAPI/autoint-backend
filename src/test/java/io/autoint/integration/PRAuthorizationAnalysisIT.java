@@ -45,7 +45,7 @@ class PRAuthorizationAnalysisIT extends IntegrationTestBase {
         mockMvc.perform(post("/organizations/{organizationId}/members", orgId)
                 .with(bearerToken(ownerToken)).contentType(APPLICATION_JSON)
                 .content(toJson(AddOrUpdateOrganizationMemberRequest.builder()
-                    .username("reviewer").role(OrganizationMemberRole.MEMBER).build())))
+                    .email("reviewer@test.com").role(OrganizationMemberRole.MEMBER).build())))
             .andExpect(status().isCreated());
         mockMvc.perform(post("/projects/{projectId}/members", projectId)
                 .with(bearerToken(ownerToken)).contentType(APPLICATION_JSON)
@@ -306,7 +306,7 @@ class PRAuthorizationAnalysisIT extends IntegrationTestBase {
         // Mark PR as already approved so the conflict guard fires
         pullRequestRepository.findById(s.prId()).ifPresent(pr -> {
             pr.setAnalysisStatus(AnalysisStatus.COMPLETED);
-            pr.setApprovedBy(userRepository.findByUsername("owner").orElseThrow().getId());
+            pr.setApprovedBy(userRepository.findByEmail("owner@test.com").orElseThrow().getId());
             pullRequestRepository.saveAndFlush(pr);
         });
 

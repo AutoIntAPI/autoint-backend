@@ -270,9 +270,7 @@ public class ProjectService {
     }
 
     private String buildFullName(User user) {
-        String firstName = user.getFirstName() == null ? "" : user.getFirstName().trim();
-        String lastName = user.getLastName() == null ? "" : user.getLastName().trim();
-        String fullName = (firstName + " " + lastName).trim();
-        return fullName.isEmpty() ? null : fullName;
+        String name = user.getDisplayName() == null ? "" : user.getDisplayName().trim();
+        return name.isEmpty() ? null : name;
     }
 }

@@ -75,7 +75,7 @@ class PullRequestControllerTest extends ControllerTestBase {
         String token = registerAndLogin("owner", "password");
         UUID orgId = createOrganization(token, "Org");
         UUID projectId = createProject(token, orgId, "Project");
-        UUID ownerId = userRepository.findByUsername("owner").orElseThrow().getId();
+        UUID ownerId = userRepository.findByEmail("owner@test.com").orElseThrow().getId();
         Repo repo = seedRepo(projectId, ownerId);
         seedPR(repo.getId(), 1, PRStatus.OPEN);
         seedPR(repo.getId(), 2, PRStatus.MERGED);
@@ -93,7 +93,7 @@ class PullRequestControllerTest extends ControllerTestBase {
         String token = registerAndLogin("owner", "password");
         UUID orgId = createOrganization(token, "Org");
         UUID projectId = createProject(token, orgId, "Project");
-        UUID ownerId = userRepository.findByUsername("owner").orElseThrow().getId();
+        UUID ownerId = userRepository.findByEmail("owner@test.com").orElseThrow().getId();
         Repo repo = seedRepo(projectId, ownerId);
         seedPullRequest(repo.getId(), 1, "Fix", PRStatus.OPEN, AnalysisStatus.PENDING, "alice");
         seedPullRequest(repo.getId(), 2, "Fix", PRStatus.OPEN, AnalysisStatus.PENDING, "bob");
@@ -133,7 +133,7 @@ class PullRequestControllerTest extends ControllerTestBase {
         String token = registerAndLogin("owner", "password");
         UUID orgId = createOrganization(token, "Org");
         UUID projectId = createProject(token, orgId, "Project");
-        UUID ownerId = userRepository.findByUsername("owner").orElseThrow().getId();
+        UUID ownerId = userRepository.findByEmail("owner@test.com").orElseThrow().getId();
         Repo repo = seedRepo(projectId, ownerId);
         PullRequest pr = seedPR(repo.getId(), 42, PRStatus.OPEN);
 
@@ -170,7 +170,7 @@ class PullRequestControllerTest extends ControllerTestBase {
         String token = registerAndLogin("owner", "password");
         UUID orgId = createOrganization(token, "Org");
         UUID projectId = createProject(token, orgId, "Project");
-        UUID ownerId = userRepository.findByUsername("owner").orElseThrow().getId();
+        UUID ownerId = userRepository.findByEmail("owner@test.com").orElseThrow().getId();
         Repo repo = seedRepo(projectId, ownerId);
         PullRequest pr = seedPR(repo.getId(), 1, PRStatus.OPEN);
 
@@ -195,7 +195,7 @@ class PullRequestControllerTest extends ControllerTestBase {
         String token = registerAndLogin("owner", "password");
         UUID orgId = createOrganization(token, "Org");
         UUID projectId = createProject(token, orgId, "Project");
-        UUID ownerId = userRepository.findByUsername("owner").orElseThrow().getId();
+        UUID ownerId = userRepository.findByEmail("owner@test.com").orElseThrow().getId();
         Repo repo = seedRepo(projectId, ownerId);
         PullRequest pr = seedPR(repo.getId(), 1, PRStatus.OPEN);
 
@@ -220,7 +220,7 @@ class PullRequestControllerTest extends ControllerTestBase {
         String token = registerAndLogin("owner", "password");
         UUID orgId = createOrganization(token, "Org");
         UUID projectId = createProject(token, orgId, "Project");
-        UUID ownerId = userRepository.findByUsername("owner").orElseThrow().getId();
+        UUID ownerId = userRepository.findByEmail("owner@test.com").orElseThrow().getId();
         Repo repo = seedRepo(projectId, ownerId);
         PullRequest pr = seedPR(repo.getId(), 1, PRStatus.OPEN);
 
@@ -241,7 +241,7 @@ class PullRequestControllerTest extends ControllerTestBase {
         String token = registerAndLogin("owner", "password");
         UUID orgId = createOrganization(token, "Org");
         UUID projectId = createProject(token, orgId, "Project");
-        UUID ownerId = userRepository.findByUsername("owner").orElseThrow().getId();
+        UUID ownerId = userRepository.findByEmail("owner@test.com").orElseThrow().getId();
         Repo repo = seedRepo(projectId, ownerId);
         PullRequest pr = seedPR(repo.getId(), 1, PRStatus.OPEN);
 
@@ -271,7 +271,7 @@ class PullRequestControllerTest extends ControllerTestBase {
         String token = registerAndLogin("owner", "password");
         UUID orgId = createOrganization(token, "Org");
         UUID projectId = createProject(token, orgId, "Project");
-        UUID ownerId = userRepository.findByUsername("owner").orElseThrow().getId();
+        UUID ownerId = userRepository.findByEmail("owner@test.com").orElseThrow().getId();
         Repo repo = seedRepo(projectId, ownerId);
         PullRequest pr = seedPR(repo.getId(), 1, PRStatus.OPEN);
 
@@ -292,7 +292,7 @@ class PullRequestControllerTest extends ControllerTestBase {
         String token = registerAndLogin("owner", "password");
         UUID orgId = createOrganization(token, "Org");
         UUID projectId = createProject(token, orgId, "Project");
-        UUID ownerId = userRepository.findByUsername("owner").orElseThrow().getId();
+        UUID ownerId = userRepository.findByEmail("owner@test.com").orElseThrow().getId();
         Repo repo = seedRepo(projectId, ownerId);
         PullRequest pr = seedPR(repo.getId(), 1, PRStatus.OPEN);
 
@@ -322,7 +322,7 @@ class PullRequestControllerTest extends ControllerTestBase {
         String token = registerAndLogin("owner", "password");
         UUID orgId = createOrganization(token, "Org");
         UUID projectId = createProject(token, orgId, "Project");
-        UUID ownerId = userRepository.findByUsername("owner").orElseThrow().getId();
+        UUID ownerId = userRepository.findByEmail("owner@test.com").orElseThrow().getId();
         Repo repo = seedRepo(projectId, ownerId);
         PullRequest pr = seedPR(repo.getId(), 1, PRStatus.OPEN);
 
@@ -343,7 +343,7 @@ class PullRequestControllerTest extends ControllerTestBase {
         String token = registerAndLogin("owner", "password");
         UUID orgId = createOrganization(token, "Org");
         UUID projectId = createProject(token, orgId, "Project");
-        UUID ownerId = userRepository.findByUsername("owner").orElseThrow().getId();
+        UUID ownerId = userRepository.findByEmail("owner@test.com").orElseThrow().getId();
         Repo repo = seedRepo(projectId, ownerId);
         PullRequest pr = seedPR(repo.getId(), 1, PRStatus.OPEN);
 
@@ -370,7 +370,7 @@ class PullRequestControllerTest extends ControllerTestBase {
         String token = registerAndLogin("owner", "password");
         UUID orgId = createOrganization(token, "Org");
         UUID projectId = createProject(token, orgId, "Project");
-        UUID ownerId = userRepository.findByUsername("owner").orElseThrow().getId();
+        UUID ownerId = userRepository.findByEmail("owner@test.com").orElseThrow().getId();
         Repo repo = seedRepo(projectId, ownerId);
         PullRequest pr = seedPR(repo.getId(), 1, PRStatus.OPEN);
 

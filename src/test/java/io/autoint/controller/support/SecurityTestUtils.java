@@ -33,24 +33,24 @@ public final class SecurityTestUtils {
     public static String stubJwtAuthentication(JwtService jwtService,
                                                UserDetailsService userDetailsService,
                                                UUID userId,
-                                               String username,
+                                               String email,
                                                String... roles) {
         String token = "test-token-" + userId;
-        CustomUserDetails userDetails = buildUserDetails(userId, username, roles);
+        CustomUserDetails userDetails = buildUserDetails(userId, email, roles);
 
         given(jwtService.isValidToken(token)).willReturn(true);
         given(jwtService.isAccessToken(token)).willReturn(true);
-        given(jwtService.extractUsernameFromToken(token)).willReturn(username);
-        given(userDetailsService.loadUserByUsername(username)).willReturn(userDetails);
+        given(jwtService.extractUsernameFromToken(token)).willReturn(email);
+        given(userDetailsService.loadUserByUsername(email)).willReturn(userDetails);
         given(jwtService.validateTokenForUser(eq(token), any(UserDetails.class))).willReturn(true);
 
         return token;
     }
 
-    private static CustomUserDetails buildUserDetails(UUID userId, String username, String... roles) {
+    private static CustomUserDetails buildUserDetails(UUID userId, String email, String... roles) {
         List<GrantedAuthority> authorities = Arrays.stream(roles)
             .map(role -> new SimpleGrantedAuthority("ROLE_" + role))
             .collect(Collectors.toList());
-        return new CustomUserDetails(userId, username, "password", authorities);
+        return new CustomUserDetails(userId, email, "password", authorities, true);
     }
 }

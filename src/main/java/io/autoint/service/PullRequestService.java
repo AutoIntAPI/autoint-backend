@@ -168,9 +168,9 @@ public class PullRequestService {
         // ⚠️ REVIEW LATER: post_github_comment, update_pr_status, send_approval_notification not yet implemented
         eventPublisher.publishEvent(new PRApprovedEvent(prId, pr.getRepo().getId(), callerId));
 
-        String approverName = caller.getFirstName() != null
-            ? caller.getFirstName() + " " + (caller.getLastName() != null ? caller.getLastName() : "")
-            : caller.getUsername();
+        String approverName = caller.getDisplayName() != null && !caller.getDisplayName().isBlank()
+            ? caller.getDisplayName().trim()
+            : caller.getEmail();
 
         return PRApprovalResponse.builder()
             .message("Pull request approved successfully.")

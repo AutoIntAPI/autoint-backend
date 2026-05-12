@@ -17,8 +17,7 @@ import lombok.Setter;
 @Builder
 public class UpdateUserRequest {
 
-    private String firstName;
-    private String lastName;
+    private String displayName;
     private Set<UserRoleName> roles;
     // ⚠️ REVIEW LATER: enforce role hierarchy here once roles are finalized, review with auth module
 }
