@@ -27,6 +27,7 @@ import io.autoint.model.dto.request.RegisterRequest;
 import io.autoint.model.entity.User;
 import io.autoint.repository.UserRepository;
 import io.autoint.security.jwt.JwtService;
+import io.autoint.service.UserService;
 
 @Service
 @Validated
@@ -38,38 +39,38 @@ public class AuthService {
     private final AuthenticationManager authenticationManager;
     private final JwtService jwtService;
     private final UserDetailsService userDetailsService;
+    private final UserService userService;
 
     @Transactional
     public void registerUser(RegisterRequest registerRequest) {
-        // Check if user with the same username already exist
-        if(userRepository.existsByUsername(registerRequest.getUsername())) {
-            throw new IllegalArgumentException("Username is already in use");
+        String normalizedEmail = registerRequest.getEmail().trim().toLowerCase();
+
+        if (userRepository.existsByEmail(normalizedEmail)) {
+            throw new IllegalArgumentException("Email is already in use");
         }
 
-        // Create new user
-        User user = User
-                .builder()
-                .username(registerRequest.getUsername())
+        User user = User.builder()
+                .email(normalizedEmail)
                 .password(passwordEncoder.encode(registerRequest.getPassword()))
-            .roles(Set.of(UserRoleName.USER))
+                .roles(Set.of(UserRoleName.USER))
                 .build();
 
-        userRepository.save(user);
+        User saved = userRepository.save(user);
+        userService.sendVerificationEmail(saved.getId());
     }
 
     public TokenPair login(LoginRequest loginRequest) {
-        // Authenticate the user
+        String normalizedEmail = loginRequest.getEmail().trim().toLowerCase();
+
         Authentication authentication = authenticationManager.authenticate(
                 new UsernamePasswordAuthenticationToken(
-                        loginRequest.getUsername(),
+                        normalizedEmail,
                         loginRequest.getPassword()
                 )
         );
 
-        // Set authentication in security context
         SecurityContextHolder.getContext().setAuthentication(authentication);
 
-        // Generate Token Pair
         return jwtService.generateTokenPair(authentication);
     }
 
@@ -93,15 +94,14 @@ public class AuthService {
     }
 
     public TokenPair refreshToken(@Valid RefreshTokenRequest request) {
-
         String refreshToken = request.getRefreshToken();
-        // check if it is valid refresh token
-        if(!jwtService.isRefreshToken(refreshToken)) {
+
+        if (!jwtService.isRefreshToken(refreshToken)) {
             throw new IllegalArgumentException("Invalid refresh token");
         }
 
-        String user = jwtService.extractUsernameFromToken(refreshToken);
-        UserDetails userDetails = userDetailsService.loadUserByUsername(user);
+        String email = jwtService.extractUsernameFromToken(refreshToken);
+        UserDetails userDetails = userDetailsService.loadUserByUsername(email);
 
         if (userDetails == null) {
             throw new IllegalArgumentException("User not found");

@@ -24,9 +24,9 @@ class AuthFlowIT extends IntegrationTestBase {
     void register_validUser_persistsUser() throws Exception {
         mockMvc.perform(post("/api/auth/register")
                 .contentType(APPLICATION_JSON)
-                .content(toJson(RegisterRequest.builder().username("alice").password("password").build())))
+                .content(toJson(RegisterRequest.builder().email("alice@test.com").password("password").build())))
             .andExpect(status().isOk());
-        var user = userRepository.findByUsername("alice").orElseThrow();
+        var user = userRepository.findByEmail("alice@test.com").orElseThrow();
         assertThat(user.getStatus()).isEqualTo(UserStatus.ACTIVE);
         assertThat(user.getRoles()).extracting(Enum::name).contains("USER");
     }
@@ -36,7 +36,7 @@ class AuthFlowIT extends IntegrationTestBase {
         registerUser("alice", "password");
         var actions = mockMvc.perform(post("/api/auth/register")
                 .contentType(APPLICATION_JSON)
-                .content(toJson(RegisterRequest.builder().username("alice").password("other").build())));
+                .content(toJson(RegisterRequest.builder().email("alice@test.com").password("other").build())));
         assertErrorEnvelope(actions, HttpStatus.BAD_REQUEST, "/api/auth/register");
     }
 
@@ -45,7 +45,7 @@ class AuthFlowIT extends IntegrationTestBase {
         registerUser("alice", "password");
         mockMvc.perform(post("/api/auth/login")
                 .contentType(APPLICATION_JSON)
-                .content(toJson(new LoginRequest("alice", "wrong"))))
+                .content(toJson(new LoginRequest("alice@test.com", "wrong"))))
             .andExpect(status().isUnauthorized());
     }
 
@@ -86,10 +86,10 @@ class AuthFlowIT extends IntegrationTestBase {
                 .content(toJson(SelfDeactivateRequest.builder().confirmPassword("password").build())))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.message").value("Your account has been deactivated."));
-        assertThat(userRepository.findByUsername("alice").orElseThrow().getStatus()).isEqualTo(UserStatus.INACTIVE);
+        assertThat(userRepository.findByEmail("alice@test.com").orElseThrow().getStatus()).isEqualTo(UserStatus.INACTIVE);
         mockMvc.perform(post("/api/auth/login")
                 .contentType(APPLICATION_JSON)
-                .content(toJson(new LoginRequest("alice", "password"))))
+                .content(toJson(new LoginRequest("alice@test.com", "password"))))
             .andExpect(status().isUnauthorized());
     }
 
@@ -99,7 +99,7 @@ class AuthFlowIT extends IntegrationTestBase {
     void register_blankUsername_returnsBadRequest() throws Exception {
         var actions = mockMvc.perform(post("/api/auth/register")
                 .contentType(APPLICATION_JSON)
-                .content(toJson(RegisterRequest.builder().username("").password("password").build())));
+                .content(toJson(RegisterRequest.builder().email("").password("password").build())));
         assertErrorEnvelope(actions, HttpStatus.BAD_REQUEST, "/api/auth/register");
     }
 
@@ -107,7 +107,7 @@ class AuthFlowIT extends IntegrationTestBase {
     void register_blankPassword_returnsBadRequest() throws Exception {
         var actions = mockMvc.perform(post("/api/auth/register")
                 .contentType(APPLICATION_JSON)
-                .content(toJson(RegisterRequest.builder().username("alice").password("").build())));
+                .content(toJson(RegisterRequest.builder().email("alice@test.com").password("").build())));
         assertErrorEnvelope(actions, HttpStatus.BAD_REQUEST, "/api/auth/register");
     }
 
@@ -115,7 +115,7 @@ class AuthFlowIT extends IntegrationTestBase {
     void login_unknownUser_returnsUnauthorized() throws Exception {
         mockMvc.perform(post("/api/auth/login")
                 .contentType(APPLICATION_JSON)
-                .content(toJson(new LoginRequest("nobody", "password"))))
+                .content(toJson(new LoginRequest("nobody@test.com", "password"))))
             .andExpect(status().isUnauthorized());
     }
 
@@ -129,7 +129,7 @@ class AuthFlowIT extends IntegrationTestBase {
             .andExpect(status().isOk());
         mockMvc.perform(post("/api/auth/login")
                 .contentType(APPLICATION_JSON)
-                .content(toJson(new LoginRequest("alice", "password"))))
+                .content(toJson(new LoginRequest("alice@test.com", "password"))))
             .andExpect(status().isUnauthorized());
     }
 

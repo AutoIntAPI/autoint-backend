@@ -172,14 +172,10 @@ public class NotificationEventListener {
     private String resolveDisplayName(UUID userId) {
         return userRepository.findById(userId)
                 .map(u -> {
-                    if (u.getFirstName() != null && !u.getFirstName().isBlank()) {
-                        String full = u.getFirstName().trim();
-                        if (u.getLastName() != null && !u.getLastName().isBlank()) {
-                            full += " " + u.getLastName().trim();
-                        }
-                        return full;
+                    if (u.getDisplayName() != null && !u.getDisplayName().isBlank()) {
+                        return u.getDisplayName().trim();
                     }
-                    return u.getUsername();
+                    return u.getEmail();
                 })
                 .orElse("Unknown user");
     }

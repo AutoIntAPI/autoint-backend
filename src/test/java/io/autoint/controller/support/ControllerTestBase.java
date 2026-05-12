@@ -114,30 +114,25 @@ public abstract class ControllerTestBase {
     }
 
     protected String registerAndLogin(String username, String password) throws Exception {
+        String email = username + "@test.com";
         MvcResult regResult = mockMvc.perform(post("/api/auth/register")
         .contentType(APPLICATION_JSON)
-        .content(objectMapper.writeValueAsString(new RegisterRequest(username, password))))
+        .content(objectMapper.writeValueAsString(new RegisterRequest(email, password))))
         .andReturn();
 
-if (regResult.getResponse().getStatus() != 200) {
-    throw new IllegalStateException("Registration failed for '" + username 
-        + "': " + regResult.getResponse().getContentAsString());
-}
-
-        // Fetch the managed entity and set email
-        // Use saveAndFlush to ensure the update is visible to subsequent requests
-        User user = userRepository.findByUsername(username).orElseThrow();
-        user.setEmail(username + "@test.com");
-        // Defensive mutable copy — avoids UnsupportedOperationException from
-        // Hibernate trying to clear() an immutable Set.of(...) during merge
-        if (user.getRoles() != null) {
-            user.setRoles(new HashSet<>(user.getRoles()));
+        if (regResult.getResponse().getStatus() != 200) {
+            throw new IllegalStateException("Registration failed for '" + username
+                + "': " + regResult.getResponse().getContentAsString());
         }
+
+        User user = userRepository.findByEmail(email).orElseThrow();
+        user.setEmailVerified(true);
+        user.setRoles(new HashSet<>(user.getRoles() != null ? user.getRoles() : List.of()));
         userRepository.saveAndFlush(user);
 
         String response = mockMvc.perform(post("/api/auth/login")
                 .contentType(APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(new LoginRequest(username, password))))
+                .content(objectMapper.writeValueAsString(new LoginRequest(email, password))))
                 .andReturn()
                 .getResponse()
                 .getContentAsString();
@@ -146,14 +141,14 @@ if (regResult.getResponse().getStatus() != 200) {
     }
 
     protected String registerAndLoginAsAdmin(String username, String password) throws Exception {
+        String email = username + "@test.com";
         mockMvc.perform(post("/api/auth/register")
                 .contentType(APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(new RegisterRequest(username, password))))
+                .content(objectMapper.writeValueAsString(new RegisterRequest(email, password))))
                 .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk());
 
-        User user = userRepository.findByUsername(username).orElseThrow();
-        user.setEmail(username + "@test.com");
-        // Always start from a mutable copy of existing roles before adding ADMIN
+        User user = userRepository.findByEmail(email).orElseThrow();
+        user.setEmailVerified(true);
         HashSet<UserRoleName> roles = new HashSet<>(
                 user.getRoles() != null ? user.getRoles() : List.of());
         roles.add(UserRoleName.USER);
@@ -163,7 +158,7 @@ if (regResult.getResponse().getStatus() != 200) {
 
         String response = mockMvc.perform(post("/api/auth/login")
                 .contentType(APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(new LoginRequest(username, password))))
+                .content(objectMapper.writeValueAsString(new LoginRequest(email, password))))
                 .andReturn()
                 .getResponse()
                 .getContentAsString();

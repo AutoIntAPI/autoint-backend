@@ -5,8 +5,6 @@ import static org.mockito.BDDMockito.given;
 import static org.springframework.http.MediaType.APPLICATION_JSON;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
-import java.util.HashSet;
-
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.mock.mockito.MockBean;
@@ -48,14 +46,19 @@ public abstract class IntegrationTestBase extends ControllerTestBase {
     protected void registerUser(String username, String password) throws Exception {
         mockMvc.perform(post("/api/auth/register")
                 .contentType(APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(new RegisterRequest(username, password))))
+                .content(objectMapper.writeValueAsString(new RegisterRequest(username + "@test.com", password))))
                 .andReturn();
+        userRepository.findByEmail(username + "@test.com").ifPresent(u -> {
+            u.setEmailVerified(true);
+            u.setRoles(new java.util.HashSet<>(u.getRoles() != null ? u.getRoles() : java.util.List.of()));
+            userRepository.saveAndFlush(u);
+        });
     }
 
     protected TokenPair loginAndGetTokens(String username, String password) throws Exception {
         MvcResult result = mockMvc.perform(post("/api/auth/login")
                 .contentType(APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(new LoginRequest(username, password))))
+                .content(objectMapper.writeValueAsString(new LoginRequest(username + "@test.com", password))))
                 .andReturn();
 
         return objectMapper.readValue(result.getResponse().getContentAsString(), TokenPair.class);
@@ -63,14 +66,6 @@ public abstract class IntegrationTestBase extends ControllerTestBase {
 
     protected TokenPair registerAndLoginTokens(String username, String password) throws Exception {
         registerUser(username, password);
-
-        User user = userRepository.findByUsername(username).orElseThrow();
-        user.setEmail(username + "@test.com");
-        if (user.getRoles() != null) {
-            user.setRoles(new HashSet<>(user.getRoles()));
-        }
-        userRepository.saveAndFlush(user);
-
         return loginAndGetTokens(username, password);
     }
 

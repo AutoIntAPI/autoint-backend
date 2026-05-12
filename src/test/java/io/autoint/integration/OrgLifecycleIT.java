@@ -40,29 +40,29 @@ class OrgLifecycleIT extends IntegrationTestBase {
         mockMvc.perform(post("/organizations/{organizationId}/members", orgId)
                 .with(bearerToken(ownerToken)).contentType(APPLICATION_JSON)
                 .content(toJson(AddOrUpdateOrganizationMemberRequest.builder()
-                    .username("member").role(OrganizationMemberRole.MEMBER).build())))
+                    .email("member@test.com").role(OrganizationMemberRole.MEMBER).build())))
             .andExpect(status().isCreated()).andExpect(jsonPath("$.role").value("MEMBER"));
         mockMvc.perform(get("/organizations/{organizationId}", orgId).with(bearerToken(memberToken)))
             .andExpect(status().isOk()).andExpect(jsonPath("$.id").value(orgId.toString()));
         mockMvc.perform(post("/organizations/{organizationId}/members", orgId)
                 .with(bearerToken(memberToken)).contentType(APPLICATION_JSON)
                 .content(toJson(AddOrUpdateOrganizationMemberRequest.builder()
-                    .username("guest").role(OrganizationMemberRole.MEMBER).build())))
+                    .email("guest@test.com").role(OrganizationMemberRole.MEMBER).build())))
             .andExpect(status().isForbidden());
-        UUID memberId = userRepository.findByUsername("member").orElseThrow().getId();
+        UUID memberId = userRepository.findByEmail("member@test.com").orElseThrow().getId();
         mockMvc.perform(patch("/organizations/{organizationId}/members/{userId}", orgId, memberId)
                 .with(bearerToken(ownerToken)).contentType(APPLICATION_JSON)
                 .content(toJson(AddOrUpdateOrganizationMemberRequest.builder()
-                    .username("member").role(OrganizationMemberRole.ADMIN).build())))
+                    .email("member@test.com").role(OrganizationMemberRole.ADMIN).build())))
             .andExpect(status().isOk()).andExpect(jsonPath("$.role").value("ADMIN"));
         mockMvc.perform(post("/organizations/{organizationId}/members", orgId)
                 .with(bearerToken(memberToken)).contentType(APPLICATION_JSON)
                 .content(toJson(AddOrUpdateOrganizationMemberRequest.builder()
-                    .username("guest").role(OrganizationMemberRole.MEMBER).build())))
+                    .email("guest@test.com").role(OrganizationMemberRole.MEMBER).build())))
             .andExpect(status().isCreated());
         org.junit.jupiter.api.Assertions.assertTrue(
             organizationMemberRepository.existsByOrganizationIdAndUserId(
-                orgId, userRepository.findByUsername("guest").orElseThrow().getId()));
+                orgId, userRepository.findByEmail("guest@test.com").orElseThrow().getId()));
     }
 
     // ── Negative path tests ───────────────────────────────────────────────────
@@ -82,7 +82,7 @@ class OrgLifecycleIT extends IntegrationTestBase {
         mockMvc.perform(post("/organizations/{organizationId}/members", orgId)
                 .with(bearerToken(ownerToken)).contentType(APPLICATION_JSON)
                 .content(toJson(AddOrUpdateOrganizationMemberRequest.builder()
-                    .username("member").role(OrganizationMemberRole.MEMBER).build())))
+                    .email("member@test.com").role(OrganizationMemberRole.MEMBER).build())))
             .andExpect(status().isCreated());
         mockMvc.perform(patch("/organizations/{organizationId}", orgId)
                 .with(bearerToken(memberToken)).contentType(APPLICATION_JSON)
@@ -106,7 +106,7 @@ class OrgLifecycleIT extends IntegrationTestBase {
         mockMvc.perform(post("/organizations/{organizationId}/members", orgId)
                 .with(bearerToken(ownerToken)).contentType(APPLICATION_JSON)
                 .content(toJson(AddOrUpdateOrganizationMemberRequest.builder()
-                    .username("ghost-user").role(OrganizationMemberRole.MEMBER).build())))
+                    .email("ghost-user@test.com").role(OrganizationMemberRole.MEMBER).build())))
             .andExpect(status().isNotFound());
     }
 
@@ -118,12 +118,12 @@ class OrgLifecycleIT extends IntegrationTestBase {
         mockMvc.perform(post("/organizations/{organizationId}/members", orgId)
                 .with(bearerToken(ownerToken)).contentType(APPLICATION_JSON)
                 .content(toJson(AddOrUpdateOrganizationMemberRequest.builder()
-                    .username("member").role(OrganizationMemberRole.MEMBER).build())))
+                    .email("member@test.com").role(OrganizationMemberRole.MEMBER).build())))
             .andExpect(status().isCreated());
         mockMvc.perform(post("/organizations/{organizationId}/members", orgId)
                 .with(bearerToken(ownerToken)).contentType(APPLICATION_JSON)
                 .content(toJson(AddOrUpdateOrganizationMemberRequest.builder()
-                    .username("member").role(OrganizationMemberRole.MEMBER).build())))
+                    .email("member@test.com").role(OrganizationMemberRole.MEMBER).build())))
             .andExpect(status().isConflict());
     }
 
@@ -134,7 +134,7 @@ class OrgLifecycleIT extends IntegrationTestBase {
         mockMvc.perform(patch("/organizations/{organizationId}/members/{userId}", orgId, UUID.randomUUID())
                 .with(bearerToken(ownerToken)).contentType(APPLICATION_JSON)
                 .content(toJson(AddOrUpdateOrganizationMemberRequest.builder()
-                    .username("owner").role(OrganizationMemberRole.ADMIN).build())))
+                    .email("owner@test.com").role(OrganizationMemberRole.ADMIN).build())))
             .andExpect(status().isNotFound());
     }
 
@@ -147,14 +147,14 @@ class OrgLifecycleIT extends IntegrationTestBase {
         mockMvc.perform(post("/organizations/{organizationId}/members", orgId)
                 .with(bearerToken(ownerToken)).contentType(APPLICATION_JSON)
                 .content(toJson(AddOrUpdateOrganizationMemberRequest.builder()
-                    .username("member").role(OrganizationMemberRole.MEMBER).build())))
+                    .email("member@test.com").role(OrganizationMemberRole.MEMBER).build())))
             .andExpect(status().isCreated());
         mockMvc.perform(post("/organizations/{organizationId}/members", orgId)
                 .with(bearerToken(ownerToken)).contentType(APPLICATION_JSON)
                 .content(toJson(AddOrUpdateOrganizationMemberRequest.builder()
-                    .username("target").role(OrganizationMemberRole.MEMBER).build())))
+                    .email("target@test.com").role(OrganizationMemberRole.MEMBER).build())))
             .andExpect(status().isCreated());
-        UUID targetId = userRepository.findByUsername("target").orElseThrow().getId();
+        UUID targetId = userRepository.findByEmail("target@test.com").orElseThrow().getId();
         mockMvc.perform(delete("/organizations/{organizationId}/members/{userId}", orgId, targetId)
                 .with(bearerToken(memberToken)))
             .andExpect(status().isForbidden());

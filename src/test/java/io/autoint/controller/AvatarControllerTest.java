@@ -12,7 +12,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import java.util.HashSet;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
@@ -65,26 +64,25 @@ class AvatarControllerTest {
 
     private String registerAndLogin(String username, String password) throws Exception {
         stubExternalClients();
+        String email = username + "@test.com";
 
         mockMvc.perform(
                 org.springframework.test.web.servlet.request.MockMvcRequestBuilders
                         .post("/api/auth/register")
                         .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(new RegisterRequest(username, password))))
+                        .content(objectMapper.writeValueAsString(new RegisterRequest(email, password))))
                 .andExpect(status().isOk());
 
-        User user = userRepository.findByUsername(username).orElseThrow();
-        user.setEmail(username + "@test.com");
-        if (user.getRoles() != null) {
-            user.setRoles(new HashSet<>(user.getRoles()));
-        }
+        User user = userRepository.findByEmail(email).orElseThrow();
+        user.setEmailVerified(true);
+        user.setRoles(new java.util.HashSet<>(user.getRoles() != null ? user.getRoles() : java.util.List.of()));
         userRepository.saveAndFlush(user);
 
         String response = mockMvc.perform(
                 org.springframework.test.web.servlet.request.MockMvcRequestBuilders
                         .post("/api/auth/login")
                         .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(new LoginRequest(username, password))))
+                        .content(objectMapper.writeValueAsString(new LoginRequest(email, password))))
                 .andReturn()
                 .getResponse()
                 .getContentAsString();

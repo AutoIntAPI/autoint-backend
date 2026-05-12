@@ -275,7 +275,7 @@ public class InvitationService {
     private String resolveInvitedBy(UUID invitedByUserId) {
         if (invitedByUserId == null) return null;
         return userRepository.findById(invitedByUserId)
-            .map(u -> (u.getFirstName() + " " + u.getLastName()).trim())
+            .map(u -> u.getDisplayName() != null ? u.getDisplayName().trim() : u.getEmail())
             .orElse("Unknown user");
     }
 
