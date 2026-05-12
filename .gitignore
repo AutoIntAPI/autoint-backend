@@ -40,3 +40,5 @@ PROJECT_SUMMARY.md
 .claude/
 
 *.pem
+
+client_secret_*.json
