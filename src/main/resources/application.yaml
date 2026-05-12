@@ -48,6 +48,11 @@ autoint:
     # ⚠️ REVIEW LATER: add storage config here once strategy is decided
   webhook:
     base-url: ${APP_BASE_URL:https://autoint.loca.lt}
+  google:
+    client-id: ${GOOGLE_OAUTH_CLIENT_ID}
+    client-secret: ${GOOGLE_OAUTH_CLIENT_SECRET}
+    redirect-uri: http://localhost:8080/grantcode
+
   github:
     app-id: ${GITHUB_APP_ID}
     app-slug: ${GITHUB_APP_SLUG}
