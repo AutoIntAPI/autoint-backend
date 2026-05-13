@@ -176,7 +176,7 @@ public class ProjectService {
         projectMemberRepository.save(member);
     }
 
-    private Project findProject(UUID projectId) {
+    public Project findProject(UUID projectId) {
         return projectRepository.findById(projectId)
                 .orElseThrow(() -> new NotFoundException("Project not found: " + projectId));
     }
