@@ -5,4 +5,5 @@ public enum TokenType {
     REFRESH,
     INVITATION,
     EMAIL_VERIFICATION,
+    GITHUB_INSTALLATION
 }

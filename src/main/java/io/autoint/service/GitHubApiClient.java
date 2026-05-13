@@ -7,12 +7,9 @@ import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 
-import com.nimbusds.jwt.JWT;
-
-import io.autoint.exception.UnauthorizedException;
 import io.autoint.exception.NotFoundException;
+import io.autoint.exception.UnauthorizedException;
 import io.autoint.model.entity.Repo;
-import io.autoint.security.jwt.JwtService;
 
 /**
  * Thin wrapper around the GitHub REST API.
@@ -23,11 +20,9 @@ public class GitHubApiClient {
 
         private final RestClient restClient;
         private final GitHubAppService gitHubAppService;
-        private final JwtService jwtService;
 
-        public GitHubApiClient(GitHubAppService gitHubAppService, JwtService jwtService) {
+        public GitHubApiClient(GitHubAppService gitHubAppService) {
                 this.gitHubAppService = gitHubAppService;
-                this.jwtService = jwtService;
                 this.restClient = RestClient.builder()
                                 .baseUrl("https://api.github.com")
                                 .defaultHeader("Accept", "application/vnd.github+json")

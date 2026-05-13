@@ -3,7 +3,7 @@ package io.autoint.controller;
 import io.autoint.model.dto.response.GitHubAppInstallResponse;
 import io.autoint.security.context.AuthenticatedUserContextService;
 import io.autoint.service.GitHubAppService;
-import io.autoint.service.GitHubAppService.PendingInstall;
+import io.autoint.service.GitHubAppService.InstallationContext;
 import io.autoint.service.RepoService;
 import java.net.URI;
 import java.util.UUID;
@@ -32,7 +32,7 @@ public class GitHubAppController {
     @GetMapping("/install")
     public ResponseEntity<Void> initiateInstall(@RequestParam UUID projectId) {
         UUID userId = authenticatedUserContextService.getCurrentUserId();
-        String state = gitHubAppService.createState(userId, projectId);
+        String state = gitHubAppService.generateInstallationTokenString(userId, projectId);
         String installUrl = gitHubAppService.buildInstallUrl(state);
         return ResponseEntity.status(302)
                 .location(URI.create(installUrl))
@@ -52,13 +52,13 @@ public class GitHubAppController {
 
         log.info("[GitHubApp] Callback received — installation_id={} setup_action={}", installationId, setupAction);
 
-        PendingInstall pending = gitHubAppService.consumeState(state);
-        log.info("[GitHubApp] State resolved — userId={} projectId={}", pending.userId(), pending.projectId());
+        InstallationContext ctx = gitHubAppService.validateInstallationTokenAndExtractUserProject(state);
+        log.info("[GitHubApp] State resolved — userId={} projectId={}", ctx.user().getId(), ctx.project().getId());
 
         GitHubAppInstallResponse response = repoService.connectViaGitHubApp(
                 installationId,
-                pending.projectId(),
-                pending.userId());
+                ctx.project().getId(),
+                ctx.user().getId());
 
         log.info("[GitHubApp] Connected {} repos for installation {}", response.getConnectedRepos().size(), installationId);
         return ResponseEntity.ok(response);
