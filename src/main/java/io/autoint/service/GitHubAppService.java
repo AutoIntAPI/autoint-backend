@@ -1,36 +1,34 @@
 package io.autoint.service;
 
 import java.security.interfaces.RSAPrivateKey;
-
-import org.springframework.security.converter.RsaKeyConverters;
 import java.time.Instant;
 import java.util.Date;
 import java.util.Map;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
 
-
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.core.ParameterizedTypeReference;
+import org.springframework.security.converter.RsaKeyConverters;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
 
 import io.autoint.configuration.GitHubAppProperties;
 import io.autoint.enums.TokenType;
 import io.autoint.exception.UnauthorizedException;
+import io.autoint.model.entity.GitHubInstallationToken;
 import io.autoint.model.entity.Project;
 import io.autoint.model.entity.User;
+import io.autoint.repository.GitHubInstallationTokenRepository;
 import io.autoint.security.context.AuthorizationService;
 import io.autoint.security.jwt.JwtService;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
+import lombok.extern.slf4j.Slf4j;
 
 @Service
+@Slf4j
 public class GitHubAppService {
 
     private final JwtService jwtService;
-    private static final Logger log = LoggerFactory.getLogger(GitHubAppService.class);
     private static final int TOKEN_REFRESH_BUFFER_SECONDS = 300; // refresh 5 min before expiry
 
     private final GitHubAppProperties props;
@@ -38,13 +36,18 @@ public class GitHubAppService {
     private final UserService userService;
     private final ProjectService projectService;
     private final AuthorizationService authorizationService;
+    private final GitHubInstallationTokenRepository tokenRepository;
     private final RSAPrivateKey privateKey;
-
-    private final ConcurrentHashMap<Long, CachedToken> tokenCache = new ConcurrentHashMap<>();
 
     public record InstallationContext(
             User user,
             Project project) {
+    }
+
+    public record DelegatedGitHubToken(
+            Long installationId,
+            String accessToken,
+            Instant expiresAt) {
     }
 
     private record CachedToken(String token, Instant expiresAt) {
@@ -53,7 +56,13 @@ public class GitHubAppService {
         }
     }
 
-    public GitHubAppService(GitHubAppProperties props, JwtService jwtService, UserService userService, ProjectService projectService, AuthorizationService authorizationService) {
+    public GitHubAppService(
+            GitHubAppProperties props,
+            JwtService jwtService,
+            UserService userService,
+            ProjectService projectService,
+            AuthorizationService authorizationService,
+            GitHubInstallationTokenRepository tokenRepository) {
         this.props = props;
         this.restClient = RestClient.builder()
                 .baseUrl("https://api.github.com")
@@ -64,6 +73,7 @@ public class GitHubAppService {
         this.userService = userService;
         this.projectService = projectService;
         this.authorizationService = authorizationService;
+        this.tokenRepository = tokenRepository;
         try {
             this.privateKey = RsaKeyConverters.pkcs8().convert(props.getPrivateKey().getInputStream());
         } catch (Exception e) {
@@ -86,11 +96,20 @@ public class GitHubAppService {
     // ── Installation token ────────────────────────────────────────────────────
 
     public String getInstallationToken(Long installationId) {
-        CachedToken cached = tokenCache.get(installationId);
+        CachedToken cached = getCachedTokenFromDb(installationId);
         if (cached != null && cached.isValid()) {
             return cached.token();
         }
         return mintAndCacheToken(installationId);
+    }
+
+    public DelegatedGitHubToken getDelegatedInstallationToken(Long installationId) {
+        // TODO(next): move to Reshared cache.
+        String token = getInstallationToken(installationId);
+        Instant expiresAt = tokenRepository.findByInstallationId(installationId)
+                .map(GitHubInstallationToken::getExpiresAt)
+                .orElse(Instant.now().plusSeconds(3600));
+        return new DelegatedGitHubToken(installationId, token, expiresAt);
     }
 
     private String mintAndCacheToken(Long installationId) {
@@ -119,9 +138,34 @@ public class GitHubAppService {
                 ? Instant.parse(expiresAtStr)
                 : Instant.now().plusSeconds(3600);
 
-        tokenCache.put(installationId, new CachedToken(token, expiresAt));
+        cacheTokenInDb(installationId, token, expiresAt);
         log.debug("Minted new installation token for installation {}, expires at {}", installationId, expiresAt);
         return token;
+    }
+
+    private CachedToken getCachedTokenFromDb(Long installationId) {
+        try {
+            return tokenRepository.findByInstallationId(installationId)
+                    .map(row -> new CachedToken(row.getAccessToken(), row.getExpiresAt()))
+                    .orElse(null);
+        } catch (Exception e) {
+            log.warn("Failed to read GitHub installation token from DB for installation {}: {}",
+                    installationId, e.getMessage());
+            return null;
+        }
+    }
+
+    private void cacheTokenInDb(Long installationId, String token, Instant expiresAt) {
+        try {
+            GitHubInstallationToken row = tokenRepository.findByInstallationId(installationId)
+                    .orElseGet(() -> GitHubInstallationToken.builder().installationId(installationId).build());
+            row.setAccessToken(token);
+            row.setExpiresAt(expiresAt);
+            tokenRepository.save(row);
+        } catch (Exception e) {
+            log.warn("Failed to cache GitHub installation token in DB for installation {}: {}",
+                    installationId, e.getMessage());
+        }
     }
 
     public String generateInstallationTokenString(UUID userId, UUID projectId) {
