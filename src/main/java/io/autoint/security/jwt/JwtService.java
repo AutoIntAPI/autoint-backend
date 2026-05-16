@@ -61,17 +61,24 @@ public class JwtService {
         return generateToken(authentication, refreshExpirationS, claims);
     }
 
-    private String generateToken(Authentication authentication, long expirationInS, Map<String, String> claims) {
+    public String generateToken(Authentication authentication, long expirationInS, Map<String, String> claims) {
         UserDetails userPrincipal = (UserDetails) authentication.getPrincipal();
+        return generateToken(userPrincipal.getUsername(), expirationInS, claims);
+    }
+    
+    public String generateToken(
+            String subject,
+            long expirationInS,
+            Map<String, ?> claims) {
 
-        Date now = new Date(); // Time of token creation
-        Date expiryDate = new Date(now.getTime() + expirationInS *1000 ); // Time of token expiration
+        Date now = new Date();
+        Date expiryDate = new Date(now.getTime() + expirationInS * 1000);
 
         return Jwts.builder()
                 .header()
                 .add("typ", "JWT")
                 .and()
-                .subject(userPrincipal.getUsername())
+                .subject(subject)
                 .claims(claims)
                 .issuedAt(now)
                 .expiration(expiryDate)
@@ -180,7 +187,7 @@ public class JwtService {
         return TokenType.ACCESS.name().equals(claims.get("tokenType"));
     }
 
-    private Claims extractAllClaims(String token) {
+    public Claims extractAllClaims(String token) {
         try {
             return Jwts.parser()
                     .verifyWith(getSignInKey())

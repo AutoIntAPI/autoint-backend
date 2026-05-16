@@ -1,10 +1,5 @@
 package io.autoint.security.auth;
 
-import jakarta.transaction.Transactional;
-import jakarta.validation.Valid;
-import lombok.AllArgsConstructor;
-import org.springframework.validation.annotation.Validated;
-
 import java.util.Set;
 import java.util.UUID;
 
@@ -16,11 +11,12 @@ import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.validation.annotation.Validated;
 
-import io.autoint.model.dto.TokenPair;
 import io.autoint.enums.UserRoleName;
 import io.autoint.exception.ForbiddenException;
 import io.autoint.exception.NotFoundException;
+import io.autoint.model.dto.TokenPair;
 import io.autoint.model.dto.request.LoginRequest;
 import io.autoint.model.dto.request.RefreshTokenRequest;
 import io.autoint.model.dto.request.RegisterRequest;
@@ -28,6 +24,9 @@ import io.autoint.model.entity.User;
 import io.autoint.repository.UserRepository;
 import io.autoint.security.jwt.JwtService;
 import io.autoint.service.UserService;
+import jakarta.transaction.Transactional;
+import jakarta.validation.Valid;
+import lombok.AllArgsConstructor;
 
 @Service
 @Validated
@@ -57,6 +56,11 @@ public class AuthService {
 
         User saved = userRepository.save(user);
         userService.sendVerificationEmail(saved.getId());
+        // get env variable from .env 
+        String env = System.getenv("ENV");
+        if (env.equalsIgnoreCase("DEV")) {
+            user.setEmailVerified(true);
+        }
     }
 
     public TokenPair login(LoginRequest loginRequest) {
