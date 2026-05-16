@@ -56,7 +56,7 @@ autoint:
   github:
     app-id: ${GITHUB_APP_ID}
     app-slug: ${GITHUB_APP_SLUG}
-    private-key: ${GITHUB_APP_PRIVATE_KEY}
+    private-key: file:${GITHUB_PRIVATE_KEY_PATH:./gpautoint-pkcs8.pem}
     webhook-secret: ${GITHUB_WEBHOOK_SECRET}
 
   jwt:
