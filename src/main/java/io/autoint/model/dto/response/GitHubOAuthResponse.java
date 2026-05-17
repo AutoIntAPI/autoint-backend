@@ -10,7 +10,6 @@ public class GitHubOAuthResponse {
 
     private String status;
     private TokenPair tokenPair;
-    private String pendingOAuthToken;
     private String message;
 
     public static GitHubOAuthResponse success(TokenPair tokenPair) {
@@ -18,14 +17,6 @@ public class GitHubOAuthResponse {
                 .status("SUCCESS")
                 .tokenPair(tokenPair)
                 .message("GitHub sign-in completed.")
-                .build();
-    }
-
-    public static GitHubOAuthResponse emailRequired(String pendingToken) {
-        return GitHubOAuthResponse.builder()
-                .status("EMAIL_REQUIRED")
-                .pendingOAuthToken(pendingToken)
-                .message("Verified email is required to complete sign-in.")
                 .build();
     }
 }

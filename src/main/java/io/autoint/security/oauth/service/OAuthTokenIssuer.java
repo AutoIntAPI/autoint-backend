@@ -1,4 +1,4 @@
-package io.autoint.security.oauth;
+package io.autoint.security.oauth.service;
 
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.userdetails.UserDetailsService;

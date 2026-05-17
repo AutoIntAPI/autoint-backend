@@ -87,7 +87,7 @@ class GitHubOAuthFlowIT extends IntegrationTestBase {
         }
     }
 
-    static class StubGitHubOAuthClient implements GitHubOAuthClient {
+    static class StubGitHubOAuthClient implements OAuthClient {
         private final Map<String, OAuthIdentity> identities = new java.util.concurrent.ConcurrentHashMap<>();
 
         void setIdentity(String code, OAuthIdentity identity) {

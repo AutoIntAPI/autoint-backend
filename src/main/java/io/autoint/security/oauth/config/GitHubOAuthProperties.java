@@ -1,4 +1,4 @@
-package io.autoint.security.oauth;
+package io.autoint.security.oauth.config;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.context.annotation.Configuration;
