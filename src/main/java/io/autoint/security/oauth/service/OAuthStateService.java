@@ -1,4 +1,4 @@
-package io.autoint.security.oauth;
+package io.autoint.security.oauth.service;
 
 import java.util.Map;
 import java.util.UUID;
@@ -19,17 +19,22 @@ public class OAuthStateService {
 
     private final JwtService jwtService;
 
-    public String createStateToken() {
+    public String createStateToken(String provider) {
         Map<String, Object> claims = Map.of(
-                "tokenType", TokenType.GITHUB_OAUTH_STATE.name(),
+                "tokenType", TokenType.OAUTH_STATE.name(),
+                "provider", provider,
                 "jti", UUID.randomUUID().toString());
-        return jwtService.generateToken("github-oauth", STATE_TTL_SECONDS, claims);
+        return jwtService.generateToken("oauth-state", STATE_TTL_SECONDS, claims);
     }
 
-    public void validateStateToken(String token) {
+    public void validateStateToken(String token, String expectedProvider) {
         Claims claims = jwtService.extractAllClaims(token);
-        if (claims == null || !TokenType.GITHUB_OAUTH_STATE.name().equals(claims.get("tokenType"))) {
+        if (claims == null || !TokenType.OAUTH_STATE.name().equals(claims.get("tokenType"))) {
             throw new ForbiddenException("Invalid or expired OAuth state.");
+        }
+        String provider = claims.get("provider", String.class);
+        if (provider == null || !provider.equals(expectedProvider)) {
+            throw new ForbiddenException("OAuth state provider mismatch.");
         }
     }
 }

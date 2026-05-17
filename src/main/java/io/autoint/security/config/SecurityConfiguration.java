@@ -42,7 +42,6 @@ public class SecurityConfiguration {
                         req -> req
                                 .requestMatchers(
                                         "/api/auth/**",
-                                        "/grantcode",
                                         "/swagger-ui.html",
                                         "/swagger-ui/**",
                                         "/api-docs/**",

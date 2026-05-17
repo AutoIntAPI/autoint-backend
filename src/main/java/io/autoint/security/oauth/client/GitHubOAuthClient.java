@@ -1,4 +1,4 @@
-package io.autoint.security.oauth;
+package io.autoint.security.oauth.client;
 
 import java.util.List;
 import java.util.Map;
@@ -11,9 +11,11 @@ import org.springframework.web.reactive.function.client.WebClientResponseExcepti
 
 import io.autoint.exception.BadRequestException;
 import io.autoint.exception.UnauthorizedException;
+import io.autoint.security.oauth.config.GitHubOAuthProperties;
+import io.autoint.security.oauth.model.OAuthIdentity;
 
 @Component
-public class DefaultGitHubOAuthClient implements GitHubOAuthClient {
+public class GitHubOAuthClient implements OAuthClient {
 
     private static final String TOKEN_URL = "https://github.com/login/oauth/access_token";
     private static final String USER_URL = "https://api.github.com/user";
@@ -22,7 +24,7 @@ public class DefaultGitHubOAuthClient implements GitHubOAuthClient {
     private final WebClient webClient;
     private final GitHubOAuthProperties properties;
 
-    public DefaultGitHubOAuthClient(WebClient.Builder webClientBuilder, GitHubOAuthProperties properties) {
+    public GitHubOAuthClient(WebClient.Builder webClientBuilder, GitHubOAuthProperties properties) {
         this.webClient = webClientBuilder.build();
         this.properties = properties;
     }
@@ -38,6 +40,9 @@ public class DefaultGitHubOAuthClient implements GitHubOAuthClient {
         String name = user.get("name") != null ? (String) user.get("name") : login;
 
         EmailResolution emailResolution = resolveEmail(accessToken);
+        if (emailResolution.email() == null || emailResolution.email().isBlank() || !emailResolution.verified()) {
+            throw new UnauthorizedException("GitHub account must have a verified email to complete sign-in.");
+        }
 
         return new OAuthIdentity("github", githubId, emailResolution.email(), emailResolution.verified(), name, avatarUrl);
     }
@@ -90,7 +95,7 @@ public class DefaultGitHubOAuthClient implements GitHubOAuthClient {
                     .block();
 
             if (emails == null || emails.isEmpty()) {
-                return new EmailResolution(null, false);
+                throw new UnauthorizedException("No email found for GitHub account.");
             }
 
             Map<String, Object> selected = emails.stream()
@@ -100,9 +105,12 @@ public class DefaultGitHubOAuthClient implements GitHubOAuthClient {
 
             String email = (String) selected.get("email");
             boolean verified = Boolean.TRUE.equals(selected.get("verified"));
+            if (email == null || email.isBlank()) {
+                throw new UnauthorizedException("GitHub email payload is missing email address.");
+            }
             return new EmailResolution(email, verified);
         } catch (WebClientResponseException ex) {
-            return new EmailResolution(null, false);
+            throw new UnauthorizedException("Failed to fetch GitHub user email.");
         }
     }
 
