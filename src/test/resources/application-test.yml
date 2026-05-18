@@ -32,3 +32,7 @@ autoint:
     base-url: http://localhost:8080
   avatar:
     max-size-bytes: 5242880
+  github-oauth:
+    client-id: test-client-id
+    client-secret: test-client-secret
+    redirect-uri: http://localhost:8080/api/auth/github/callback

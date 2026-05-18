@@ -51,13 +51,18 @@ autoint:
   google:
     client-id: ${GOOGLE_OAUTH_CLIENT_ID}
     client-secret: ${GOOGLE_OAUTH_CLIENT_SECRET}
-    redirect-uri: http://localhost:8080/grantcode
+    redirect-uri: http://localhost:8080/api/auth/google/callback
 
   github:
     app-id: ${GITHUB_APP_ID}
     app-slug: ${GITHUB_APP_SLUG}
     private-key: file:${GITHUB_PRIVATE_KEY_PATH:./gpautoint-pkcs8.pem}
     webhook-secret: ${GITHUB_WEBHOOK_SECRET}
+
+  github-oauth:
+    client-id: ${GITHUB_APP_CLIENT_ID}
+    client-secret: ${GITHUB_APP_CLIENT_SECRET}
+    redirect-uri: ${GITHUB_OAUTH_REDIRECT_URI:http://localhost:8080/api/auth/github/callback}
 
   jwt:
     secret: ZCDDa/o3qyLL7jS6n1+UpKIaWqihZulfPhbuB+vy07c=

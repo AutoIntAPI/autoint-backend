@@ -55,6 +55,9 @@ public class User {
     @Column(unique = true)
     private String googleId;
 
+    @Column(unique = true)
+    private String githubId;
+
     private String displayName;
 
     @ElementCollection(fetch = FetchType.EAGER)
