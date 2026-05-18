@@ -1,15 +1,15 @@
 package io.autoint.controller;
 
+import java.net.URI;
+
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import io.autoint.model.dto.TokenPair;
-import io.autoint.security.google.GoogleCallbackRequest;
-import io.autoint.security.google.GoogleOAuthService;
-import jakarta.validation.Valid;
+import io.autoint.security.oauth.service.GoogleOAuthService;
 import lombok.RequiredArgsConstructor;
 
 @RestController
@@ -19,9 +19,17 @@ public class GoogleOAuthController {
 
     private final GoogleOAuthService googleOAuthService;
 
-    @PostMapping("/callback")
-    public ResponseEntity<TokenPair> callback(@Valid @RequestBody GoogleCallbackRequest request) {
-        TokenPair tokenPair = googleOAuthService.handleCallback(request.getCode());
+    @GetMapping("/start")
+    public ResponseEntity<Void> start() {
+        String authorizationUrl = googleOAuthService.createAuthorizationUrl();
+        return ResponseEntity.status(302).location(URI.create(authorizationUrl)).build();
+    }
+
+    @GetMapping("/callback")
+    public ResponseEntity<TokenPair> callback(
+            @RequestParam String code,
+            @RequestParam String state) {
+        TokenPair tokenPair = googleOAuthService.handleCallback(code, state);
         return ResponseEntity.ok(tokenPair);
     }
 }

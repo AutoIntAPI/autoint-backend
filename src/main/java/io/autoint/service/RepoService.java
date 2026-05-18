@@ -355,7 +355,7 @@ public class RepoService {
         }
     }
 
-    @SuppressWarnings("unchecked")
+    
     private void syncOpenPullRequests(Repo repo) {
         try {
             List<Map<String, Object>> prs = gitHubApiClient.listOpenPullRequests(
