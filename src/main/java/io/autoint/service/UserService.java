@@ -123,7 +123,9 @@ public class UserService {
         if (request.getWeeklyDigest() != null) {
             preferences.setWeeklyDigest(request.getWeeklyDigest());
         }
-
+        if (request.getSlackWebhookUrl() != null) {
+            preferences.setSlackWebhookUrl(trimToNull(request.getSlackWebhookUrl()));
+        }
         return toPreferencesResponse(userPreferencesRepository.save(preferences));
     }
 
@@ -320,7 +322,16 @@ public class UserService {
                 .slackNotifications(preferences.isSlackNotifications())
                 .breakingChangeAlerts(preferences.isBreakingChangeAlerts())
                 .weeklyDigest(preferences.isWeeklyDigest())
+                .slackWebhookUrl(preferences.getSlackWebhookUrl())
                 .build();
+    }
+
+    private String trimToNull(String value) {
+        if (value == null) {
+            return null;
+        }
+        String trimmed = value.trim();
+        return trimmed.isEmpty() ? null : trimmed;
     }
 
 }

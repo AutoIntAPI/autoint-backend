@@ -84,9 +84,9 @@ public class User {
     @Column
     private String avatarFileName;
 
-//    @Builder.Default
-//    @Column(nullable = true)
-//    private boolean mfaEnabled = false;
+    // @Builder.Default
+    // @Column(nullable = true)
+    // private boolean mfaEnabled = false;
 
     @Builder.Default
     @Column(nullable = true)

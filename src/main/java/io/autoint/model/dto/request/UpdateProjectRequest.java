@@ -26,4 +26,12 @@ public class UpdateProjectRequest {
 
     @JsonProperty("isPublic")
     private Boolean isPublic;
+
+    @Size(max = 5000)
+    private String analysisInstructions;
+
+    @Size(max = 100)
+    private String preferredReviewStyle;
+
+    private Boolean includeSecurityReview;
 }

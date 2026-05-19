@@ -2,6 +2,7 @@ package io.autoint.service;
 
 import io.autoint.constant.PRConstants;
 import io.autoint.enums.AnalysisStatus;
+import io.autoint.enums.PullRequestWorkflowAction;
 import io.autoint.enums.Severity;
 import io.autoint.event.PRAnalysisQueuedEvent;
 import io.autoint.event.PRApprovedEvent;
@@ -19,6 +20,7 @@ import io.autoint.model.dto.response.AnalysisStatusResponse;
 import io.autoint.model.dto.response.AnalyzeQueuedResponse;
 import io.autoint.model.dto.response.BreakingChangeResponse;
 import io.autoint.model.dto.response.DependencyImpactResponse;
+import io.autoint.model.dto.response.FixQueuedResponse;
 import io.autoint.model.dto.response.LLMAnalysisResponse;
 import io.autoint.model.dto.response.PRApprovalResponse;
 import io.autoint.model.dto.response.PRCommentResponse;
@@ -32,6 +34,7 @@ import io.autoint.repository.BreakingChangeRepository;
 import io.autoint.repository.PRCommentRepository;
 import io.autoint.repository.PullRequestRepository;
 import io.autoint.repository.UserRepository;
+import io.autoint.service.prworkflow.PullRequestWorkflowService;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Comparator;
@@ -49,17 +52,20 @@ public class PullRequestService {
     private final PRCommentRepository prCommentRepository;
     private final UserRepository userRepository;
     private final ApplicationEventPublisher eventPublisher;
+    private final PullRequestWorkflowService pullRequestWorkflowService;
 
     public PullRequestService(PullRequestRepository pullRequestRepository,
                               BreakingChangeRepository breakingChangeRepository,
                               PRCommentRepository prCommentRepository,
                               UserRepository userRepository,
-                              ApplicationEventPublisher eventPublisher) {
+                              ApplicationEventPublisher eventPublisher,
+                              PullRequestWorkflowService pullRequestWorkflowService) {
         this.pullRequestRepository = pullRequestRepository;
         this.breakingChangeRepository = breakingChangeRepository;
         this.prCommentRepository = prCommentRepository;
         this.userRepository = userRepository;
         this.eventPublisher = eventPublisher;
+        this.pullRequestWorkflowService = pullRequestWorkflowService;
     }
 
     @Transactional(readOnly = true)
@@ -110,8 +116,8 @@ public class PullRequestService {
         pr.setAnalysisJobId(jobId);
         pullRequestRepository.save(pr);
 
-        // ⚠️ REVIEW LATER: queue_pr_analysis_job not yet implemented — job is published as an event only
         eventPublisher.publishEvent(new PRAnalysisQueuedEvent(prId, pr.getRepo().getId(), jobId, forceReanalyze));
+        pullRequestWorkflowService.dispatch(pr, callerId, jobId, PullRequestWorkflowAction.ANALYZE);
 
         // ⚠️ REVIEW LATER: estimatedCompletionTime — estimation logic not yet implemented — fixed 5-minute placeholder
         Instant estimatedCompletion = Instant.now().plus(PRConstants.ANALYSIS_ESTIMATED_MINUTES, ChronoUnit.MINUTES);
@@ -120,6 +126,19 @@ public class PullRequestService {
             .message("Pull request queued for analysis.")
             .analysisJobId(jobId)
             .estimatedCompletionTime(estimatedCompletion)
+            .build();
+    }
+
+    @Transactional
+    public FixQueuedResponse fixPullRequest(UUID prId, UUID callerId) {
+        PullRequest pr = findPullRequest(prId);
+        UUID jobId = UUID.randomUUID();
+
+        pullRequestWorkflowService.dispatch(pr, callerId, jobId, PullRequestWorkflowAction.FIX);
+
+        return FixQueuedResponse.builder()
+            .message("Pull request fix queued.")
+            .fixJobId(jobId)
             .build();
     }
 

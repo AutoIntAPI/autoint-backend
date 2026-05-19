@@ -1,6 +1,7 @@
 package io.autoint.service;
 
 import java.security.interfaces.RSAPrivateKey;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Date;
 import java.util.Map;
@@ -104,12 +105,35 @@ public class GitHubAppService {
     }
 
     public DelegatedGitHubToken getDelegatedInstallationToken(Long installationId) {
-        // TODO(next): move to Reshared cache.
         String token = getInstallationToken(installationId);
         Instant expiresAt = tokenRepository.findByInstallationId(installationId)
                 .map(GitHubInstallationToken::getExpiresAt)
                 .orElse(Instant.now().plusSeconds(3600));
         return new DelegatedGitHubToken(installationId, token, expiresAt);
+    }
+
+    public DelegatedGitHubToken getDelegatedInstallationToken(Long installationId, Duration minimumValidity) {
+        CachedToken cached = getCachedTokenFromDb(installationId);
+        if (cached != null && hasMinimumValidity(cached.expiresAt(), minimumValidity)) {
+            return new DelegatedGitHubToken(installationId, cached.token(), cached.expiresAt());
+        }
+
+        return refreshDelegatedInstallationToken(installationId);
+    }
+
+    public DelegatedGitHubToken refreshDelegatedInstallationToken(Long installationId) {
+        String token = mintAndCacheToken(installationId);
+        Instant expiresAt = tokenRepository.findByInstallationId(installationId)
+                .map(GitHubInstallationToken::getExpiresAt)
+                .orElse(Instant.now().plusSeconds(3600));
+        return new DelegatedGitHubToken(installationId, token, expiresAt);
+    }
+
+    private boolean hasMinimumValidity(Instant expiresAt, Duration minimumValidity) {
+        if (expiresAt == null || minimumValidity == null) {
+            return false;
+        }
+        return Instant.now().plus(minimumValidity).isBefore(expiresAt);
     }
 
     private String mintAndCacheToken(Long installationId) {
@@ -172,8 +196,7 @@ public class GitHubAppService {
         int expiryTimeInS = 15 * 60;
         Map<String, String> claims = Map.of(
                 "tokenType", TokenType.GITHUB_INSTALLATION.name(),
-                "projectId", projectId.toString()
-        );
+                "projectId", projectId.toString());
         return jwtService.generateToken(userId.toString(), expiryTimeInS, claims);
     }
 
@@ -185,7 +208,6 @@ public class GitHubAppService {
         Project project = projectService.findProject(projectId);
         return new InstallationContext(user, project);
     }
-
 
     // ── Install URL ───────────────────────────────────────────────────────────
 
