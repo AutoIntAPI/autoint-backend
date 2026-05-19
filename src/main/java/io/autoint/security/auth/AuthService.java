@@ -54,12 +54,15 @@ public class AuthService {
                 .roles(Set.of(UserRoleName.USER))
                 .build();
 
-        User saved = userRepository.save(user);
-        userService.sendVerificationEmail(saved.getId());
-        // get env variable from .env 
         String env = System.getenv("ENV");
-        if (env.equalsIgnoreCase("DEV")) {
+        if ("DEV".equalsIgnoreCase(env)) {
             user.setEmailVerified(true);
+        }
+
+        User saved = userRepository.save(user);
+
+        if (!saved.isEmailVerified()) {
+            userService.sendVerificationEmail(saved.getId());
         }
     }
 
