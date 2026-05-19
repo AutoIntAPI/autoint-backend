@@ -36,11 +36,14 @@ public class NotificationService {
     // ── Dispatch ──────────────────────────────────────────────────────────────
 
     /**
-     * Dispatches a notification to a user through whichever channels they have enabled,
+     * Dispatches a notification to a user through whichever channels they have
+     * enabled,
      * gated by the notification category:
      * <ul>
-     *   <li>{@link NotificationCategory#BREAKING_CHANGE} — also requires {@code breakingChangeAlerts} to be on</li>
-     *   <li>{@link NotificationCategory#GENERAL} — only the base email/Slack toggles are checked</li>
+     * <li>{@link NotificationCategory#BREAKING_CHANGE} — also requires
+     * {@code breakingChangeAlerts} to be on</li>
+     * <li>{@link NotificationCategory#GENERAL} — only the base email/Slack toggles
+     * are checked</li>
      * </ul>
      * Runs asynchronously so callers (event listeners) are never blocked by I/O.
      */
@@ -56,10 +59,11 @@ public class NotificationService {
                 .orElse(null);
 
         // No preferences row means the user has never touched their settings —
-        // fall back to the entity defaults (emailNotifications=true, slackNotifications=false).
-        boolean emailOn  = prefs == null || prefs.isEmailNotifications();
-        boolean slackOn  = prefs != null && prefs.isSlackNotifications()
-                           && prefs.getSlackWebhookUrl() != null;
+        // fall back to the entity defaults (emailNotifications=true,
+        // slackNotifications=false).
+        boolean emailOn = prefs == null || prefs.isEmailNotifications();
+        boolean slackOn = prefs != null && prefs.isSlackNotifications()
+                && prefs.getSlackWebhookUrl() != null;
         boolean breakingAlertsOn = prefs == null || prefs.isBreakingChangeAlerts();
 
         if (category == NotificationCategory.BREAKING_CHANGE && !breakingAlertsOn) {
@@ -169,7 +173,8 @@ public class NotificationService {
     }
 
     private String maskWebhookUrl(String url) {
-        if (url == null) return null;
+        if (url == null)
+            return null;
         int lastSlash = url.lastIndexOf('/');
         if (lastSlash > 0 && lastSlash < url.length() - 1) {
             return url.substring(0, lastSlash + 1) + "***";

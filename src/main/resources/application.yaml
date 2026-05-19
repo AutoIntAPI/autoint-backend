@@ -48,6 +48,11 @@ autoint:
     # ⚠️ REVIEW LATER: add storage config here once strategy is decided
   webhook:
     base-url: ${APP_BASE_URL:https://autoint.loca.lt}
+  internal-service:
+    base-url: ${INTERNAL_PR_SERVICE_BASE_URL:http://localhost:8081}
+    act-path: ${INTERNAL_PR_SERVICE_ACT_PATH:/pull-requests/{prId}/act}
+    connect-timeout: ${INTERNAL_PR_SERVICE_CONNECT_TIMEOUT:5s}
+    read-timeout: ${INTERNAL_PR_SERVICE_READ_TIMEOUT:15s}
   google:
     client-id: ${GOOGLE_OAUTH_CLIENT_ID}
     client-secret: ${GOOGLE_OAUTH_CLIENT_SECRET}

@@ -27,20 +27,27 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 
 /**
- * Listens to PR-lifecycle Spring application events and sends real notifications
+ * Listens to PR-lifecycle Spring application events and sends real
+ * notifications
  * to all relevant users through their configured channels (email / Slack),
  * respecting each user's {@code UserPreferences}.
  *
- * <p>Each handler is {@code @Async} so the publishing thread (e.g. the HTTP request
+ * <p>
+ * Each handler is {@code @Async} so the publishing thread (e.g. the HTTP
+ * request
  * that triggered the approve/block) is never held up by outbound I/O.
  *
- * <p><b>Who gets notified per event:</b>
+ * <p>
+ * <b>Who gets notified per event:</b>
  * <ul>
- *   <li>{@link PRApprovedEvent}   — every active project member who has access to the repo</li>
- *   <li>{@link PRBlockedEvent}    — same audience; uses the BREAKING_CHANGE category so
- *                                   {@code breakingChangeAlerts} is respected</li>
- *   <li>{@link PRAnalysisQueuedEvent} — the user who triggered the analysis (approver / actor)</li>
- *   <li>{@link PRCommentAddedEvent}   — only the explicitly mentioned users</li>
+ * <li>{@link PRApprovedEvent} — every active project member who has access to
+ * the repo</li>
+ * <li>{@link PRBlockedEvent} — same audience; uses the BREAKING_CHANGE category
+ * so
+ * {@code breakingChangeAlerts} is respected</li>
+ * <li>{@link PRAnalysisQueuedEvent} — the user who triggered the analysis
+ * (approver / actor)</li>
+ * <li>{@link PRCommentAddedEvent} — only the explicitly mentioned users</li>
  * </ul>
  */
 @Component
@@ -61,7 +68,8 @@ public class NotificationEventListener {
     @EventListener
     public void onPRApproved(PRApprovedEvent event) {
         PullRequest pr = findPR(event.getPrId());
-        if (pr == null) return;
+        if (pr == null)
+            return;
 
         String approverName = resolveDisplayName(event.getApprovedBy());
         String subject = "PR #" + pr.getPrNumber() + " approved — " + pr.getTitle();
@@ -80,7 +88,8 @@ public class NotificationEventListener {
     @EventListener
     public void onPRBlocked(PRBlockedEvent event) {
         PullRequest pr = findPR(event.getPrId());
-        if (pr == null) return;
+        if (pr == null)
+            return;
 
         String blockerName = resolveDisplayName(event.getBlockedBy());
         String subject = "PR #" + pr.getPrNumber() + " blocked — " + pr.getTitle();
@@ -101,7 +110,8 @@ public class NotificationEventListener {
     @EventListener
     public void onPRAnalysisQueued(PRAnalysisQueuedEvent event) {
         PullRequest pr = findPR(event.getPrId());
-        if (pr == null) return;
+        if (pr == null)
+            return;
 
         // Notify the repo members that analysis has started so they know to check back.
         String subject = "Analysis started — PR #" + pr.getPrNumber() + ": " + pr.getTitle();
@@ -121,10 +131,12 @@ public class NotificationEventListener {
     @EventListener
     public void onPRCommentAdded(PRCommentAddedEvent event) {
         List<UUID> mentions = event.getMentions();
-        if (mentions == null || mentions.isEmpty()) return;
+        if (mentions == null || mentions.isEmpty())
+            return;
 
         PullRequest pr = findPR(event.getPrId());
-        if (pr == null) return;
+        if (pr == null)
+            return;
 
         Optional<PRComment> commentOpt = prCommentRepository.findById(event.getCommentId());
         String commentPreview = commentOpt
@@ -141,7 +153,8 @@ public class NotificationEventListener {
         // Only notify the mentioned users — not the whole project audience
         for (UUID mentionedUserId : mentions) {
             // Skip notifying the author about their own mention
-            if (mentionedUserId.equals(event.getAuthorId())) continue;
+            if (mentionedUserId.equals(event.getAuthorId()))
+                continue;
             notificationService.sendNotification(mentionedUserId, NotificationCategory.GENERAL, subject, body);
         }
     }
@@ -149,7 +162,8 @@ public class NotificationEventListener {
     // ── private helpers ───────────────────────────────────────────────────────
 
     /**
-     * Returns the set of user IDs who are active members of any project that contains
+     * Returns the set of user IDs who are active members of any project that
+     * contains
      * the given repo, optionally excluding one actor (e.g. the approver/blocker who
      * already knows what they just did).
      */
@@ -181,7 +195,8 @@ public class NotificationEventListener {
     }
 
     private String truncate(String text, int maxLength) {
-        if (text == null) return "";
+        if (text == null)
+            return "";
         return text.length() <= maxLength ? text : text.substring(0, maxLength) + "…";
     }
 }
