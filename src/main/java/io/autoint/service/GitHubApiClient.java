@@ -121,6 +121,21 @@ public class GitHubApiClient {
                                 .uri("/repos/" + fullName + "/pulls?state=open&per_page=100")
                                 .header("Authorization", "Bearer " + accessToken)
                                 .retrieve()
+                                .onStatus(
+                                                status -> status.value() == 401 || status.value() == 403,
+                                                (request, response) -> {
+                                                        throw new UnauthorizedException(
+                                                                        "GitHub token cannot list pull requests for repository: "
+                                                                                        + fullName
+                                                                                        + ". For GitHub App installs, grant the app Pull requests read permission and update the installation.");
+                                                })
+                                .onStatus(
+                                                status -> status.value() == 404,
+                                                (request, response) -> {
+                                                        throw new NotFoundException(
+                                                                        "Repository not found on GitHub while listing pull requests: "
+                                                                                        + fullName);
+                                                })
                                 .body(new ParameterizedTypeReference<>() {
                                 });
                 return prs != null ? prs : List.of();

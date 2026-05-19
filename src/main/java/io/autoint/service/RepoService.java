@@ -297,8 +297,10 @@ public class RepoService {
             Repo existing = repoRepository.findByProjectIdAndFullName(project.getId(), ghRepo.fullName())
                     .orElseThrow();
             existing.setGithubInstallation(installation);
-            repoRepository.save(existing);
-            return toConnectResponse(existing);
+            Repo saved = repoRepository.save(existing);
+            syncOpenPullRequests(saved);
+            installGitHubWebhook(saved);
+            return toConnectResponse(saved);
         }
 
         String webhookSecret = UUID.randomUUID().toString();
