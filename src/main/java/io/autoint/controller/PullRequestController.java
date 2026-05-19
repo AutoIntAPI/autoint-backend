@@ -1,24 +1,8 @@
 package io.autoint.controller;
 
-import io.autoint.enums.ProjectRole;
-import io.autoint.model.dto.request.AddPRCommentRequest;
-import io.autoint.model.dto.request.AnalyzePRRequest;
-import io.autoint.model.dto.request.ApprovePRRequest;
-import io.autoint.model.dto.request.BlockPRRequest;
-import io.autoint.model.dto.request.PRListParams;
-import io.autoint.model.dto.response.AnalysisStatusResponse;
-import io.autoint.model.dto.response.AnalyzeQueuedResponse;
-import io.autoint.model.dto.response.MessageResponse;
-import io.autoint.model.dto.response.PRApprovalResponse;
-import io.autoint.model.dto.response.PRCommentResponse;
-import io.autoint.model.dto.response.PullRequestDetailResponse;
-import io.autoint.model.dto.response.PullRequestSummaryResponse;
-import io.autoint.security.context.AuthenticatedUserContextService;
-import io.autoint.security.context.AuthorizationService;
-import io.autoint.service.PullRequestService;
-import jakarta.validation.Valid;
 import java.util.List;
 import java.util.UUID;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -30,6 +14,25 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
+import io.autoint.enums.ProjectRole;
+import io.autoint.model.dto.request.AddPRCommentRequest;
+import io.autoint.model.dto.request.AnalyzePRRequest;
+import io.autoint.model.dto.request.ApprovePRRequest;
+import io.autoint.model.dto.request.BlockPRRequest;
+import io.autoint.model.dto.request.PRListParams;
+import io.autoint.model.dto.response.AnalysisStatusResponse;
+import io.autoint.model.dto.response.AnalyzeQueuedResponse;
+import io.autoint.model.dto.response.FixQueuedResponse;
+import io.autoint.model.dto.response.MessageResponse;
+import io.autoint.model.dto.response.PRApprovalResponse;
+import io.autoint.model.dto.response.PRCommentResponse;
+import io.autoint.model.dto.response.PullRequestDetailResponse;
+import io.autoint.model.dto.response.PullRequestSummaryResponse;
+import io.autoint.security.context.AuthenticatedUserContextService;
+import io.autoint.security.context.AuthorizationService;
+import io.autoint.service.PullRequestService;
+import jakarta.validation.Valid;
+
 @RestController
 @Validated
 public class PullRequestController {
@@ -39,8 +42,8 @@ public class PullRequestController {
     private final AuthorizationService authorizationService;
 
     public PullRequestController(PullRequestService pullRequestService,
-                                 AuthenticatedUserContextService authenticatedUserContextService,
-                                 AuthorizationService authorizationService) {
+            AuthenticatedUserContextService authenticatedUserContextService,
+            AuthorizationService authorizationService) {
         this.pullRequestService = pullRequestService;
         this.authenticatedUserContextService = authenticatedUserContextService;
         this.authorizationService = authorizationService;
@@ -54,7 +57,7 @@ public class PullRequestController {
             @Valid @ModelAttribute PRListParams params) {
         UUID userId = authenticatedUserContextService.getCurrentUserId();
         authorizationService.requireRole(userId, projectId,
-            ProjectRole.OWNER, ProjectRole.ADMIN, ProjectRole.CONTRIBUTOR, ProjectRole.VIEWER);
+                ProjectRole.OWNER, ProjectRole.ADMIN, ProjectRole.CONTRIBUTOR, ProjectRole.VIEWER);
         return ResponseEntity.ok(pullRequestService.listPullRequests(repositoryId, userId, params));
     }
 
@@ -75,6 +78,14 @@ public class PullRequestController {
         authorizationService.requirePRWriteAccess(prId, userId);
         return ResponseEntity.status(HttpStatus.ACCEPTED)
                 .body(pullRequestService.analyzePullRequest(prId, userId, request));
+    }
+
+    @PostMapping("/pull-requests/{prId}/fix")
+    public ResponseEntity<FixQueuedResponse> fixPullRequest(@PathVariable UUID prId) {
+        UUID userId = authenticatedUserContextService.getCurrentUserId();
+        authorizationService.requirePRWriteAccess(prId, userId);
+        return ResponseEntity.status(HttpStatus.ACCEPTED)
+                .body(pullRequestService.fixPullRequest(prId, userId));
     }
 
     @PreAuthorize("isAuthenticated()")

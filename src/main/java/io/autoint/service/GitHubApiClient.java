@@ -115,12 +115,27 @@ public class GitHubApiClient {
          * Returns an empty list on any error so callers can treat PR sync as
          * best-effort.
          */
-        
+
         public List<Map<String, Object>> listOpenPullRequests(String fullName, String accessToken) {
                 List<Map<String, Object>> prs = restClient.get()
                                 .uri("/repos/" + fullName + "/pulls?state=open&per_page=100")
                                 .header("Authorization", "Bearer " + accessToken)
                                 .retrieve()
+                                .onStatus(
+                                                status -> status.value() == 401 || status.value() == 403,
+                                                (request, response) -> {
+                                                        throw new UnauthorizedException(
+                                                                        "GitHub token cannot list pull requests for repository: "
+                                                                                        + fullName
+                                                                                        + ". For GitHub App installs, grant the app Pull requests read permission and update the installation.");
+                                                })
+                                .onStatus(
+                                                status -> status.value() == 404,
+                                                (request, response) -> {
+                                                        throw new NotFoundException(
+                                                                        "Repository not found on GitHub while listing pull requests: "
+                                                                                        + fullName);
+                                                })
                                 .body(new ParameterizedTypeReference<>() {
                                 });
                 return prs != null ? prs : List.of();
@@ -131,7 +146,7 @@ public class GitHubApiClient {
          * GitHub paginates at 100; returns the first page (sufficient for typical
          * installs).
          */
-        
+
         public List<RepoInfo> listInstallationRepos(String installationToken) {
                 Map<String, Object> response = restClient.get()
                                 .uri("/installation/repositories?per_page=100")
@@ -157,7 +172,7 @@ public class GitHubApiClient {
         /**
          * Fetches account info (login, type) for a GitHub App installation.
          */
-        
+
         public InstallationInfo fetchInstallationInfo(Long installationId, String appJwt) {
                 Map<String, Object> body = restClient.get()
                                 .uri("/app/installations/" + installationId)
