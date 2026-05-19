@@ -78,6 +78,10 @@ public class ProjectService {
                 .name(req.getName().trim())
                 .description(trimToNull(req.getDescription()))
                 .isPublic(Boolean.TRUE.equals(req.getIsPublic()))
+                .analysisInstructions(trimToNull(req.getAnalysisInstructions()))
+                .preferredReviewStyle(trimToNull(req.getPreferredReviewStyle()))
+                .includeSecurityReview(req.getIncludeSecurityReview() == null
+                        || Boolean.TRUE.equals(req.getIncludeSecurityReview()))
                 .build();
 
         Project saved = projectRepository.save(project);
@@ -138,6 +142,15 @@ public class ProjectService {
         }
         if (req.getIsPublic() != null) {
             project.setPublic(req.getIsPublic());
+        }
+        if (req.getAnalysisInstructions() != null) {
+            project.setAnalysisInstructions(trimToNull(req.getAnalysisInstructions()));
+        }
+        if (req.getPreferredReviewStyle() != null) {
+            project.setPreferredReviewStyle(trimToNull(req.getPreferredReviewStyle()));
+        }
+        if (req.getIncludeSecurityReview() != null) {
+            project.setIncludeSecurityReview(req.getIncludeSecurityReview());
         }
 
         Project updated = projectRepository.save(project);
@@ -201,6 +214,9 @@ public class ProjectService {
                 .memberCount(rawMembers.size())
                 .repoCount(repoIds.size())
                 .repoIds(repoIds)
+                .analysisInstructions(project.getAnalysisInstructions())
+                .preferredReviewStyle(project.getPreferredReviewStyle())
+                .includeSecurityReview(project.isIncludeSecurityReview())
                 .createdAt(project.getCreatedAt())
                 .updatedAt(project.getUpdatedAt())
                 .build();
@@ -227,6 +243,9 @@ public class ProjectService {
                 .memberCount(rawMembers.size())
                 .repoCount(repoIds.size())
                 .repoIds(repoIds)
+                .analysisInstructions(project.getAnalysisInstructions())
+                .preferredReviewStyle(project.getPreferredReviewStyle())
+                .includeSecurityReview(project.isIncludeSecurityReview())
                 .createdAt(project.getCreatedAt())
                 .updatedAt(project.getUpdatedAt())
                 .build();

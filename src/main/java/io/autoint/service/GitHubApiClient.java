@@ -115,7 +115,7 @@ public class GitHubApiClient {
          * Returns an empty list on any error so callers can treat PR sync as
          * best-effort.
          */
-        
+
         public List<Map<String, Object>> listOpenPullRequests(String fullName, String accessToken) {
                 List<Map<String, Object>> prs = restClient.get()
                                 .uri("/repos/" + fullName + "/pulls?state=open&per_page=100")
@@ -131,7 +131,7 @@ public class GitHubApiClient {
          * GitHub paginates at 100; returns the first page (sufficient for typical
          * installs).
          */
-        
+
         public List<RepoInfo> listInstallationRepos(String installationToken) {
                 Map<String, Object> response = restClient.get()
                                 .uri("/installation/repositories?per_page=100")
@@ -157,7 +157,7 @@ public class GitHubApiClient {
         /**
          * Fetches account info (login, type) for a GitHub App installation.
          */
-        
+
         public InstallationInfo fetchInstallationInfo(Long installationId, String appJwt) {
                 Map<String, Object> body = restClient.get()
                                 .uri("/app/installations/" + installationId)

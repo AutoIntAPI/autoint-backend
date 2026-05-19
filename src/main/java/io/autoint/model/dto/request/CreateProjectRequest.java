@@ -33,4 +33,13 @@ public class CreateProjectRequest {
     @Builder.Default
     @JsonProperty("isPublic")
     private Boolean isPublic = Boolean.FALSE;
+
+    @Size(max = 5000)
+    private String analysisInstructions;
+
+    @Size(max = 100)
+    private String preferredReviewStyle;
+
+    @Builder.Default
+    private Boolean includeSecurityReview = Boolean.TRUE;
 }

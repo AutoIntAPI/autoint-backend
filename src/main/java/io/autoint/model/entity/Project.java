@@ -56,6 +56,16 @@ public class Project {
     @JsonProperty("isPublic")
     private boolean isPublic = false;
 
+    @Column(length = 5000)
+    private String analysisInstructions;
+
+    @Column(length = 100)
+    private String preferredReviewStyle;
+
+    @Builder.Default
+    @Column(nullable = false)
+    private boolean includeSecurityReview = true;
+
     @CreationTimestamp
     @Column(nullable = false, updatable = false)
     private Instant createdAt;
