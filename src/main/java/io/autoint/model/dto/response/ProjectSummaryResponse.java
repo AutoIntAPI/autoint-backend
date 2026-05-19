@@ -29,6 +29,9 @@ public class ProjectSummaryResponse {
     private int memberCount;
     private int repoCount;
     private List<UUID> repoIds;
+    private String analysisInstructions;
+    private String preferredReviewStyle;
+    private boolean includeSecurityReview;
     private Instant createdAt;
     private Instant updatedAt;
 }
