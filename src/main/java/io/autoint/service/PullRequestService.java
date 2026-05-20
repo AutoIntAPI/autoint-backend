@@ -71,7 +71,16 @@ public class PullRequestService {
     @Transactional(readOnly = true)
     public List<PullRequestSummaryResponse> listPullRequests(UUID repoId, UUID callerId, PRListParams params) {
         List<PullRequest> prs = pullRequestRepository.findByRepoId(repoId);
+        return filterAndMapPullRequests(prs, params);
+    }
 
+    @Transactional(readOnly = true)
+    public List<PullRequestSummaryResponse> listProjectPullRequests(UUID projectId, UUID callerId, PRListParams params) {
+        List<PullRequest> prs = pullRequestRepository.findByProjectId(projectId);
+        return filterAndMapPullRequests(prs, params);
+    }
+
+    private List<PullRequestSummaryResponse> filterAndMapPullRequests(List<PullRequest> prs, PRListParams params) {
         return prs.stream()
             .filter(pr -> params == null || params.getStatus() == null || pr.getStatus() == params.getStatus())
             .filter(pr -> params == null || params.getAnalysisStatus() == null || pr.getAnalysisStatus() == params.getAnalysisStatus())
@@ -278,6 +287,9 @@ public class PullRequestService {
 
         return PullRequestSummaryResponse.builder()
             .id(pr.getId())
+            .repositoryId(pr.getRepo().getId())
+            .repositoryName(pr.getRepo().getName())
+            .repositoryFullName(pr.getRepo().getFullName())
             .prNumber(pr.getPrNumber())
             .title(pr.getTitle())
             .author(pr.getAuthor())
