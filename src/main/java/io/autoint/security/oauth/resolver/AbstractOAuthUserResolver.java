@@ -7,6 +7,7 @@ import io.autoint.exception.ForbiddenException;
 import io.autoint.model.entity.User;
 import io.autoint.repository.UserRepository;
 import io.autoint.security.oauth.model.OAuthIdentity;
+import io.autoint.service.OrganizationService;
 import java.time.LocalDateTime;
 import java.util.Optional;
 import org.springframework.transaction.annotation.Transactional;
@@ -14,9 +15,11 @@ import org.springframework.transaction.annotation.Transactional;
 public abstract class AbstractOAuthUserResolver {
 
     protected final UserRepository userRepository;
+    private final OrganizationService organizationService;
 
-    protected AbstractOAuthUserResolver(UserRepository userRepository) {
+    protected AbstractOAuthUserResolver(UserRepository userRepository, OrganizationService organizationService) {
         this.userRepository = userRepository;
+        this.organizationService = organizationService;
     }
 
     @Transactional
@@ -28,7 +31,7 @@ public abstract class AbstractOAuthUserResolver {
             User user = byProviderId.get();
             requireActive(user);
             touchLogin(user);
-            return userRepository.save(user);
+            return saveAndEnsurePersonalOrganization(user);
         }
 
         validateVerifiedEmail(identity);
@@ -43,12 +46,12 @@ public abstract class AbstractOAuthUserResolver {
             enrichProfileIfMissing(user, identity);
             afterLinkExistingUser(user);
             touchLogin(user);
-            return userRepository.save(user);
+            return saveAndEnsurePersonalOrganization(user);
         }
 
         User newUser = buildNewUser(normalizedEmail, identity);
         touchLogin(newUser);
-        return userRepository.save(newUser);
+        return saveAndEnsurePersonalOrganization(newUser);
     }
 
     protected void validateProviderUserId(OAuthIdentity identity) {
@@ -105,5 +108,11 @@ public abstract class AbstractOAuthUserResolver {
 
     protected void afterLinkExistingUser(User user) {
         // default no-op
+    }
+
+    private User saveAndEnsurePersonalOrganization(User user) {
+        User saved = userRepository.save(user);
+        organizationService.ensurePersonalOrganization(saved);
+        return saved;
     }
 }
