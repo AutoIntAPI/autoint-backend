@@ -29,8 +29,8 @@ import io.autoint.model.entity.Project;
 import io.autoint.model.entity.ProjectMember;
 import io.autoint.model.entity.User;
 import io.autoint.repository.ProjectMemberRepository;
+import io.autoint.repository.ProjectRepoAttachmentRepository;
 import io.autoint.repository.ProjectRepository;
-import io.autoint.repository.RepoRepository;
 import io.autoint.security.context.AuthorizationService;
 import lombok.AllArgsConstructor;
 
@@ -44,7 +44,7 @@ public class ProjectService {
     private final UserService userService;
     private final ApplicationEventPublisher eventPublisher;
     private final AuthorizationService authorizationService;
-    private final RepoRepository repoRepository;
+    private final ProjectRepoAttachmentRepository projectRepoAttachmentRepository;
 
     @Transactional(readOnly = true)
     public List<ProjectSummaryResponse> listProjects(UUID organizationId, UUID callerId, ProjectListParams params) {
@@ -199,7 +199,7 @@ public class ProjectService {
         List<ProjectMemberSummaryResponse> members = rawMembers.stream()
                 .map(this::toMemberResponse)
                 .toList();
-        List<UUID> repoIds = repoRepository.findByProjectId(project.getId())
+        List<UUID> repoIds = projectRepoAttachmentRepository.findReposByProjectId(project.getId())
                 .stream()
                 .map(r -> r.getId())
                 .toList();
@@ -227,7 +227,7 @@ public class ProjectService {
         List<ProjectMemberSummaryResponse> members = rawMembers.stream()
                 .map(this::toMemberResponse)
                 .toList();
-        List<UUID> repoIds = repoRepository.findByProjectId(project.getId())
+        List<UUID> repoIds = projectRepoAttachmentRepository.findReposByProjectId(project.getId())
                 .stream()
                 .map(r -> r.getId())
                 .toList();

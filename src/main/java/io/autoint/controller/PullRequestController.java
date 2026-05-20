@@ -58,6 +58,7 @@ public class PullRequestController {
         UUID userId = authenticatedUserContextService.getCurrentUserId();
         authorizationService.requireRole(userId, projectId,
                 ProjectRole.OWNER, ProjectRole.ADMIN, ProjectRole.CONTRIBUTOR, ProjectRole.VIEWER);
+        authorizationService.requireRepoAttachedToProject(projectId, repositoryId);
         return ResponseEntity.ok(pullRequestService.listPullRequests(repositoryId, userId, params));
     }
 
