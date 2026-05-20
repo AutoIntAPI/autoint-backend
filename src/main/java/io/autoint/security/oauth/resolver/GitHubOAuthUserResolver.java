@@ -9,12 +9,13 @@ import io.autoint.enums.UserRoleName;
 import io.autoint.model.entity.User;
 import io.autoint.repository.UserRepository;
 import io.autoint.security.oauth.model.OAuthIdentity;
+import io.autoint.service.OrganizationService;
 
 @Service
 public class GitHubOAuthUserResolver extends AbstractOAuthUserResolver {
 
-    public GitHubOAuthUserResolver(UserRepository userRepository) {
-        super(userRepository);
+    public GitHubOAuthUserResolver(UserRepository userRepository, OrganizationService organizationService) {
+        super(userRepository, organizationService);
     }
 
     @Override

@@ -8,7 +8,9 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import io.autoint.constant.OrgConstants;
 import io.autoint.enums.OrganizationMemberRole;
+import io.autoint.enums.UserStatus;
 import io.autoint.event.OrganizationCreatedEvent;
 import io.autoint.event.OrganizationUpdatedEvent;
 import io.autoint.exception.BadRequestException;
@@ -80,6 +82,34 @@ public class OrganizationService {
         // ⚠️ REVIEW LATER: listeners are not implemented yet; event is published for future integrations.
         eventPublisher.publishEvent(new OrganizationCreatedEvent(savedOrg.getId(), savedOrg.getName(), userId));
         return toDetail(savedOrg);
+    }
+
+    @Transactional
+    public void ensurePersonalOrganization(User user) {
+        if (user == null
+                || user.getId() == null
+                || user.getStatus() != UserStatus.ACTIVE
+                || !user.isEmailVerified()) {
+            return;
+        }
+
+        if (!organizationMemberRepository.findAllByUserId(user.getId()).isEmpty()) {
+            return;
+        }
+
+        Organization organization = Organization.builder()
+                .name(buildPersonalOrganizationName(user))
+                .build();
+        Organization savedOrg = organizationRepository.save(organization);
+
+        OrganizationMember ownerMember = OrganizationMember.builder()
+                .organization(savedOrg)
+                .user(user)
+                .role(OrganizationMemberRole.OWNER)
+                .build();
+        organizationMemberRepository.save(ownerMember);
+
+        eventPublisher.publishEvent(new OrganizationCreatedEvent(savedOrg.getId(), savedOrg.getName(), user.getId()));
     }
 
     @Transactional(readOnly = true)
@@ -205,5 +235,27 @@ public class OrganizationService {
         }
         String trimmed = value.trim();
         return trimmed.isEmpty() ? null : trimmed;
+    }
+
+    private String buildPersonalOrganizationName(User user) {
+        String ownerName = trimToNull(user.getDisplayName());
+        if (ownerName == null && user.getEmail() != null) {
+            ownerName = user.getEmail().split("@", 2)[0];
+        }
+        if (ownerName == null) {
+            ownerName = "Personal";
+        }
+
+        ownerName = ownerName.replaceAll("\\p{Cntrl}", "").trim();
+        if (ownerName.isEmpty()) {
+            ownerName = "Personal";
+        }
+
+        String suffix = "'s Organization";
+        int maxOwnerLength = OrgConstants.MAX_NAME_LENGTH - suffix.length();
+        if (ownerName.length() > maxOwnerLength) {
+            ownerName = ownerName.substring(0, maxOwnerLength).trim();
+        }
+        return ownerName + suffix;
     }
 }
