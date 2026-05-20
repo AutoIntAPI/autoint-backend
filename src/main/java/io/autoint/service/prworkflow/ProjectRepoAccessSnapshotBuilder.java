@@ -5,7 +5,7 @@ import io.autoint.exception.BadRequestException;
 import io.autoint.model.dto.internal.ProjectRepoAccessSnapshot;
 import io.autoint.model.entity.PullRequest;
 import io.autoint.model.entity.Repo;
-import io.autoint.repository.RepoRepository;
+import io.autoint.repository.ProjectRepoAttachmentRepository;
 import java.util.ArrayList;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
@@ -16,12 +16,17 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class ProjectRepoAccessSnapshotBuilder {
 
-    private final RepoRepository repoRepository;
+    private final ProjectRepoAttachmentRepository projectRepoAttachmentRepository;
     private final GitHubRepoAccessTokenProvider repoAccessTokenProvider;
 
     @Transactional(readOnly = true)
     public List<ProjectRepoAccessSnapshot> buildForPullRequest(PullRequest pullRequest) {
-        List<Repo> repos = repoRepository.findByProjectId(pullRequest.getRepo().getProject().getId())
+        List<java.util.UUID> projectIds = projectRepoAttachmentRepository.findProjectIdsByRepoId(pullRequest.getRepo().getId());
+        if (projectIds.isEmpty()) {
+            throw new BadRequestException("Pull request repository is not attached to any project.");
+        }
+
+        List<Repo> repos = projectRepoAttachmentRepository.findReposByProjectId(projectIds.get(0))
                 .stream()
                 .filter(repo -> repo.getStatus() == RepoStatus.CONNECTED || repo.getStatus() == RepoStatus.SCANNING)
                 .toList();

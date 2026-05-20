@@ -1,6 +1,7 @@
 package io.autoint.controller;
 
 import io.autoint.model.dto.response.GitHubAppInstallResponse;
+import io.autoint.model.dto.response.GitHubAppInstallUrlResponse;
 import io.autoint.security.context.AuthenticatedUserContextService;
 import io.autoint.service.GitHubAppService;
 import io.autoint.service.GitHubAppService.InstallationContext;
@@ -31,12 +32,27 @@ public class GitHubAppController {
      */
     @GetMapping("/install")
     public ResponseEntity<Void> initiateInstall(@RequestParam UUID projectId) {
-        UUID userId = authenticatedUserContextService.getCurrentUserId();
-        String state = gitHubAppService.generateInstallationTokenString(userId, projectId);
-        String installUrl = gitHubAppService.buildInstallUrl(state);
+        String installUrl = buildInstallUrl(projectId);
         return ResponseEntity.status(302)
                 .location(URI.create(installUrl))
                 .build();
+    }
+
+    /**
+     * Authenticated API variant for SPAs. The frontend calls this with a bearer
+     * token, then redirects the browser directly to GitHub.
+     */
+    @GetMapping("/install-url")
+    public ResponseEntity<GitHubAppInstallUrlResponse> getInstallUrl(@RequestParam UUID projectId) {
+        return ResponseEntity.ok(GitHubAppInstallUrlResponse.builder()
+                .installUrl(buildInstallUrl(projectId))
+                .build());
+    }
+
+    private String buildInstallUrl(UUID projectId) {
+        UUID userId = authenticatedUserContextService.getCurrentUserId();
+        String state = gitHubAppService.generateInstallationTokenString(userId, projectId);
+        return gitHubAppService.buildInstallUrl(state);
     }
 
     /**

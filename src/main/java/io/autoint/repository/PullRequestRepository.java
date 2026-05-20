@@ -22,6 +22,6 @@ public interface PullRequestRepository extends JpaRepository<PullRequest, UUID> 
 
     boolean existsByRepoIdAndPrNumber(UUID repoId, int prNumber);
 
-    @Query("SELECT pr.repo.project.id FROM PullRequest pr WHERE pr.id = :prId")
-    java.util.Optional<UUID> findProjectIdByPrId(@Param("prId") UUID prId);
+    @Query("SELECT a.project.id FROM ProjectRepoAttachment a JOIN PullRequest pr ON pr.repo.id = a.repo.id WHERE pr.id = :prId")
+    List<UUID> findProjectIdsByPrId(@Param("prId") UUID prId);
 }
