@@ -4,6 +4,7 @@ import io.autoint.enums.UserRoleName;
 import io.autoint.model.entity.User;
 import io.autoint.repository.UserRepository;
 import io.autoint.security.oauth.model.OAuthIdentity;
+import io.autoint.service.OrganizationService;
 import java.util.Optional;
 import java.util.Set;
 import org.springframework.stereotype.Service;
@@ -11,8 +12,8 @@ import org.springframework.stereotype.Service;
 @Service
 public class GoogleOAuthUserResolver extends AbstractOAuthUserResolver {
 
-    public GoogleOAuthUserResolver(UserRepository userRepository) {
-        super(userRepository);
+    public GoogleOAuthUserResolver(UserRepository userRepository, OrganizationService organizationService) {
+        super(userRepository, organizationService);
     }
 
     @Override
