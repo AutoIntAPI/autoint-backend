@@ -1,8 +1,10 @@
 package io.autoint.service;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
+import java.net.URI;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
@@ -35,6 +37,7 @@ import io.autoint.model.entity.PullRequest;
 import io.autoint.model.entity.Repo;
 import io.autoint.repository.BreakingChangeRepository;
 import io.autoint.repository.GitHubInstallationRepository;
+import io.autoint.repository.ProjectRepoAttachmentRepository;
 import io.autoint.repository.ProjectRepository;
 import io.autoint.repository.PullRequestRepository;
 import io.autoint.repository.RepoRepository;
@@ -52,7 +55,10 @@ public class RepoService {
     private final PullRequestRepository pullRequestRepository;
     private final BreakingChangeRepository breakingChangeRepository;
     private final ProjectRepository projectRepository;
+    private final ProjectRepoAttachmentRepository projectRepoAttachmentRepository;
     private final GitHubInstallationRepository gitHubInstallationRepository;
+    private final ProjectRepoAttachmentService projectRepoAttachmentService;
+    private final RepoAttachabilityPolicy repoAttachabilityPolicy;
     private final ApplicationEventPublisher eventPublisher;
     private final GitHubApiClient gitHubApiClient;
     private final GitHubAppService gitHubAppService;
@@ -72,9 +78,19 @@ public class RepoService {
 
         Project project = findProject(projectId);
         UUID orgId = project.getOrganization().getId();
+        RepoProvider derivedProvider = inferProviderFromRepositoryUrl(req.getRepositoryUrl());
+        if (derivedProvider == null) {
+            throw new BadRequestException("Repository URL host must be github.com or gitlab.com.");
+        }
+        if (req.getProvider() != derivedProvider) {
+            throw new BadRequestException("Provider does not match repository URL host.");
+        }
+        if (derivedProvider != RepoProvider.GITHUB) {
+            throw new BadRequestException("Manual connection currently supports GitHub repositories only.");
+        }
         String normalizedFullName = extractFullName(req.getRepositoryUrl());
 
-        if (repoRepository.existsByProjectIdAndFullName(projectId, normalizedFullName)) {
+        if (projectRepoAttachmentRepository.existsByProjectIdAndRepoFullName(projectId, normalizedFullName)) {
             throw new ConflictException(
                     "A repository with this full name is already connected in this project: " + normalizedFullName);
         }
@@ -105,25 +121,41 @@ public class RepoService {
                 ? req.getDefaultBranch().trim()
                 : ghRepo.defaultBranch();
 
-        Repo repo = Repo.builder()
-                .project(project)
-                .name(ghRepo.name())
-                .fullName(normalizedFullName)
-                .repositoryUrl(ghRepo.htmlUrl())
-                .provider(req.getProvider())
-                // ⚠️ REVIEW LATER: encryption at rest for accessToken not yet decided — stored
-                // as plain string for now
-                .accessToken(req.getAccessToken())
-                .webhookSecret(webhookSecret)
-                .webhookUrl(webhookBaseUrl + webhookPath)
-                .webhookStatus(WebhookStatus.ACTIVE)
-                .status(autoAnalyze ? RepoStatus.SCANNING : RepoStatus.CONNECTED)
-                .autoAnalyze(autoAnalyze)
-                .defaultBranch(resolvedDefaultBranch)
-                .connectedBy(callerId)
-                .build();
+        Repo saved = repoRepository.findByProviderAndFullName(req.getProvider(), normalizedFullName)
+                .map(existing -> {
+                    existing.setName(ghRepo.name());
+                    existing.setRepositoryUrl(ghRepo.htmlUrl());
+                    existing.setAccessToken(req.getAccessToken());
+                    existing.setDefaultBranch(resolvedDefaultBranch);
+                    existing.setAutoAnalyze(autoAnalyze);
+                    if (existing.getWebhookSecret() == null || existing.getWebhookSecret().isBlank()) {
+                        existing.setWebhookSecret(webhookSecret);
+                    }
+                    if (existing.getWebhookUrl() == null || existing.getWebhookUrl().isBlank()) {
+                        existing.setWebhookUrl(webhookBaseUrl + webhookPath);
+                    }
+                    existing.setWebhookStatus(WebhookStatus.ACTIVE);
+                    existing.setStatus(autoAnalyze ? RepoStatus.SCANNING : RepoStatus.CONNECTED);
+                    return repoRepository.save(existing);
+                })
+                .orElseGet(() -> repoRepository.save(Repo.builder()
+                        .name(ghRepo.name())
+                        .fullName(normalizedFullName)
+                        .repositoryUrl(ghRepo.htmlUrl())
+                        .provider(req.getProvider())
+                        // ⚠️ REVIEW LATER: encryption at rest for accessToken not yet decided — stored
+                        // as plain string for now
+                        .accessToken(req.getAccessToken())
+                        .webhookSecret(webhookSecret)
+                        .webhookUrl(webhookBaseUrl + webhookPath)
+                        .webhookStatus(WebhookStatus.ACTIVE)
+                        .status(autoAnalyze ? RepoStatus.SCANNING : RepoStatus.CONNECTED)
+                        .autoAnalyze(autoAnalyze)
+                        .defaultBranch(resolvedDefaultBranch)
+                        .connectedBy(callerId)
+                        .build()));
 
-        Repo saved = repoRepository.save(repo);
+        projectRepoAttachmentService.attachCanonicalRepo(project, saved, callerId);
 
         syncOpenPullRequests(saved);
         installGitHubWebhook(saved);
@@ -144,6 +176,10 @@ public class RepoService {
     }
 
     public Boolean isValidRepoCredentials(ConnectRepoRequest req) {
+        RepoProvider derivedProvider = inferProviderFromRepositoryUrl(req.getRepositoryUrl());
+        if (derivedProvider == null || derivedProvider != req.getProvider() || derivedProvider != RepoProvider.GITHUB) {
+            return false;
+        }
         try {
             gitHubApiClient.fetchRepo(extractFullName(req.getRepositoryUrl()), req.getAccessToken());
         } catch (UnauthorizedException | NotFoundException e) {
@@ -163,7 +199,7 @@ public class RepoService {
                 ProjectRole.VIEWER);
 
         findProject(projectId);
-        return repoRepository.findByProjectId(projectId)
+        return projectRepoAttachmentRepository.findReposByProjectId(projectId)
                 .stream()
                 .map(this::toSummaryResponse)
                 .toList();
@@ -235,12 +271,9 @@ public class RepoService {
                 ProjectRole.OWNER,
                 ProjectRole.ADMIN);
 
-        Project project = findProject(projectId);
         Repo repo = findRepo(repoId);
         assertRepoLinkedToProject(repoId, projectId);
-        UUID orgId = project.getOrganization().getId();
-
-        repoRepository.delete(repo);
+        projectRepoAttachmentService.detachRepo(projectId, repo.getId());
     }
 
     // ── GitHub App installation (bulk connect) ────────────────────────────────
@@ -257,13 +290,12 @@ public class RepoService {
         GitHubApiClient.InstallationInfo info = gitHubApiClient.fetchInstallationInfo(installationId, appJwt);
 
         GitHubInstallation installation = gitHubInstallationRepository
-                .findByInstallationIdAndProjectId(installationId, projectId)
+                .findByInstallationId(installationId)
                 .orElseGet(() -> gitHubInstallationRepository.save(
                         GitHubInstallation.builder()
                                 .installationId(installationId)
                                 .accountLogin(info.accountLogin())
                                 .accountType(info.accountType())
-                                .project(project)
                                 .installedBy(callerId)
                                 .build()));
 
@@ -273,6 +305,7 @@ public class RepoService {
 
         List<ConnectRepoResponse> connected = grantedRepos.stream()
                 .map(ghRepo -> connectSingleRepoViaApp(ghRepo, project, installation, callerId, orgId))
+                .filter(java.util.Objects::nonNull)
                 .toList();
 
         return GitHubAppInstallResponse.builder()
@@ -293,8 +326,8 @@ public class RepoService {
             UUID orgId) {
 
         // Skip if already connected to this project
-        if (repoRepository.existsByProjectIdAndFullName(project.getId(), ghRepo.fullName())) {
-            Repo existing = repoRepository.findByProjectIdAndFullName(project.getId(), ghRepo.fullName())
+        if (projectRepoAttachmentRepository.existsByProjectIdAndRepoFullName(project.getId(), ghRepo.fullName())) {
+            Repo existing = projectRepoAttachmentRepository.findRepoByProjectIdAndFullName(project.getId(), ghRepo.fullName())
                     .orElseThrow();
             existing.setGithubInstallation(installation);
             Repo saved = repoRepository.save(existing);
@@ -305,22 +338,35 @@ public class RepoService {
 
         String webhookSecret = UUID.randomUUID().toString();
 
-        Repo repo = Repo.builder()
-                .project(project)
-                .name(ghRepo.name())
-                .fullName(ghRepo.fullName())
-                .repositoryUrl(ghRepo.htmlUrl())
-                .provider(RepoProvider.GITHUB)
-                .githubInstallation(installation)
-                .webhookSecret(webhookSecret)
-                .webhookUrl(webhookBaseUrl + RepoConstants.WEBHOOK_BASE_PATH_GITHUB)
-                .webhookStatus(WebhookStatus.ACTIVE)
-                .status(RepoStatus.CONNECTED)
-                .defaultBranch(ghRepo.defaultBranch() != null ? ghRepo.defaultBranch() : "main")
-                .connectedBy(callerId)
-                .build();
+        Repo saved = repoRepository.findByProviderAndFullName(RepoProvider.GITHUB, ghRepo.fullName())
+                .map(existing -> {
+                    existing.setName(ghRepo.name());
+                    existing.setRepositoryUrl(ghRepo.htmlUrl());
+                    existing.setGithubInstallation(installation);
+                    existing.setDefaultBranch(ghRepo.defaultBranch() != null ? ghRepo.defaultBranch() : "main");
+                    existing.setWebhookStatus(WebhookStatus.ACTIVE);
+                    existing.setStatus(RepoStatus.CONNECTED);
+                    return repoRepository.save(existing);
+                })
+                .orElseGet(() -> repoRepository.save(Repo.builder()
+                        .name(ghRepo.name())
+                        .fullName(ghRepo.fullName())
+                        .repositoryUrl(ghRepo.htmlUrl())
+                        .provider(RepoProvider.GITHUB)
+                        .githubInstallation(installation)
+                        .webhookSecret(webhookSecret)
+                        .webhookUrl(webhookBaseUrl + RepoConstants.WEBHOOK_BASE_PATH_GITHUB)
+                        .webhookStatus(WebhookStatus.ACTIVE)
+                        .status(RepoStatus.CONNECTED)
+                        .defaultBranch(ghRepo.defaultBranch() != null ? ghRepo.defaultBranch() : "main")
+                        .connectedBy(callerId)
+                        .build()));
 
-        Repo saved = repoRepository.save(repo);
+        if (!repoAttachabilityPolicy.isAttachableToProject(saved, project.getId(), callerId)) {
+            return null;
+        }
+
+        projectRepoAttachmentService.attachCanonicalRepo(project, saved, callerId);
 
         syncOpenPullRequests(saved);
         installGitHubWebhook(saved);
@@ -395,7 +441,7 @@ public class RepoService {
     // ── Private helpers ───────────────────────────────────────────────────────
 
     private void assertRepoLinkedToProject(UUID repoId, UUID projectId) {
-        if (!repoRepository.existsByIdAndProjectId(repoId, projectId)) {
+        if (!projectRepoAttachmentRepository.existsByProject_IdAndRepo_Id(projectId, repoId)) {
             throw new NotFoundException(
                     "Repository " + repoId + " is not linked to project " + projectId);
         }
@@ -471,7 +517,7 @@ public class RepoService {
                 .dependencyCount(0) // ⚠️ TODO LATER: dependency scanning not yet implemented
                 .apiEndpointCount(0) // ⚠️ TODO LATER: API endpoint scanning not yet implemented
                 .lastAnalyzedAt(repo.getLastAnalyzedAt())
-                .projectCount(projectRepository.findByRepos(repo).size())
+                .projectCount((int) projectRepoAttachmentRepository.countByRepoId(repo.getId()))
                 .createdAt(repo.getCreatedAt())
                 .updatedAt(repo.getUpdatedAt())
                 .settings(settings)
@@ -500,5 +546,28 @@ public class RepoService {
             return null;
         String trimmed = value.trim();
         return trimmed.isEmpty() ? null : trimmed;
+    }
+
+    private RepoProvider inferProviderFromRepositoryUrl(String repositoryUrl) {
+        if (repositoryUrl == null || repositoryUrl.isBlank()) {
+            return null;
+        }
+        try {
+            URI uri = URI.create(repositoryUrl.trim());
+            String host = uri.getHost();
+            if (host == null) {
+                return null;
+            }
+            host = host.toLowerCase(Locale.ROOT);
+            if (host.equals("github.com") || host.endsWith(".github.com")) {
+                return RepoProvider.GITHUB;
+            }
+            if (host.equals("gitlab.com") || host.endsWith(".gitlab.com")) {
+                return RepoProvider.GITLAB;
+            }
+            return null;
+        } catch (IllegalArgumentException ex) {
+            return null;
+        }
     }
 }

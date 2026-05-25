@@ -11,8 +11,8 @@ import io.autoint.model.entity.PullRequest;
 import io.autoint.model.entity.User;
 import io.autoint.repository.PRCommentRepository;
 import io.autoint.repository.ProjectMemberRepository;
+import io.autoint.repository.ProjectRepoAttachmentRepository;
 import io.autoint.repository.PullRequestRepository;
-import io.autoint.repository.RepoRepository;
 import io.autoint.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -59,7 +59,7 @@ public class NotificationEventListener {
     private final PullRequestRepository pullRequestRepository;
     private final PRCommentRepository prCommentRepository;
     private final ProjectMemberRepository projectMemberRepository;
-    private final RepoRepository repoRepository;
+    private final ProjectRepoAttachmentRepository projectRepoAttachmentRepository;
     private final UserRepository userRepository;
 
     // ── PR approved ───────────────────────────────────────────────────────────
@@ -168,12 +168,11 @@ public class NotificationEventListener {
      * already knows what they just did).
      */
     private Set<UUID> repoAudienceIds(UUID repoId, UUID excludeUserId) {
-        return repoRepository.findProjectIdById(repoId)
-                .map(projectId -> projectMemberRepository.findByProject_Id(projectId).stream()
-                        .map(m -> m.getUser().getId())
-                        .filter(uid -> excludeUserId == null || !uid.equals(excludeUserId))
-                        .collect(Collectors.toSet()))
-                .orElse(Set.of());
+        return projectRepoAttachmentRepository.findProjectIdsByRepoId(repoId).stream()
+                .flatMap(projectId -> projectMemberRepository.findByProject_Id(projectId).stream())
+                .map(m -> m.getUser().getId())
+                .filter(uid -> excludeUserId == null || !uid.equals(excludeUserId))
+                .collect(Collectors.toSet());
     }
 
     private PullRequest findPR(UUID prId) {

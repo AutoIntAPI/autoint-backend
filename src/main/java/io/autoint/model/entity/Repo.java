@@ -14,7 +14,6 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
-import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
@@ -66,7 +65,7 @@ public class Repo {
     @Column
     private String accessToken;
 
-    @ManyToOne(fetch = FetchType.LAZY)
+    @jakarta.persistence.ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "github_installation_id")
     private GitHubInstallation githubInstallation;
 
@@ -112,11 +111,11 @@ public class Repo {
     @Column(nullable = false)
     private Instant updatedAt;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "project_id", nullable = false)
-    private Project project ;
-
     @Builder.Default
     @OneToMany(mappedBy = "repo", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<PullRequest> pullRequests = new ArrayList<>();
+
+    @Builder.Default
+    @OneToMany(mappedBy = "repo", cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<ProjectRepoAttachment> projectAttachments = new ArrayList<>();
 }
