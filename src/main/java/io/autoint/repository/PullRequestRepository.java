@@ -17,11 +17,14 @@ public interface PullRequestRepository extends JpaRepository<PullRequest, UUID> 
 
     List<PullRequest> findByRepoIdAndAnalysisStatus(UUID repoId, AnalysisStatus status);
 
+    @Query("SELECT pr FROM PullRequest pr JOIN ProjectRepoAttachment a ON a.repo.id = pr.repo.id WHERE a.project.id = :projectId")
+    List<PullRequest> findByProjectId(@Param("projectId") UUID projectId);
+
     @Query("SELECT COUNT(pr) FROM PullRequest pr WHERE pr.repo.id = :repoId AND pr.analysisStatus = 'COMPLETED'")
     long countByRepoIdAndAnalysisStatusCompleted(@Param("repoId") UUID repoId);
 
     boolean existsByRepoIdAndPrNumber(UUID repoId, int prNumber);
 
-    @Query("SELECT pr.repo.project.id FROM PullRequest pr WHERE pr.id = :prId")
-    java.util.Optional<UUID> findProjectIdByPrId(@Param("prId") UUID prId);
+    @Query("SELECT a.project.id FROM ProjectRepoAttachment a JOIN PullRequest pr ON pr.repo.id = a.repo.id WHERE pr.id = :prId")
+    List<UUID> findProjectIdsByPrId(@Param("prId") UUID prId);
 }

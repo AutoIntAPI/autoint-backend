@@ -10,6 +10,9 @@ import lombok.Getter;
 public class PullRequestSummaryResponse {
 
     private UUID id;
+    private UUID repositoryId;
+    private String repositoryName;
+    private String repositoryFullName;
     private int prNumber;
     private String title;
     private String author;
