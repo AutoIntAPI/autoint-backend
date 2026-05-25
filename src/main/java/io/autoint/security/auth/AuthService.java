@@ -23,6 +23,7 @@ import io.autoint.model.dto.request.RegisterRequest;
 import io.autoint.model.entity.User;
 import io.autoint.repository.UserRepository;
 import io.autoint.security.jwt.JwtService;
+import io.autoint.service.OrganizationService;
 import io.autoint.service.UserService;
 import jakarta.transaction.Transactional;
 import jakarta.validation.Valid;
@@ -39,6 +40,7 @@ public class AuthService {
     private final JwtService jwtService;
     private final UserDetailsService userDetailsService;
     private final UserService userService;
+    private final OrganizationService organizationService;
 
     @Transactional
     public void registerUser(RegisterRequest registerRequest) {
@@ -78,7 +80,11 @@ public class AuthService {
 
         SecurityContextHolder.getContext().setAuthentication(authentication);
 
-        return jwtService.generateTokenPair(authentication);
+        TokenPair tokenPair = jwtService.generateTokenPair(authentication);
+        User user = userRepository.findByEmail(normalizedEmail)
+                .orElseThrow(() -> new NotFoundException("User not found: " + normalizedEmail));
+        organizationService.ensurePersonalOrganization(user);
+        return tokenPair;
     }
 
     @Transactional
@@ -98,10 +104,13 @@ public class AuthService {
 
         user.setEmailVerified(true);
         userRepository.save(user);
+        organizationService.ensurePersonalOrganization(user);
     }
 
-    public TokenPair refreshToken(@Valid RefreshTokenRequest request) {
-        String refreshToken = request.getRefreshToken();
+    public TokenPair refreshToken(String refreshToken) {
+        if (refreshToken == null || refreshToken.isBlank()) {
+            throw new IllegalArgumentException("Missing refresh token");
+        }
 
         if (!jwtService.isRefreshToken(refreshToken)) {
             throw new IllegalArgumentException("Invalid refresh token");
@@ -123,5 +132,9 @@ public class AuthService {
 
         String accessToken = jwtService.generateAccessToken(authentication);
         return new TokenPair(accessToken, refreshToken);
+    }
+
+    public TokenPair refreshToken(@Valid RefreshTokenRequest request) {
+        return refreshToken(request != null ? request.getRefreshToken() : null);
     }
 }

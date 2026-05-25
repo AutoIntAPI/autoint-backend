@@ -3,6 +3,8 @@ package io.autoint.controller;
 
 import java.util.UUID;
 
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -16,6 +18,7 @@ import io.autoint.model.dto.request.LoginRequest;
 import io.autoint.model.dto.request.RefreshTokenRequest;
 import io.autoint.model.dto.request.RegisterRequest;
 import io.autoint.security.auth.AuthService;
+import io.autoint.security.auth.RefreshTokenCookieService;
 import io.autoint.security.context.AuthenticatedUserContextService;
 import io.autoint.service.UserService;
 import jakarta.validation.Valid;
@@ -29,6 +32,7 @@ public class AuthController {
     private final AuthService authService;
     private final UserService userService;
     private final AuthenticatedUserContextService authenticatedUserContextService;
+    private final RefreshTokenCookieService refreshTokenCookieService;
 
     @PostMapping("/register")
     public ResponseEntity<?> registerUser(@Valid @RequestBody RegisterRequest request) {
@@ -38,15 +42,28 @@ public class AuthController {
     }
 
     @PostMapping("/login")
-    public ResponseEntity<?> login(@Valid @RequestBody LoginRequest loginRequest) {
+    public ResponseEntity<?> login(@Valid @RequestBody LoginRequest loginRequest, HttpServletResponse response) {
         TokenPair tokenPair = authService.login(loginRequest);
-        return ResponseEntity.ok(tokenPair);
+        refreshTokenCookieService.writeRefreshTokenCookie(response, tokenPair);
+        return ResponseEntity.ok(new TokenPair(tokenPair.getAccessToken(), null));
     }
 
     @PostMapping("/refresh-token")
-    public ResponseEntity<?> refreshToken(@Valid @RequestBody RefreshTokenRequest request) {
-        TokenPair tokenPair = authService.refreshToken(request);
-        return ResponseEntity.ok(tokenPair);
+    public ResponseEntity<?> refreshToken(
+            @RequestBody(required = false) RefreshTokenRequest request,
+            HttpServletRequest servletRequest,
+            HttpServletResponse response) {
+        String cookieToken = refreshTokenCookieService.extractRefreshToken(servletRequest);
+        String fallbackToken = request != null ? request.getRefreshToken() : null;
+        TokenPair tokenPair = authService.refreshToken(cookieToken != null ? cookieToken : fallbackToken);
+        refreshTokenCookieService.writeRefreshTokenCookie(response, tokenPair);
+        return ResponseEntity.ok(new TokenPair(tokenPair.getAccessToken(), null));
+    }
+
+    @PostMapping("/logout")
+    public ResponseEntity<?> logout(HttpServletResponse response) {
+        refreshTokenCookieService.clearRefreshTokenCookie(response);
+        return ResponseEntity.ok("Logged out");
     }
 
     @GetMapping("/verify-email")
