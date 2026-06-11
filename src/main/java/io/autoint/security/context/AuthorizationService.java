@@ -9,12 +9,12 @@ import io.autoint.enums.OrganizationMemberRole;
 import io.autoint.enums.ProjectRole;
 import io.autoint.enums.UserRoleName;
 import io.autoint.exception.ForbiddenException;
+import io.autoint.exception.NotFoundException;
 import io.autoint.model.entity.OrganizationMember;
 import io.autoint.model.entity.ProjectMember;
 import io.autoint.repository.OrganizationMemberRepository;
 import io.autoint.repository.ProjectMemberRepository;
-import io.autoint.repository.PullRequestRepository;
-import io.autoint.repository.RepoRepository;
+import io.autoint.repository.ProjectRepoAttachmentRepository;
 import io.autoint.repository.UserRepository;
 import lombok.AllArgsConstructor;
 
@@ -23,8 +23,7 @@ import lombok.AllArgsConstructor;
 public class AuthorizationService {
 
     private final ProjectMemberRepository projectMemberRepo;
-    private final RepoRepository repoRepo;
-    private final PullRequestRepository pullRequestRepo;
+    private final ProjectRepoAttachmentRepository projectRepoAttachmentRepository;
     private final UserRepository userRepo;
     private final OrganizationMemberRepository organizationMemberRepo;
 
@@ -132,10 +131,11 @@ public class AuthorizationService {
         if (isSystemAdmin(userId)) {
             return;
         }
-        UUID projectId = pullRequestRepo.findProjectIdByPrId(prId)
-            .orElseThrow(() -> new ForbiddenException("Pull request not found."));
-        requireRole(userId, projectId,
-            ProjectRole.OWNER, ProjectRole.ADMIN, ProjectRole.CONTRIBUTOR, ProjectRole.VIEWER);
+        if (hasAnyProjectRole(projectRepoAttachmentRepository.findProjectIdsByPullRequestId(prId), userId,
+                ProjectRole.OWNER, ProjectRole.ADMIN, ProjectRole.CONTRIBUTOR, ProjectRole.VIEWER)) {
+            return;
+        }
+        throw new ForbiddenException("You are not allowed to access this pull request.");
     }
 
     /**
@@ -147,10 +147,32 @@ public class AuthorizationService {
         if (isSystemAdmin(userId)) {
             return;
         }
-        UUID projectId = pullRequestRepo.findProjectIdByPrId(prId)
-            .orElseThrow(() -> new ForbiddenException("Pull request not found."));
-        requireRole(userId, projectId,
-            ProjectRole.OWNER, ProjectRole.ADMIN, ProjectRole.CONTRIBUTOR);
+        if (hasAnyProjectRole(projectRepoAttachmentRepository.findProjectIdsByPullRequestId(prId), userId,
+                ProjectRole.OWNER, ProjectRole.ADMIN, ProjectRole.CONTRIBUTOR)) {
+            return;
+        }
+        throw new ForbiddenException("You are not allowed to modify this pull request.");
+    }
+
+    public void requireRepoAttachedToProject(UUID projectId, UUID repoId) {
+        if (!projectRepoAttachmentRepository.existsByProject_IdAndRepo_Id(projectId, repoId)) {
+            throw new NotFoundException("Repository " + repoId + " is not linked to project " + projectId);
+        }
+    }
+
+    private boolean hasAnyProjectRole(Iterable<UUID> projectIds, UUID userId, ProjectRole... requiredRoles) {
+        for (UUID projectId : projectIds) {
+            var member = projectMemberRepo.findByProject_IdAndUser_Id(projectId, userId);
+            if (member.isPresent()) {
+                ProjectRole actualRole = member.get().getProjectRole();
+                for (ProjectRole required : requiredRoles) {
+                    if (actualRole == required) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
     }
 
 }

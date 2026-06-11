@@ -1,0 +1,9 @@
+package io.autoint.enums;
+
+public enum RepoAttachFailureReason {
+    ALREADY_ATTACHED,
+    REPO_NOT_FOUND,
+    REPO_NOT_GRANTED_BY_GITHUB_APP,
+    REPO_NOT_ATTACHABLE_BY_VISIBILITY_OR_OWNERSHIP,
+    INTERNAL_ERROR
+}
