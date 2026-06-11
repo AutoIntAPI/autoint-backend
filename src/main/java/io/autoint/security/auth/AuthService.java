@@ -56,16 +56,10 @@ public class AuthService {
                 .roles(Set.of(UserRoleName.USER))
                 .build();
 
-        String env = System.getenv("ENV");
-        if ("DEV".equalsIgnoreCase(env)) {
-            user.setEmailVerified(true);
-        }
 
         User saved = userRepository.save(user);
 
-        if (!saved.isEmailVerified()) {
-            userService.sendVerificationEmail(saved.getId());
-        }
+        userService.sendVerificationEmail(saved.getId());
     }
 
     public TokenPair login(LoginRequest loginRequest) {
