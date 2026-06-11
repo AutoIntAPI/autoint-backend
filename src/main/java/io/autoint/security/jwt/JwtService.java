@@ -195,7 +195,7 @@ public class JwtService {
                     .parseSignedClaims(token)
                     .getPayload();
         } catch (JwtException | IllegalArgumentException e) {
-            log.debug("Invalid JWT token", e);
+            log.debug("Invalid JWT token: {}", e.getMessage());
             return null;
         }
     }
