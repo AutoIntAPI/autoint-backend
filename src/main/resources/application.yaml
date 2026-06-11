@@ -1,90 +1,78 @@
 spring:
-  application:
-    name: autoint
-  datasource:
-    url: ${DB_URL}
-    username: ${DB_USERNAME}
-    password: ${DB_PASSWORD}
-    driver-class-name: org.postgresql.Driver
-  jpa:
-    hibernate:
-      ddl-auto: create
-    show-sql: false
-#  mail:
-#    host: ${MAIL_HOST:localhost}
-#    port: ${MAIL_PORT:1025}
-#    username: ${MAIL_USERNAME:demo}
-#    password: ${MAIL_PASSWORD:demo}
-#    properties:
-#      mail:
-#        smtp:
-#          auth: ${MAIL_SMTP_AUTH:false}
-#          starttls:
-#            enable: ${MAIL_SMTP_STARTTLS_ENABLE:false}
-  mail:
-    host: smtp.gmail.com
-    port: 587
-    username: youssefabdulmoneim@gmail.com
-    password: xaigwhyotrzfohmg
-    properties:
-      mail:
-        smtp:
-          auth: true
-          starttls:
-            enable: true
-  servlet:
-    multipart:
-      max-file-size: 5MB
-      max-request-size: 5MB
+    config:
+        import: optional:file:./.env[.properties]
+    application:
+        name: ${SPRING_APPLICATION_NAME}
+    datasource:
+        url: ${DB_URL}
+        username: ${DB_USERNAME}
+        password: ${DB_PASSWORD}
+        driver-class-name: ${DB_DRIVER_CLASS_NAME}
+    jpa:
+        hibernate:
+            ddl-auto: ${SPRING_JPA_HIBERNATE_DDL_AUTO}
+        show-sql: ${SPRING_JPA_SHOW_SQL}
+    mail:
+        host: ${MAIL_HOST}
+        port: ${MAIL_PORT}
+        username: ${MAIL_USERNAME}
+        password: ${MAIL_PASSWORD}
+        properties:
+            mail:
+                smtp:
+                    auth: ${MAIL_SMTP_AUTH}
+                    starttls:
+                        enable: ${MAIL_SMTP_STARTTLS_ENABLE}
+    servlet:
+        multipart:
+            max-file-size: ${SPRING_SERVLET_MULTIPART_MAX_FILE_SIZE}
+            max-request-size: ${SPRING_SERVLET_MULTIPART_MAX_REQUEST_SIZE}
 
 autoint:
-  invitation:
-    expiry-days: 7
-    base-url: ${APP_BASE_URL:https://autoint.loca.lt}
-  email-verification:
-    token-expiration-hours: 24
-  avatar:
-    max-size-bytes: 5242880
-    # ⚠️ REVIEW LATER: add storage config here once strategy is decided
-  webhook:
-    base-url: ${APP_BASE_URL:https://autoint.loca.lt}
-  internal-service:
-    base-url: ${INTERNAL_PR_SERVICE_BASE_URL:http://localhost:8081}
-    act-path: ${INTERNAL_PR_SERVICE_ACT_PATH:/pull-requests/{prId}/act}
-    connect-timeout: ${INTERNAL_PR_SERVICE_CONNECT_TIMEOUT:5s}
-    read-timeout: ${INTERNAL_PR_SERVICE_READ_TIMEOUT:15s}
-  google:
-    client-id: ${GOOGLE_OAUTH_CLIENT_ID}
-    client-secret: ${GOOGLE_OAUTH_CLIENT_SECRET}
-    redirect-uri: ${GOOGLE_OAUTH_REDIRECT_URI:http://localhost:5173/oauth/google/callback}
+    invitation:
+        expiry-days: ${AUTOINT_INVITATION_EXPIRY_DAYS}
+        base-url: ${APP_BASE_URL}
+    email-verification:
+        token-expiration-hours: ${AUTOINT_EMAIL_VERIFICATION_TOKEN_EXPIRATION_HOURS}
+    avatar:
+        max-size-bytes: ${AUTOINT_AVATAR_MAX_SIZE_BYTES}
+    webhook:
+        base-url: ${APP_BASE_URL}
+    internal-service:
+        base-url: ${INTERNAL_PR_SERVICE_BASE_URL}
+        act-path: ${INTERNAL_PR_SERVICE_ACT_PATH}
+        connect-timeout: ${INTERNAL_PR_SERVICE_CONNECT_TIMEOUT:5s}
+        read-timeout: ${INTERNAL_PR_SERVICE_READ_TIMEOUT:15s}
+    google:
+        client-id: ${GOOGLE_OAUTH_CLIENT_ID}
+        client-secret: ${GOOGLE_OAUTH_CLIENT_SECRET}
+        redirect-uri: ${GOOGLE_OAUTH_REDIRECT_URI}
 
-  github:
-    app-id: ${GITHUB_APP_ID}
-    app-slug: ${GITHUB_APP_SLUG}
-    private-key: file:${GITHUB_PRIVATE_KEY_PATH:./gpautoint-pkcs8.pem}
-    webhook-secret: ${GITHUB_WEBHOOK_SECRET}
+    github:
+        app-id: ${GITHUB_APP_ID}
+        app-slug: ${GITHUB_APP_SLUG}
+        private-key: file:${GITHUB_PRIVATE_KEY_PATH}
+        webhook-secret: ${GITHUB_WEBHOOK_SECRET}
 
-  github-oauth:
-    client-id: ${GITHUB_APP_CLIENT_ID}
-    client-secret: ${GITHUB_APP_CLIENT_SECRET}
-    redirect-uri: ${GITHUB_OAUTH_REDIRECT_URI:http://localhost:5173/oauth/github/callback}
+    github-oauth:
+        client-id: ${GITHUB_APP_CLIENT_ID}
+        client-secret: ${GITHUB_APP_CLIENT_SECRET}
+        redirect-uri: ${GITHUB_OAUTH_REDIRECT_URI}
 
-  jwt:
-    secret: ZCDDa/o3qyLL7jS6n1+UpKIaWqihZulfPhbuB+vy07c=
-    # expired after 24 hour
-    expiration: 86400
-    # rember for 2 weeks
-    refresh-expiration: 604800
+    jwt:
+        secret: ${AUTOINT_JWT_SECRET}
+        expiration: ${AUTOINT_JWT_EXPIRATION}
+        refresh-expiration: ${AUTOINT_JWT_REFRESH_EXPIRATION}
 
 springdoc:
-  api-docs:
-    path: /api-docs        # raw OpenAPI JSON → import this into Postman
-  swagger-ui:
-    path: /swagger-ui.html # interactive browser UI
-    tags-sorter: alpha
-    operations-sorter: alpha
-  show-actuator: false
+    api-docs:
+        path: ${SPRINGDOC_API_DOCS_PATH}
+    swagger-ui:
+        path: ${SPRINGDOC_SWAGGER_UI_PATH}
+        tags-sorter: ${SPRINGDOC_SWAGGER_UI_TAGS_SORTER}
+        operations-sorter: ${SPRINGDOC_SWAGGER_UI_OPERATIONS_SORTER}
+    show-actuator: ${SPRINGDOC_SHOW_ACTUATOR}
 
 logging:
-  level:
-    io.autoint: DEBUG
+    level:
+        io.autoint: ${LOGGING_LEVEL_IO_AUTOINT}
