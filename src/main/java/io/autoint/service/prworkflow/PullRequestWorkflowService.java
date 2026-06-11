@@ -6,6 +6,10 @@ import io.autoint.model.dto.internal.InternalPullRequestWorkflowRequest;
 import io.autoint.model.dto.internal.ProjectRepoAccessSnapshot;
 import io.autoint.model.entity.Project;
 import io.autoint.model.entity.PullRequest;
+import io.autoint.exception.BadRequestException;
+import io.autoint.exception.NotFoundException;
+import io.autoint.repository.ProjectRepoAttachmentRepository;
+import io.autoint.repository.ProjectRepository;
 import lombok.RequiredArgsConstructor;
 
 import java.util.List;
@@ -19,13 +23,20 @@ public class PullRequestWorkflowService {
 
     private final ProjectRepoAccessSnapshotBuilder snapshotBuilder;
     private final RestInternalPullRequestServiceClient internalPullRequestServiceClient;
+    private final ProjectRepoAttachmentRepository projectRepoAttachmentRepository;
+    private final ProjectRepository projectRepository;
 
     public void dispatch(PullRequest pullRequest,
             UUID callerId,
             UUID requestId,
             PullRequestWorkflowAction action) {
         List<ProjectRepoAccessSnapshot> repoSnapshots = snapshotBuilder.buildForPullRequest(pullRequest);
-        Project project = pullRequest.getRepo().getProject();
+        UUID projectId = projectRepoAttachmentRepository.findProjectIdsByRepoId(pullRequest.getRepo().getId())
+                .stream()
+                .findFirst()
+                .orElseThrow(() -> new BadRequestException("Pull request repository is not attached to any project."));
+        Project project = projectRepository.findById(projectId)
+                .orElseThrow(() -> new NotFoundException("Project not found: " + projectId));
         InternalPullRequestWorkflowRequest request = new InternalPullRequestWorkflowRequest(
                 action,
                 requestId,
