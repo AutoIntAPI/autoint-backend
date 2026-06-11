@@ -63,8 +63,15 @@ SPRINGDOC_SWAGGER_UI_TAGS_SORTER=alpha
 SPRINGDOC_SWAGGER_UI_OPERATIONS_SORTER=alpha
 SPRINGDOC_SHOW_ACTUATOR=false
 
-LOGGING_LEVEL_IO_AUTOINT=DEBUG
+DEBUG=false
+LOGGING_LEVEL_ROOT=INFO
+LOGGING_LEVEL_IO_AUTOINT=INFO
+LOGGING_LEVEL_TOMCAT_HTTP11=WARN
+LOGGING_LEVEL_WELCOME_PAGE=ERROR
+LOGGING_STACKTRACE_LINES=5
 ```
+
+`DEBUG=false` is intentional for production-like runs. Spring Boot treats a generic `DEBUG` environment variable with any non-false value as a request for framework debug logging.
 
 ### Provider dashboard settings
 
