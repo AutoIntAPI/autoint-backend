@@ -54,7 +54,7 @@ public class UserService {
                        AuthorizationService authorizationService,
                        PasswordEncoder passwordEncoder,
                        JwtService jwtService,
-                       @Value("${autoint.invitation.base-url:http://localhost:8080}") String baseUrl) {
+                       @Value("${autoint.invitation.base-url}") String baseUrl) {
         this.userRepository = userRepository;
         this.userPreferencesRepository = userPreferencesRepository;
         this.projectMemberRepository = projectMemberRepository;
@@ -63,6 +63,9 @@ public class UserService {
         this.authorizationService = authorizationService;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
+        if(!baseUrl.contains("8080")){
+            baseUrl = baseUrl+":8080";
+        }
         this.baseUrl = baseUrl;
     }
 
