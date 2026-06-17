@@ -1,29 +1,27 @@
-package io.autoint.service;
+package io.autoint.service.email;
 
-import io.autoint.enums.UserRoleName;
 import java.util.Set;
-import jakarta.mail.MessagingException;
-import jakarta.mail.internet.MimeMessage;
-import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.mail.MailException;
-import org.springframework.mail.SimpleMailMessage;
-import org.springframework.mail.javamail.JavaMailSender;
-import org.springframework.mail.javamail.MimeMessageHelper;
+
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
+
+import io.autoint.configuration.MailProperties;
+import io.autoint.enums.UserRoleName;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
 @Service
 @RequiredArgsConstructor
 @Slf4j
 public class EmailService {
 
-    private final JavaMailSender javaMailSender;
+    private final ResendEmailClient resendEmailClient;
+    private final MailProperties mailProperties;
 
     @Async
     public void sendInvitationEmail(String toEmail, String invitationLink, String customMessage) {
         String body = "You were invited to AutoInt. Use this link: " + invitationLink
-            + (customMessage == null || customMessage.isBlank() ? "" : "\n\nMessage: " + customMessage);
+                + (customMessage == null || customMessage.isBlank() ? "" : "\n\nMessage: " + customMessage);
         sendSimpleMessage(toEmail, "AutoInt Invitation", body);
     }
 
@@ -55,7 +53,8 @@ public class EmailService {
                   </a>
                   <p style="color:#999;font-size:12px;margin-top:24px">If you didn't request this, you can safely ignore this email.</p>
                 </div>
-                """.formatted(verificationLink);
+                """
+                .formatted(verificationLink);
         sendHtmlMessage(toEmail, "Verify your AutoInt email", html);
     }
 
@@ -73,7 +72,8 @@ public class EmailService {
     // ── PR / notification emails ──────────────────────────────────────────────
 
     /**
-     * Generic notification email used by {@code NotificationService#sendNotification}.
+     * Generic notification email used by
+     * {@code NotificationService#sendNotification}.
      * The subject and body are composed by the event listener for each event type.
      */
     @Async
@@ -82,27 +82,42 @@ public class EmailService {
     }
 
     private void sendHtmlMessage(String toEmail, String subject, String html) {
-        try {
-            MimeMessage message = javaMailSender.createMimeMessage();
-            MimeMessageHelper helper = new MimeMessageHelper(message, "UTF-8");
-            helper.setTo(toEmail);
-            helper.setSubject(subject);
-            helper.setText(html, true);
-            javaMailSender.send(message);
-        } catch (MailException | MessagingException ex) {
-            log.warn("HTML email send failed to {} with subject {}", toEmail, subject, ex);
-        }
+        resendEmailClient.send(OutboundEmail.html(toEmail, buildFrom(), subject, html));
     }
 
     private void sendSimpleMessage(String toEmail, String subject, String text) {
-        try {
-            SimpleMailMessage message = new SimpleMailMessage();
-            message.setTo(toEmail);
-            message.setSubject(subject);
-            message.setText(text);
-            javaMailSender.send(message);
-        } catch (MailException ex) {
-            log.warn("Email send failed to {} with subject {}", toEmail, subject, ex);
+        sendHtmlMessage(toEmail, subject, toBasicHtml(subject, text));
+    }
+
+    private String buildFrom() {
+        String fromName = mailProperties.getFromName();
+        String fromEmail = mailProperties.getFromEmail();
+        if (fromName == null || fromName.isBlank()) {
+            return fromEmail;
         }
+        return fromName.trim() + " <" + fromEmail.trim() + ">";
+    }
+
+    private String toBasicHtml(String subject, String text) {
+        String safeSubject = escapeHtml(subject);
+        String safeText = escapeHtml(text).replace("\n", "<br/>");
+        return """
+                <div style="font-family:sans-serif;max-width:480px;margin:auto;padding:32px">
+                  <h2 style="margin-bottom:12px">%s</h2>
+                  <p style="color:#444;line-height:1.6;margin:0">%s</p>
+                </div>
+                """.formatted(safeSubject, safeText);
+    }
+
+    private String escapeHtml(String value) {
+        if (value == null) {
+            return "";
+        }
+        return value
+                .replace("&", "&amp;")
+                .replace("<", "&lt;")
+                .replace(">", "&gt;")
+                .replace("\"", "&quot;")
+                .replace("'", "&#39;");
     }
 }
