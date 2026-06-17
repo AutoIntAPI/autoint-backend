@@ -23,7 +23,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
-@RequestMapping("/organizations/{organizationId}/members")
+@RequestMapping("/api/organizations/{organizationId}/members")
 @Validated
 @AllArgsConstructor
 public class OrganizationMemberController {

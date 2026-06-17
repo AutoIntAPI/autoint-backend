@@ -23,7 +23,7 @@ import io.autoint.service.AvatarService;
 
 
 @RestController
-@RequestMapping("/users")
+@RequestMapping("/api/users")
 public class AvatarController {
 
     private final AvatarService avatarService;

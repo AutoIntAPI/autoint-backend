@@ -17,7 +17,7 @@ public class WebhookController {
         this.webhookService = webhookService;
     }
 
-    @PostMapping("/webhooks/github")
+    @PostMapping("/api/webhooks/github")
     public ResponseEntity<MessageResponse> handleGitHubWebhook(
             @RequestHeader(value = "X-GitHub-Event", required = false) String eventType,
             @RequestHeader(value = "X-Hub-Signature-256", required = false) String signatureHeader,
@@ -26,7 +26,7 @@ public class WebhookController {
         return ResponseEntity.ok(MessageResponse.builder().message("GitHub webhook received.").build());
     }
 
-    @PostMapping("/webhooks/gitlab")
+    @PostMapping("/api/webhooks/gitlab")
     public ResponseEntity<MessageResponse> handleGitLabWebhook(
             @RequestHeader(value = "X-Gitlab-Event", required = false) String eventType,
             @RequestHeader(value = "X-Gitlab-Token", required = false) String tokenHeader,

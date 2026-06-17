@@ -5,7 +5,6 @@ import java.util.UUID;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
@@ -32,53 +31,45 @@ import io.autoint.security.context.AuthenticatedUserContextService;
 import io.autoint.security.context.AuthorizationService;
 import io.autoint.service.PullRequestService;
 import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
 
 @RestController
 @Validated
+@RequiredArgsConstructor
 public class PullRequestController {
 
     private final PullRequestService pullRequestService;
     private final AuthenticatedUserContextService authenticatedUserContextService;
     private final AuthorizationService authorizationService;
 
-    public PullRequestController(PullRequestService pullRequestService,
-            AuthenticatedUserContextService authenticatedUserContextService,
-            AuthorizationService authorizationService) {
-        this.pullRequestService = pullRequestService;
-        this.authenticatedUserContextService = authenticatedUserContextService;
-        this.authorizationService = authorizationService;
-    }
-
-    @GetMapping("/projects/{projectId}/pull-requests")
+    @GetMapping("/api/pull-requests")
     public ResponseEntity<List<PullRequestSummaryResponse>> listProjectPullRequests(
-            @PathVariable UUID projectId,
             @Valid @ModelAttribute PRListParams params) {
         UUID userId = authenticatedUserContextService.getCurrentUserId();
+        UUID projectId = params.getProjectId();
+
+        // require user to have access to project 
         authorizationService.requireRole(userId, projectId,
                 ProjectRole.OWNER, ProjectRole.ADMIN, ProjectRole.CONTRIBUTOR, ProjectRole.VIEWER);
+
+        // require repo exist in project if repositoryId is provided
+        if (params.getRepositoryId() != null) {
+            authorizationService.requireRepoAttachedToProject(projectId, params.getRepositoryId());
+        }
+
+        // build response using params and userId
+        // refactor to service layer to handle filtering, sorting, and pagination
         return ResponseEntity.ok(pullRequestService.listProjectPullRequests(projectId, userId, params));
     }
 
-    @GetMapping("/projects/{projectId}/repos/{repositoryId}/pull-requests")
-    public ResponseEntity<List<PullRequestSummaryResponse>> listPullRequests(
-            @PathVariable UUID projectId,
-            @PathVariable UUID repositoryId,
-            @Valid @ModelAttribute PRListParams params) {
-        UUID userId = authenticatedUserContextService.getCurrentUserId();
-        authorizationService.requireRole(userId, projectId,
-                ProjectRole.OWNER, ProjectRole.ADMIN, ProjectRole.CONTRIBUTOR, ProjectRole.VIEWER);
-        authorizationService.requireRepoAttachedToProject(projectId, repositoryId);
-        return ResponseEntity.ok(pullRequestService.listPullRequests(repositoryId, userId, params));
-    }
-
-    @GetMapping("/pull-requests/{prId}")
+    @GetMapping("/api/pull-requests/{prId}")
     public ResponseEntity<PullRequestDetailResponse> getPullRequestById(@PathVariable UUID prId) {
         UUID userId = authenticatedUserContextService.getCurrentUserId();
         authorizationService.requirePRAccess(prId, userId);
         return ResponseEntity.ok(pullRequestService.getPullRequest(prId, userId));
     }
 
-    @PostMapping("/pull-requests/{prId}/analyze")
+    @PostMapping("/api/pull-requests/{prId}/analyze")
     public ResponseEntity<AnalyzeQueuedResponse> analyzePullRequest(
             @PathVariable UUID prId,
             @RequestBody(required = false) AnalyzePRRequest request) {
@@ -88,7 +79,7 @@ public class PullRequestController {
                 .body(pullRequestService.analyzePullRequest(prId, userId, request));
     }
 
-    @PostMapping("/pull-requests/{prId}/fix")
+    @PostMapping("/api/pull-requests/{prId}/fix")
     public ResponseEntity<FixQueuedResponse> fixPullRequest(@PathVariable UUID prId) {
         UUID userId = authenticatedUserContextService.getCurrentUserId();
         authorizationService.requirePRWriteAccess(prId, userId);
@@ -96,14 +87,14 @@ public class PullRequestController {
                 .body(pullRequestService.fixPullRequest(prId, userId));
     }
 
-    @GetMapping("/pull-requests/{prId}/analysis/status")
+    @GetMapping("/api/pull-requests/{prId}/analysis/status")
     public ResponseEntity<AnalysisStatusResponse> getAnalysisStatus(@PathVariable UUID prId) {
         UUID userId = authenticatedUserContextService.getCurrentUserId();
         authorizationService.requirePRAccess(prId, userId);
         return ResponseEntity.ok(pullRequestService.getAnalysisStatus(prId, userId));
     }
 
-    @PostMapping("/pull-requests/{prId}/approve")
+    @PostMapping("/api/pull-requests/{prId}/approve")
     public ResponseEntity<PRApprovalResponse> approvePullRequest(
             @PathVariable UUID prId,
             @Valid @RequestBody ApprovePRRequest request) {

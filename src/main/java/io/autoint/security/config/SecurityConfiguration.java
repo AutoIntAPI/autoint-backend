@@ -54,10 +54,10 @@ public class SecurityConfiguration {
                                         "/api/attachments/**"
                                 ).permitAll()
                                 .requestMatchers(HttpMethod.GET, "/api/auth/verify-email").permitAll()
-                                .requestMatchers(HttpMethod.POST, "/invitations/*/validate").permitAll()
-                                .requestMatchers(HttpMethod.POST, "/webhooks/github").permitAll()
-                                .requestMatchers(HttpMethod.POST, "/webhooks/gitlab").permitAll()
-                                .requestMatchers(HttpMethod.GET, "/github/app/callback").permitAll()
+                                .requestMatchers(HttpMethod.POST, "/api/invitations/*/validate").permitAll()
+                                .requestMatchers(HttpMethod.POST, "/api/webhooks/github").permitAll()
+                                .requestMatchers(HttpMethod.POST, "/api/webhooks/gitlab").permitAll()
+                                .requestMatchers(HttpMethod.GET, "/api/github/app/callback").permitAll()
                                 .anyRequest().authenticated())
                 .sessionManagement(
                         session -> session

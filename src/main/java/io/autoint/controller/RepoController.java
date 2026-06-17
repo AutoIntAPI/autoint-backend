@@ -42,7 +42,7 @@ public class RepoController {
     private final AuthenticatedUserContextService authenticatedUserContextService;
     private final AuthorizationService authorizationService;
 
-    @PostMapping("/projects/{projectId}/repos")
+    @PostMapping("/api/projects/{projectId}/repos")
     public ResponseEntity<ConnectRepoResponse> connectRepo(
             @PathVariable UUID projectId,
             @Valid @RequestBody ConnectRepoRequest request) {
@@ -51,13 +51,13 @@ public class RepoController {
                 .body(repoService.connectRepo(projectId, userId, request));
     }
 
-    @GetMapping("/projects/{projectId}/repos")
+    @GetMapping("/api/projects/{projectId}/repos")
     public ResponseEntity<List<RepoSummaryResponse>> listRepos(@PathVariable UUID projectId) {
         UUID userId = authenticatedUserContextService.getCurrentUserId();
         return ResponseEntity.ok(repoService.listRepos(projectId, userId));
     }
 
-    @GetMapping("/projects/{projectId}/repos/attachable")
+    @GetMapping("/api/projects/{projectId}/repos/attachable")
     public ResponseEntity<AttachableRepoPageResponse> listAttachableRepos(
             @PathVariable UUID projectId,
             @Valid @ModelAttribute AttachRepoListParams params) {
@@ -65,7 +65,7 @@ public class RepoController {
         return ResponseEntity.ok(projectRepoAttachmentService.listAttachable(projectId, userId, params));
     }
 
-    @PostMapping("/projects/{projectId}/repos/attach")
+    @PostMapping("/api/projects/{projectId}/repos/attach")
     public ResponseEntity<BatchAttachReposResponse> attachRepos(
             @PathVariable UUID projectId,
             @Valid @RequestBody BatchAttachReposRequest request) {
@@ -73,7 +73,7 @@ public class RepoController {
         return ResponseEntity.ok(projectRepoAttachmentService.attachRepos(projectId, userId, request));
     }
 
-    @GetMapping("/projects/{projectId}/repos/{repoId}")
+    @GetMapping("/api/projects/{projectId}/repos/{repoId}")
     public ResponseEntity<RepoDetailResponse> getRepo(
             @PathVariable UUID projectId,
             @PathVariable UUID repoId) {
@@ -81,7 +81,7 @@ public class RepoController {
         return ResponseEntity.ok(repoService.getRepo(repoId, projectId, userId));
     }
 
-    @PatchMapping("/projects/{projectId}/repos/{repoId}")
+    @PatchMapping("/api/projects/{projectId}/repos/{repoId}")
     public ResponseEntity<RepoDetailResponse> updateRepo(
             @PathVariable UUID projectId,
             @PathVariable UUID repoId,
@@ -90,7 +90,7 @@ public class RepoController {
         return ResponseEntity.ok(repoService.updateRepo(repoId, projectId, userId, request));
     }
 
-    @DeleteMapping("/projects/{projectId}/repos/{repoId}")
+    @DeleteMapping("/api/projects/{projectId}/repos/{repoId}")
     public ResponseEntity<Void> deleteRepo(
             @PathVariable UUID projectId,
             @PathVariable UUID repoId,
