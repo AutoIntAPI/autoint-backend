@@ -30,6 +30,7 @@ import io.autoint.repository.ProjectRepository;
 import io.autoint.repository.UserRepository;
 import io.autoint.security.context.AuthorizationService;
 import io.autoint.security.jwt.JwtService;
+import io.autoint.service.email.EmailService;
 
 @Service
 public class InvitationService {
