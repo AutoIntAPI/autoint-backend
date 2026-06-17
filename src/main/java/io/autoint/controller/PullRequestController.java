@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import io.autoint.enums.ProjectRole;
@@ -36,13 +37,14 @@ import lombok.RequiredArgsConstructor;
 @RestController
 @Validated
 @RequiredArgsConstructor
+@RequestMapping("/api/pull-requests")
 public class PullRequestController {
 
     private final PullRequestService pullRequestService;
     private final AuthenticatedUserContextService authenticatedUserContextService;
     private final AuthorizationService authorizationService;
 
-    @GetMapping("/api/pull-requests")
+    @GetMapping
     public ResponseEntity<List<PullRequestSummaryResponse>> listProjectPullRequests(
             @Valid @ModelAttribute PRListParams params) {
         UUID userId = authenticatedUserContextService.getCurrentUserId();
@@ -58,18 +60,17 @@ public class PullRequestController {
         }
 
         // build response using params and userId
-        // refactor to service layer to handle filtering, sorting, and pagination
-        return ResponseEntity.ok(pullRequestService.listProjectPullRequests(projectId, userId, params));
+        return ResponseEntity.ok(pullRequestService.listPullRequests(projectId, userId, params));
     }
 
-    @GetMapping("/api/pull-requests/{prId}")
+    @GetMapping("/{prId}")
     public ResponseEntity<PullRequestDetailResponse> getPullRequestById(@PathVariable UUID prId) {
         UUID userId = authenticatedUserContextService.getCurrentUserId();
         authorizationService.requirePRAccess(prId, userId);
         return ResponseEntity.ok(pullRequestService.getPullRequest(prId, userId));
     }
 
-    @PostMapping("/api/pull-requests/{prId}/analyze")
+    @PostMapping("/{prId}/analyze")
     public ResponseEntity<AnalyzeQueuedResponse> analyzePullRequest(
             @PathVariable UUID prId,
             @RequestBody(required = false) AnalyzePRRequest request) {
@@ -79,7 +80,7 @@ public class PullRequestController {
                 .body(pullRequestService.analyzePullRequest(prId, userId, request));
     }
 
-    @PostMapping("/api/pull-requests/{prId}/fix")
+    @PostMapping("/{prId}/fix")
     public ResponseEntity<FixQueuedResponse> fixPullRequest(@PathVariable UUID prId) {
         UUID userId = authenticatedUserContextService.getCurrentUserId();
         authorizationService.requirePRWriteAccess(prId, userId);
@@ -87,14 +88,14 @@ public class PullRequestController {
                 .body(pullRequestService.fixPullRequest(prId, userId));
     }
 
-    @GetMapping("/api/pull-requests/{prId}/analysis/status")
+    @GetMapping("/{prId}/analysis/status")
     public ResponseEntity<AnalysisStatusResponse> getAnalysisStatus(@PathVariable UUID prId) {
         UUID userId = authenticatedUserContextService.getCurrentUserId();
         authorizationService.requirePRAccess(prId, userId);
         return ResponseEntity.ok(pullRequestService.getAnalysisStatus(prId, userId));
     }
 
-    @PostMapping("/api/pull-requests/{prId}/approve")
+    @PostMapping("/{prId}/approve")
     public ResponseEntity<PRApprovalResponse> approvePullRequest(
             @PathVariable UUID prId,
             @Valid @RequestBody ApprovePRRequest request) {
@@ -103,7 +104,7 @@ public class PullRequestController {
         return ResponseEntity.ok(pullRequestService.approvePullRequest(prId, userId, request));
     }
 
-    @PostMapping("/pull-requests/{prId}/block")
+    @PostMapping("/{prId}/block")
     public ResponseEntity<MessageResponse> blockPullRequest(
             @PathVariable UUID prId,
             @Valid @RequestBody BlockPRRequest request) {
@@ -113,7 +114,7 @@ public class PullRequestController {
         return ResponseEntity.ok(MessageResponse.builder().message("Pull request blocked successfully.").build());
     }
 
-    @PostMapping("/pull-requests/{prId}/comments")
+    @PostMapping("/{prId}/comments")
     public ResponseEntity<PRCommentResponse> addPRComment(
             @PathVariable UUID prId,
             @Valid @RequestBody AddPRCommentRequest request) {
@@ -123,7 +124,7 @@ public class PullRequestController {
                 .body(pullRequestService.addComment(prId, userId, request));
     }
 
-    @GetMapping("/pull-requests/{prId}/comments")
+    @GetMapping("/{prId}/comments")
     public ResponseEntity<List<PRCommentResponse>> listPRComments(@PathVariable UUID prId) {
         UUID userId = authenticatedUserContextService.getCurrentUserId();
         authorizationService.requirePRAccess(prId, userId);
