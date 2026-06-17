@@ -1,8 +1,6 @@
 package io.autoint.model.dto.request;
 
 import io.autoint.enums.UserRoleName;
-import jakarta.validation.constraints.Email;
-
 import java.util.Set;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
