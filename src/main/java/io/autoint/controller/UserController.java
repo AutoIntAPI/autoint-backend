@@ -1,5 +1,3 @@
-// add authorization as pre-authorize for all controller or each endpoint
-
 package io.autoint.controller;
 
 import java.util.UUID;

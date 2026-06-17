@@ -1,14 +1,17 @@
 package io.autoint.controller;
 
-import io.autoint.model.dto.response.MessageResponse;
-import io.autoint.service.WebhookService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import io.autoint.model.dto.response.MessageResponse;
+import io.autoint.service.WebhookService;
+
 @RestController
+@RequestMapping("/api/webhooks")
 public class WebhookController {
 
     private final WebhookService webhookService;
@@ -17,7 +20,7 @@ public class WebhookController {
         this.webhookService = webhookService;
     }
 
-    @PostMapping("/api/webhooks/github")
+    @PostMapping("/github")
     public ResponseEntity<MessageResponse> handleGitHubWebhook(
             @RequestHeader(value = "X-GitHub-Event", required = false) String eventType,
             @RequestHeader(value = "X-Hub-Signature-256", required = false) String signatureHeader,
@@ -26,7 +29,7 @@ public class WebhookController {
         return ResponseEntity.ok(MessageResponse.builder().message("GitHub webhook received.").build());
     }
 
-    @PostMapping("/api/webhooks/gitlab")
+    @PostMapping("/gitlab")
     public ResponseEntity<MessageResponse> handleGitLabWebhook(
             @RequestHeader(value = "X-Gitlab-Event", required = false) String eventType,
             @RequestHeader(value = "X-Gitlab-Token", required = false) String tokenHeader,
