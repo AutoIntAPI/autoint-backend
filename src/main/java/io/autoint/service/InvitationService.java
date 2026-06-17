@@ -297,6 +297,6 @@ public class InvitationService {
     }
 
     private String buildInvitationLink(Invitation invitation) {
-        return invitationBaseUrl + "/invitations/" + invitation.getId() + "/validate?token=" + invitation.getToken();
+        return invitationBaseUrl + "/api/invitations/" + invitation.getId() + "/validate?token=" + invitation.getToken();
     }
 }

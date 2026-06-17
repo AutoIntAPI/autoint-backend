@@ -27,7 +27,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
-@RequestMapping("/projects/{projectId}/members")
+@RequestMapping("/api/projects/{projectId}/members")
 @Validated
 @AllArgsConstructor
 public class ProjectMemberController {
@@ -37,30 +37,30 @@ public class ProjectMemberController {
 
     @GetMapping
     public ResponseEntity<List<ProjectMemberSummaryResponse>> listProjectMembers(@PathVariable UUID projectId,
-                                                                                 @Valid @ModelAttribute ProjectMemberListParams params) {
+            @Valid @ModelAttribute ProjectMemberListParams params) {
         UUID userId = authenticatedUserContextService.getCurrentUserId();
         return ResponseEntity.ok(projectMemberService.listMembers(projectId, userId, params));
     }
 
     @PostMapping
     public ResponseEntity<ProjectMemberActionResponse> addProjectMember(@PathVariable UUID projectId,
-                                                                        @Valid @RequestBody AddProjectMemberRequest request) {
+            @Valid @RequestBody AddProjectMemberRequest request) {
         UUID userId = authenticatedUserContextService.getCurrentUserId();
         return ResponseEntity.status(HttpStatus.CREATED)
-            .body(projectMemberService.addMember(projectId, userId, request));
+                .body(projectMemberService.addMember(projectId, userId, request));
     }
 
     @PatchMapping("/{userId}")
     public ResponseEntity<ProjectMemberActionResponse> updateProjectMemberRole(@PathVariable UUID projectId,
-                                                                               @PathVariable UUID userId,
-                                                                               @Valid @RequestBody UpdateProjectMemberRoleRequest request) {
+            @PathVariable UUID userId,
+            @Valid @RequestBody UpdateProjectMemberRoleRequest request) {
         UUID callerId = authenticatedUserContextService.getCurrentUserId();
         return ResponseEntity.ok(projectMemberService.updateMemberRole(projectId, callerId, userId, request));
     }
 
     @DeleteMapping("/{userId}")
     public ResponseEntity<Void> removeProjectMember(@PathVariable UUID projectId,
-                                                    @PathVariable UUID userId) {
+            @PathVariable UUID userId) {
         UUID callerId = authenticatedUserContextService.getCurrentUserId();
         projectMemberService.removeMember(projectId, callerId, userId);
         return ResponseEntity.noContent().build();

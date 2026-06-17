@@ -1,13 +1,15 @@
 package io.autoint.repository;
 
-import io.autoint.enums.AnalysisStatus;
-import io.autoint.enums.PRStatus;
-import io.autoint.model.entity.PullRequest;
 import java.util.List;
 import java.util.UUID;
+
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
+
+import io.autoint.enums.AnalysisStatus;
+import io.autoint.enums.PRStatus;
+import io.autoint.model.entity.PullRequest;
 
 public interface PullRequestRepository extends JpaRepository<PullRequest, UUID> {
 
@@ -16,6 +18,17 @@ public interface PullRequestRepository extends JpaRepository<PullRequest, UUID> 
     List<PullRequest> findByRepoIdAndStatus(UUID repoId, PRStatus status);
 
     List<PullRequest> findByRepoIdAndAnalysisStatus(UUID repoId, AnalysisStatus status);
+
+    @Query("""
+            SELECT pr
+            FROM PullRequest pr
+            JOIN ProjectRepoAttachment a ON a.repo.id = pr.repo.id
+            WHERE a.project.id = :projectId
+              AND pr.repo.id = :repositoryId
+            """)
+    List<PullRequest> findByProjectIdAndRepositoryId(
+            @Param("projectId") UUID projectId,
+            @Param("repositoryId") UUID repositoryId);
 
     @Query("SELECT pr FROM PullRequest pr JOIN ProjectRepoAttachment a ON a.repo.id = pr.repo.id WHERE a.project.id = :projectId")
     List<PullRequest> findByProjectId(@Param("projectId") UUID projectId);
