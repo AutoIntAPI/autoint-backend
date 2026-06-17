@@ -56,29 +56,25 @@ public class RepoController {
     public ResponseEntity<List<RepoSummaryResponse>> listRepos(
             @RequestParam UUID projectId) {
         UUID userId = authenticatedUserContextService.getCurrentUserId();
-
-        return ResponseEntity.ok(
-                repoService.listRepos(projectId, userId));
+        return ResponseEntity.ok(repoService.listRepos(projectId, userId));
     }
 
-    @GetMapping("/api/repos/attachable")
+    @GetMapping("/attachable")
     public ResponseEntity<AttachableRepoPageResponse> listAttachableRepos(
             @Valid @ModelAttribute AttachRepoListParams params) {
         UUID userId = authenticatedUserContextService.getCurrentUserId();
         return ResponseEntity.ok(projectRepoAttachmentService.listAttachable(params.getProjectId(), userId, params));
     }
 
-    @PostMapping("/api/repos/attach")
+    @PostMapping("/attach")
     public ResponseEntity<BatchAttachReposResponse> attachRepos(
             @RequestParam UUID projectId,
             @Valid @RequestBody BatchAttachReposRequest request) {
         UUID userId = authenticatedUserContextService.getCurrentUserId();
-
-        return ResponseEntity.ok(
-                projectRepoAttachmentService.attachRepos(projectId, userId, request));
+        return ResponseEntity.ok(projectRepoAttachmentService.attachRepos(projectId, userId, request));
     }
 
-    @GetMapping("/api/repos/{repoId}")
+    @GetMapping("/{repoId}")
     public ResponseEntity<RepoDetailResponse> getRepo(
             @RequestParam UUID projectId,
             @PathVariable UUID repoId) {
@@ -86,7 +82,7 @@ public class RepoController {
         return ResponseEntity.ok(repoService.getRepo(repoId, projectId, userId));
     }
 
-    @PatchMapping("/api/repos/{repoId}")
+    @PatchMapping("/{repoId}")
     public ResponseEntity<RepoDetailResponse> updateRepo(
             @RequestParam UUID projectId,
             @PathVariable UUID repoId,
@@ -95,7 +91,7 @@ public class RepoController {
         return ResponseEntity.ok(repoService.updateRepo(repoId, projectId, userId, request));
     }
 
-    @DeleteMapping("/api/repos/{repoId}")
+    @DeleteMapping("/{repoId}")
     public ResponseEntity<Void> deleteRepo(
             @RequestParam UUID projectId,
             @PathVariable UUID repoId,
@@ -105,7 +101,7 @@ public class RepoController {
         return ResponseEntity.noContent().build();
     }
 
-    @GetMapping("/repos/test-credentials")
+    @GetMapping("/test-credentials")
     public ResponseEntity<Boolean> checkRepoCredentials(
             @Valid @RequestBody ConnectRepoRequest request) {
         return ResponseEntity.ok(repoService.isValidRepoCredentials(request));
