@@ -35,7 +35,10 @@ import io.autoint.security.context.AuthorizationService;
 import io.autoint.security.jwt.JwtService;
 import io.autoint.service.email.EmailService;
 
+import lombok.RequiredArgsConstructor;
+
 @Service
+@RequiredArgsConstructor
 public class UserService {
     private final UserRepository userRepository;
     private final UserPreferencesRepository userPreferencesRepository;
@@ -45,30 +48,8 @@ public class UserService {
     private final AuthorizationService authorizationService;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
-    private final String baseUrl;
-
-    public UserService(UserRepository userRepository,
-                       UserPreferencesRepository userPreferencesRepository,
-                       ProjectMemberRepository projectMemberRepository,
-                       EmailService emailService,
-                       SessionService sessionService,
-                       AuthorizationService authorizationService,
-                       PasswordEncoder passwordEncoder,
-                       JwtService jwtService,
-                       @Value("${autoint.invitation.base-url}") String baseUrl) {
-        this.userRepository = userRepository;
-        this.userPreferencesRepository = userPreferencesRepository;
-        this.projectMemberRepository = projectMemberRepository;
-        this.emailService = emailService;
-        this.sessionService = sessionService;
-        this.authorizationService = authorizationService;
-        this.passwordEncoder = passwordEncoder;
-        this.jwtService = jwtService;
-        if(!baseUrl.contains("8080")){
-            baseUrl = baseUrl+":8080";
-        }
-        this.baseUrl = baseUrl;
-    }
+    @Value("${autoint.invitation.base-url}")
+    private static String baseUrl;
 
     @Transactional(readOnly = true)
     public UserResponse getCurrentUser(UUID userId) {
