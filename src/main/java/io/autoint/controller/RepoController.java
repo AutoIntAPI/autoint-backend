@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -35,6 +36,7 @@ import lombok.AllArgsConstructor;
 @RestController
 @Validated
 @AllArgsConstructor
+@RequestMapping("/api/repos")
 public class RepoController {
 
     private final RepoService repoService;
@@ -42,57 +44,60 @@ public class RepoController {
     private final AuthenticatedUserContextService authenticatedUserContextService;
     private final AuthorizationService authorizationService;
 
-    @PostMapping("/api/projects/{projectId}/repos")
+    @PostMapping
     public ResponseEntity<ConnectRepoResponse> connectRepo(
-            @PathVariable UUID projectId,
             @Valid @RequestBody ConnectRepoRequest request) {
         UUID userId = authenticatedUserContextService.getCurrentUserId();
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(repoService.connectRepo(projectId, userId, request));
+                .body(repoService.connectRepo(request.getProjectId(), userId, request));
     }
 
-    @GetMapping("/api/projects/{projectId}/repos")
-    public ResponseEntity<List<RepoSummaryResponse>> listRepos(@PathVariable UUID projectId) {
+    @GetMapping
+    public ResponseEntity<List<RepoSummaryResponse>> listRepos(
+            @RequestParam UUID projectId) {
         UUID userId = authenticatedUserContextService.getCurrentUserId();
-        return ResponseEntity.ok(repoService.listRepos(projectId, userId));
+
+        return ResponseEntity.ok(
+                repoService.listRepos(projectId, userId));
     }
 
-    @GetMapping("/api/projects/{projectId}/repos/attachable")
+    @GetMapping("/api/repos/attachable")
     public ResponseEntity<AttachableRepoPageResponse> listAttachableRepos(
-            @PathVariable UUID projectId,
             @Valid @ModelAttribute AttachRepoListParams params) {
         UUID userId = authenticatedUserContextService.getCurrentUserId();
-        return ResponseEntity.ok(projectRepoAttachmentService.listAttachable(projectId, userId, params));
+        return ResponseEntity.ok(projectRepoAttachmentService.listAttachable(params.getProjectId(), userId, params));
     }
 
-    @PostMapping("/api/projects/{projectId}/repos/attach")
+    @PostMapping("/api/repos/attach")
     public ResponseEntity<BatchAttachReposResponse> attachRepos(
-            @PathVariable UUID projectId,
+            @RequestParam UUID projectId,
             @Valid @RequestBody BatchAttachReposRequest request) {
         UUID userId = authenticatedUserContextService.getCurrentUserId();
-        return ResponseEntity.ok(projectRepoAttachmentService.attachRepos(projectId, userId, request));
+
+        return ResponseEntity.ok(
+                projectRepoAttachmentService.attachRepos(projectId, userId, request));
     }
 
-    @GetMapping("/api/projects/{projectId}/repos/{repoId}")
+    @GetMapping("/api/repos/{repoId}")
     public ResponseEntity<RepoDetailResponse> getRepo(
-            @PathVariable UUID projectId,
+            @RequestParam UUID projectId,
             @PathVariable UUID repoId) {
         UUID userId = authenticatedUserContextService.getCurrentUserId();
         return ResponseEntity.ok(repoService.getRepo(repoId, projectId, userId));
     }
 
-    @PatchMapping("/api/projects/{projectId}/repos/{repoId}")
+    @PatchMapping("/api/repos/{repoId}")
     public ResponseEntity<RepoDetailResponse> updateRepo(
-            @PathVariable UUID projectId,
+            @RequestParam UUID projectId,
             @PathVariable UUID repoId,
             @Valid @RequestBody UpdateRepoRequest request) {
         UUID userId = authenticatedUserContextService.getCurrentUserId();
         return ResponseEntity.ok(repoService.updateRepo(repoId, projectId, userId, request));
     }
 
-    @DeleteMapping("/api/projects/{projectId}/repos/{repoId}")
+    @DeleteMapping("/api/repos/{repoId}")
     public ResponseEntity<Void> deleteRepo(
-            @PathVariable UUID projectId,
+            @RequestParam UUID projectId,
             @PathVariable UUID repoId,
             @RequestParam(required = false, defaultValue = "false") boolean deleteAnalysisHistory) {
         UUID userId = authenticatedUserContextService.getCurrentUserId();
