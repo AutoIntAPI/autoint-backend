@@ -13,6 +13,7 @@ import io.autoint.model.entity.User;
 import io.autoint.model.entity.UserPreferences;
 import io.autoint.repository.UserPreferencesRepository;
 import io.autoint.repository.UserRepository;
+import io.autoint.service.email.EmailService;
 import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Async;

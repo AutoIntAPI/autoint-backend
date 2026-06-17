@@ -12,23 +12,18 @@ spring:
         hibernate:
             ddl-auto: ${SPRING_JPA_HIBERNATE_DDL_AUTO}
         show-sql: ${SPRING_JPA_SHOW_SQL}
-    mail:
-        host: ${MAIL_HOST}
-        port: ${MAIL_PORT}
-        username: ${MAIL_USERNAME}
-        password: ${MAIL_PASSWORD}
-        properties:
-            mail:
-                smtp:
-                    auth: ${MAIL_SMTP_AUTH}
-                    starttls:
-                        enable: ${MAIL_SMTP_STARTTLS_ENABLE}
     servlet:
         multipart:
             max-file-size: ${SPRING_SERVLET_MULTIPART_MAX_FILE_SIZE}
             max-request-size: ${SPRING_SERVLET_MULTIPART_MAX_REQUEST_SIZE}
 
 autoint:
+    mail:
+        provider: ${AUTOINT_MAIL_PROVIDER:resend}
+        from-email: ${AUTOINT_MAIL_FROM_EMAIL}
+        from-name: ${AUTOINT_MAIL_FROM_NAME:AutoInt}
+        resend-base-url: ${AUTOINT_MAIL_RESEND_BASE_URL:https://api.resend.com}
+        resend-api-key: ${RESEND_API_KEY}
     invitation:
         expiry-days: ${AUTOINT_INVITATION_EXPIRY_DAYS}
         base-url: ${APP_BASE_URL}
