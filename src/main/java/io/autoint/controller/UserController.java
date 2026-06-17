@@ -1,5 +1,3 @@
-// add authorization as pre-authorize for all controller or each endpoint
-
 package io.autoint.controller;
 
 import java.util.UUID;
@@ -28,7 +26,7 @@ import jakarta.validation.Valid;
 import lombok.AllArgsConstructor;
 
 @RestController
-@RequestMapping("/users")
+@RequestMapping("/api/users")
 @Validated
 @AllArgsConstructor
 public class UserController {

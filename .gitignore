@@ -42,3 +42,4 @@ PROJECT_SUMMARY.md
 *.pem
 
 client_secret_*.json
+*.md

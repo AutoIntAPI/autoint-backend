@@ -1,13 +1,5 @@
 package io.autoint.controller;
 
-import io.autoint.model.dto.request.InviteUserRequest;
-import io.autoint.model.dto.response.AcceptInvitationResponse;
-import io.autoint.model.dto.response.InvitationDetailResponse;
-import io.autoint.model.dto.response.InvitationResponse;
-import io.autoint.security.context.AuthenticatedUserContextService;
-import io.autoint.service.InvitationService;
-import jakarta.validation.Valid;
-
 import java.util.List;
 import java.util.UUID;
 
@@ -19,11 +11,21 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import io.autoint.model.dto.request.InviteUserRequest;
+import io.autoint.model.dto.response.AcceptInvitationResponse;
+import io.autoint.model.dto.response.InvitationDetailResponse;
+import io.autoint.model.dto.response.InvitationResponse;
+import io.autoint.security.context.AuthenticatedUserContextService;
+import io.autoint.service.InvitationService;
+import jakarta.validation.Valid;
+
 @RestController
 @Validated
+@RequestMapping("/api/invitations")
 public class InvitationController {
 
     private final InvitationService invitationService;
@@ -36,7 +38,7 @@ public class InvitationController {
     }
 
     // Send an invitation to join a project
-    @PostMapping("/projects/{projectId}/invitations")
+    @PostMapping("/projects/{projectId}")
     public ResponseEntity<InvitationResponse> inviteUser(@PathVariable UUID projectId,
                                                          @Valid @RequestBody InviteUserRequest request) {
         UUID callerId = authenticatedUserContextService.getCurrentUserId();
@@ -45,21 +47,21 @@ public class InvitationController {
     }
 
     // List pending invitations for a project
-    @GetMapping("/projects/{projectId}/invitations")
+    @GetMapping("/projects/{projectId}")
     public ResponseEntity<List<InvitationResponse>> listPendingInvitations(@PathVariable UUID projectId) {
         UUID callerId = authenticatedUserContextService.getCurrentUserId();
         return ResponseEntity.ok(invitationService.listPendingInvitations(callerId, projectId));
     }
 
     // Get a specific invitation
-    @GetMapping("/invitations/{invitationId}")
+    @GetMapping("/{invitationId}")
     public ResponseEntity<InvitationDetailResponse> getInvitationById(@PathVariable UUID invitationId) {
         UUID callerId = authenticatedUserContextService.getCurrentUserId();
         return ResponseEntity.ok(invitationService.getInvitationById(callerId, invitationId));
     }
 
     // Revoke a pending invitation
-    @DeleteMapping("/invitations/{invitationId}")
+    @DeleteMapping("/{invitationId}")
     public ResponseEntity<Void> revokeInvitation(@PathVariable UUID invitationId) {
         UUID callerId = authenticatedUserContextService.getCurrentUserId();
         invitationService.revokeInvitation(callerId, invitationId);
@@ -67,7 +69,7 @@ public class InvitationController {
     }
 
     // Resend invitation email with a fresh token
-    @PostMapping("/invitations/{invitationId}/resend")
+    @PostMapping("/{invitationId}/resend")
     public ResponseEntity<InvitationResponse> resendInvitation(@PathVariable UUID invitationId) {
         UUID callerId = authenticatedUserContextService.getCurrentUserId();
         return ResponseEntity.ok(invitationService.resendInvitation(callerId, invitationId));
@@ -75,7 +77,7 @@ public class InvitationController {
 
     // Step 1 — Validate invitation token (public, no auth required)
     // Frontend uses the response to decide: redirect to /login or /register
-    @PostMapping("/invitations/{invitationId}/validate")
+    @PostMapping("/{invitationId}/validate")
     public ResponseEntity<InvitationDetailResponse> validateInvitation(@PathVariable UUID invitationId,
                                                                        @RequestParam String token) {
         return ResponseEntity.ok(invitationService.validateInvitation(invitationId, token));
@@ -83,7 +85,7 @@ public class InvitationController {
 
     // Step 2 — Apply invitation (authenticated)
     // Called after the user has logged in or registered
-    @PostMapping("/invitations/{invitationId}/apply")
+    @PostMapping("/{invitationId}/apply")
     public ResponseEntity<AcceptInvitationResponse> applyInvitation(@PathVariable UUID invitationId,
                                                                      @RequestParam String token) {
         UUID callerId = authenticatedUserContextService.getCurrentUserId();

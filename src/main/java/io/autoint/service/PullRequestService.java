@@ -69,17 +69,22 @@ public class PullRequestService {
     }
 
     @Transactional(readOnly = true)
-    public List<PullRequestSummaryResponse> listPullRequests(UUID repoId, UUID callerId, PRListParams params) {
-        List<PullRequest> prs = pullRequestRepository.findByRepoId(repoId);
+    public List<PullRequestSummaryResponse> listPullRequests(
+            UUID projectId,
+            UUID callerId,
+            PRListParams params) {
+        List<PullRequest> prs;
+
+        if (params.getRepositoryId() != null) {
+            prs = pullRequestRepository.findByProjectIdAndRepositoryId(
+                    projectId,
+                    params.getRepositoryId());
+        } else {
+            prs = pullRequestRepository.findByProjectId(projectId);
+        }
+
         return filterAndMapPullRequests(prs, params);
     }
-
-    @Transactional(readOnly = true)
-    public List<PullRequestSummaryResponse> listProjectPullRequests(UUID projectId, UUID callerId, PRListParams params) {
-        List<PullRequest> prs = pullRequestRepository.findByProjectId(projectId);
-        return filterAndMapPullRequests(prs, params);
-    }
-
     private List<PullRequestSummaryResponse> filterAndMapPullRequests(List<PullRequest> prs, PRListParams params) {
         return prs.stream()
             .filter(pr -> params == null || params.getStatus() == null || pr.getStatus() == params.getStatus())

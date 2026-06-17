@@ -1,10 +1,17 @@
 package io.autoint.model.dto.request;
 
+import java.util.UUID;
+
+import org.hibernate.validator.constraints.URL;
+
 import io.autoint.enums.RepoProvider;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
-import lombok.*;
-import org.hibernate.validator.constraints.URL;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
 
 @Getter
 @Setter
@@ -12,6 +19,9 @@ import org.hibernate.validator.constraints.URL;
 @NoArgsConstructor
 @AllArgsConstructor
 public class ConnectRepoRequest {
+
+    @NotNull(message = "projectId is required")
+    private UUID projectId;
 
     @NotNull(message = "provider is required")
     private RepoProvider provider;
