@@ -19,7 +19,16 @@ public interface PullRequestRepository extends JpaRepository<PullRequest, UUID> 
 
     List<PullRequest> findByRepoIdAndAnalysisStatus(UUID repoId, AnalysisStatus status);
 
-    List<PullRequest> findByProjectIdAndRepositoryId(UUID projectId, UUID repositoryId);
+    @Query("""
+            SELECT pr
+            FROM PullRequest pr
+            JOIN ProjectRepoAttachment a ON a.repo.id = pr.repo.id
+            WHERE a.project.id = :projectId
+              AND pr.repo.id = :repositoryId
+            """)
+    List<PullRequest> findByProjectIdAndRepositoryId(
+            @Param("projectId") UUID projectId,
+            @Param("repositoryId") UUID repositoryId);
 
     @Query("SELECT pr FROM PullRequest pr JOIN ProjectRepoAttachment a ON a.repo.id = pr.repo.id WHERE a.project.id = :projectId")
     List<PullRequest> findByProjectId(@Param("projectId") UUID projectId);
