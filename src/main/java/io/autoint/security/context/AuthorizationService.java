@@ -10,12 +10,12 @@ import io.autoint.enums.ProjectRole;
 import io.autoint.enums.UserRoleName;
 import io.autoint.exception.ForbiddenException;
 import io.autoint.exception.NotFoundException;
-import io.autoint.model.entity.OrganizationMember;
-import io.autoint.model.entity.ProjectMember;
-import io.autoint.repository.OrganizationMemberRepository;
-import io.autoint.repository.ProjectMemberRepository;
-import io.autoint.repository.ProjectRepoAttachmentRepository;
-import io.autoint.repository.UserRepository;
+import io.autoint.entity.OrganizationMember;
+import io.autoint.entity.ProjectMember;
+import io.autoint.repository.organization.OrganizationMemberRepository;
+import io.autoint.repository.project.ProjectMemberRepository;
+import io.autoint.repository.project.ProjectRepoAttachmentRepository;
+import io.autoint.repository.user.UserRepository;
 import lombok.AllArgsConstructor;
 
 @Service

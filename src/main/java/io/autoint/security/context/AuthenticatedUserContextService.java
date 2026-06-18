@@ -2,9 +2,9 @@ package io.autoint.security.context;
 
 import io.autoint.exception.ForbiddenException;
 import io.autoint.exception.NotFoundException;
-import io.autoint.model.entity.Organization;
-import io.autoint.model.entity.User;
-import io.autoint.repository.UserRepository;
+import io.autoint.entity.Organization;
+import io.autoint.entity.User;
+import io.autoint.repository.user.UserRepository;
 import java.util.UUID;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.core.Authentication;
