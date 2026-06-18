@@ -1,9 +1,11 @@
 package io.autoint.repository.pullrequest;
 
-import io.autoint.entity.BreakingChange;
 import java.util.List;
 import java.util.UUID;
+
 import org.springframework.data.jpa.repository.JpaRepository;
+
+import io.autoint.entity.BreakingChange;
 
 public interface BreakingChangeRepository extends JpaRepository<BreakingChange, UUID> {
 

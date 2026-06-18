@@ -1,10 +1,10 @@
 package io.autoint.service.repo;
 
+import java.net.URI;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
-import java.net.URI;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
@@ -12,6 +12,17 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import io.autoint.constant.RepoConstants;
+import io.autoint.dto.integration.GitHubAppInstallResponse;
+import io.autoint.dto.repo.ConnectRepoRequest;
+import io.autoint.dto.repo.ConnectRepoResponse;
+import io.autoint.dto.repo.RepoDetailResponse;
+import io.autoint.dto.repo.RepoSettingsResponse;
+import io.autoint.dto.repo.RepoSummaryResponse;
+import io.autoint.dto.repo.UpdateRepoRequest;
+import io.autoint.entity.GitHubInstallation;
+import io.autoint.entity.Project;
+import io.autoint.entity.PullRequest;
+import io.autoint.entity.Repo;
 import io.autoint.enums.ProjectRole;
 import io.autoint.enums.RepoProvider;
 import io.autoint.enums.RepoStatus;
@@ -24,22 +35,11 @@ import io.autoint.exception.BadRequestException;
 import io.autoint.exception.ConflictException;
 import io.autoint.exception.NotFoundException;
 import io.autoint.exception.UnauthorizedException;
-import io.autoint.dto.repo.ConnectRepoRequest;
-import io.autoint.dto.repo.UpdateRepoRequest;
-import io.autoint.dto.repo.ConnectRepoResponse;
-import io.autoint.dto.integration.GitHubAppInstallResponse;
-import io.autoint.dto.repo.RepoDetailResponse;
-import io.autoint.dto.repo.RepoSettingsResponse;
-import io.autoint.dto.repo.RepoSummaryResponse;
-import io.autoint.entity.GitHubInstallation;
-import io.autoint.entity.Project;
-import io.autoint.entity.PullRequest;
-import io.autoint.entity.Repo;
-import io.autoint.repository.pullrequest.BreakingChangeRepository;
-import io.autoint.repository.repo.GitHubInstallationRepository;
 import io.autoint.repository.project.ProjectRepoAttachmentRepository;
 import io.autoint.repository.project.ProjectRepository;
+import io.autoint.repository.pullrequest.BreakingChangeRepository;
 import io.autoint.repository.pullrequest.PullRequestRepository;
+import io.autoint.repository.repo.GitHubInstallationRepository;
 import io.autoint.repository.repo.RepoRepository;
 import io.autoint.security.context.AuthorizationService;
 import io.autoint.service.integration.GitHubApiClient;
@@ -65,7 +65,7 @@ public class RepoService {
     private final ApplicationEventPublisher eventPublisher;
     private final GitHubApiClient gitHubApiClient;
     private final GitHubAppService gitHubAppService;
-    @Value("${autoint.webhook.base-url:http://localhost:8080}")
+    @Value("${autoint.webhook.base-url}")
     private String webhookBaseUrl;
 
     // ── Public methods ────────────────────────────────────────────────────────
@@ -330,7 +330,8 @@ public class RepoService {
 
         // Skip if already connected to this project
         if (projectRepoAttachmentRepository.existsByProjectIdAndRepoFullName(project.getId(), ghRepo.fullName())) {
-            Repo existing = projectRepoAttachmentRepository.findRepoByProjectIdAndFullName(project.getId(), ghRepo.fullName())
+            Repo existing = projectRepoAttachmentRepository
+                    .findRepoByProjectIdAndFullName(project.getId(), ghRepo.fullName())
                     .orElseThrow();
             existing.setGithubInstallation(installation);
             Repo saved = repoRepository.save(existing);
@@ -406,7 +407,6 @@ public class RepoService {
         }
     }
 
-    
     private void syncOpenPullRequests(Repo repo) {
         try {
             List<Map<String, Object>> prs = gitHubApiClient.listOpenPullRequests(

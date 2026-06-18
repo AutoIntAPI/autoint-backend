@@ -40,7 +40,6 @@ public class GoogleOAuthClient implements OAuthClient {
         return new OAuthIdentity("google", googleId, email, emailVerified, name, picture);
     }
 
-    
     private String exchangeCodeForToken(String code) {
         try {
             Map<String, Object> tokenResponse = webClient.post()
@@ -63,7 +62,6 @@ public class GoogleOAuthClient implements OAuthClient {
         }
     }
 
-    
     private Map<String, Object> fetchUserInfo(String accessToken) {
         try {
             return webClient.get()

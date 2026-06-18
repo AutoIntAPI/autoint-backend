@@ -9,30 +9,32 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import io.autoint.constant.UserConstants;
-import io.autoint.enums.InvitationStatus;
-import io.autoint.enums.ProjectMemberStatus;
-import io.autoint.enums.ProjectRole;
-import io.autoint.exception.ForbiddenException;
-import io.autoint.exception.ConflictException;
-import io.autoint.exception.BadRequestException;
-import io.autoint.exception.NotFoundException;
-import io.autoint.dto.invitation.InviteUserRequest;
 import io.autoint.dto.invitation.AcceptInvitationResponse;
 import io.autoint.dto.invitation.InvitationDetailResponse;
 import io.autoint.dto.invitation.InvitationResponse;
+import io.autoint.dto.invitation.InviteUserRequest;
 import io.autoint.entity.Invitation;
 import io.autoint.entity.Project;
 import io.autoint.entity.ProjectMember;
 import io.autoint.entity.User;
+import io.autoint.enums.InvitationStatus;
+import io.autoint.enums.ProjectMemberStatus;
+import io.autoint.enums.ProjectRole;
+import io.autoint.exception.BadRequestException;
+import io.autoint.exception.ConflictException;
+import io.autoint.exception.ForbiddenException;
+import io.autoint.exception.NotFoundException;
 import io.autoint.repository.invitation.InvitationRepository;
 import io.autoint.repository.project.ProjectMemberRepository;
 import io.autoint.repository.project.ProjectRepository;
 import io.autoint.repository.user.UserRepository;
 import io.autoint.security.context.AuthorizationService;
 import io.autoint.security.jwt.JwtService;
-import io.autoint.service.integration.email.EmailService;
+import io.autoint.service.email.EmailService;
+import lombok.RequiredArgsConstructor;
 
 @Service
+@RequiredArgsConstructor
 public class InvitationService {
 
     private final InvitationRepository invitationRepository;
@@ -43,31 +45,13 @@ public class InvitationService {
     private final EmailService emailService;
     private final JwtService jwtService;
     private final AuthorizationService authorizationService;
-    private final String invitationBaseUrl;
 
-    public InvitationService(InvitationRepository invitationRepository,
-                             UserRepository userRepository,
-                             ProjectRepository projectRepository,
-                             ProjectMemberRepository projectMemberRepository,
-
-                             EmailService emailService,
-                             JwtService jwtService,
-                             AuthorizationService authorizationService,
-                             @Value("${autoint.invitation.base-url:http://localhost:8080}") String invitationBaseUrl) {
-        this.invitationRepository = invitationRepository;
-        this.userRepository = userRepository;
-        this.projectRepository = projectRepository;
-        this.projectMemberRepository = projectMemberRepository;
-
-        this.emailService = emailService;
-        this.jwtService = jwtService;
-        this.authorizationService = authorizationService;
-        this.invitationBaseUrl = invitationBaseUrl;
-    }
+    @Value("${autoint.invitation.base-url}")
+    private String invitationBaseUrl;
 
     @Transactional
     public InvitationResponse inviteUser(UUID callerId, UUID projectId, InviteUserRequest request) {
-        authorizationService.requireRole(callerId, projectId,  ProjectRole.ADMIN, ProjectRole.OWNER);
+        authorizationService.requireRole(callerId, projectId, ProjectRole.ADMIN, ProjectRole.OWNER);
 
         Project project = findProject(projectId);
         String normalizedEmail = request.getEmail().trim().toLowerCase();
@@ -79,7 +63,8 @@ public class InvitationService {
             }
         });
 
-        if (invitationRepository.existsByProjectIdAndEmailAndStatus(projectId, normalizedEmail, InvitationStatus.PENDING)) {
+        if (invitationRepository.existsByProjectIdAndEmailAndStatus(projectId, normalizedEmail,
+                InvitationStatus.PENDING)) {
             throw new ConflictException("A pending invitation already exists for this email on this project.");
         }
 
@@ -90,16 +75,16 @@ public class InvitationService {
         // Generate JWT-signed invitation token
         UUID tempId = UUID.randomUUID(); // placeholder until we have the saved ID
         Invitation invitation = Invitation.builder()
-            .email(normalizedEmail)
-            .projectId(projectId)
-            .organizationId(project.getOrganization().getId())
-            .projectRole(request.getProjectRole())
-            .invitedByUserId(callerId)
-            .customMessage(request.getCustomMessage())
-            .status(InvitationStatus.PENDING)
-            .token("pending") // temporary, replaced after save
-            .expiresAt(LocalDateTime.now().plusDays(UserConstants.INVITATION_EXPIRY_DAYS))
-            .build();
+                .email(normalizedEmail)
+                .projectId(projectId)
+                .organizationId(project.getOrganization().getId())
+                .projectRole(request.getProjectRole())
+                .invitedByUserId(callerId)
+                .customMessage(request.getCustomMessage())
+                .status(InvitationStatus.PENDING)
+                .token("pending") // temporary, replaced after save
+                .expiresAt(LocalDateTime.now().plusDays(UserConstants.INVITATION_EXPIRY_DAYS))
+                .build();
 
         Invitation saved = invitationRepository.save(invitation);
 
@@ -116,31 +101,31 @@ public class InvitationService {
     public List<InvitationResponse> listPendingInvitations(UUID callerId, UUID projectId) {
         authorizationService.requireRole(callerId, projectId, ProjectRole.ADMIN, ProjectRole.OWNER);
         return invitationRepository.findByProjectIdAndStatusOrderByCreatedAtDesc(projectId, InvitationStatus.PENDING)
-            .stream()
-            .map(this::toInvitationResponse)
-            .toList();
+                .stream()
+                .map(this::toInvitationResponse)
+                .toList();
     }
 
     @Transactional(readOnly = true)
     public InvitationDetailResponse getInvitationById(UUID callerId, UUID invitationId) {
         Invitation invitation = findInvitation(invitationId);
-        authorizationService.requireRole(callerId,  invitation.getProjectId(), ProjectRole.ADMIN, ProjectRole.OWNER);
+        authorizationService.requireRole(callerId, invitation.getProjectId(), ProjectRole.ADMIN, ProjectRole.OWNER);
 
         String projectName = projectRepository.findById(invitation.getProjectId())
-            .map(Project::getName)
-            .orElse(null);
+                .map(Project::getName)
+                .orElse(null);
 
         return InvitationDetailResponse.builder()
-            .id(invitation.getId())
-            .email(invitation.getEmail())
-            .projectId(invitation.getProjectId())
-            .projectName(projectName)
-            .projectRole(invitation.getProjectRole())
-            .invitedBy(resolveInvitedBy(invitation.getInvitedByUserId()))
-            .createdAt(invitation.getCreatedAt())
-            .expiresAt(invitation.getExpiresAt())
-            .status(invitation.getStatus())
-            .build();
+                .id(invitation.getId())
+                .email(invitation.getEmail())
+                .projectId(invitation.getProjectId())
+                .projectName(projectName)
+                .projectRole(invitation.getProjectRole())
+                .invitedBy(resolveInvitedBy(invitation.getInvitedByUserId()))
+                .createdAt(invitation.getCreatedAt())
+                .expiresAt(invitation.getExpiresAt())
+                .status(invitation.getStatus())
+                .build();
     }
 
     @Transactional
@@ -188,24 +173,25 @@ public class InvitationService {
         assertPendingAndNotExpired(invitation);
 
         String projectName = projectRepository.findById(invitation.getProjectId())
-            .map(Project::getName)
-            .orElse(null);
+                .map(Project::getName)
+                .orElse(null);
 
         return InvitationDetailResponse.builder()
-            .id(invitation.getId())
-            .email(invitation.getEmail())
-            .projectId(invitation.getProjectId())
-            .projectName(projectName)
-            .projectRole(invitation.getProjectRole())
-            .invitedBy(resolveInvitedBy(invitation.getInvitedByUserId()))
-            .createdAt(invitation.getCreatedAt())
-            .expiresAt(invitation.getExpiresAt())
-            .status(invitation.getStatus())
-            .build();
+                .id(invitation.getId())
+                .email(invitation.getEmail())
+                .projectId(invitation.getProjectId())
+                .projectName(projectName)
+                .projectRole(invitation.getProjectRole())
+                .invitedBy(resolveInvitedBy(invitation.getInvitedByUserId()))
+                .createdAt(invitation.getCreatedAt())
+                .expiresAt(invitation.getExpiresAt())
+                .status(invitation.getStatus())
+                .build();
     }
 
     /**
-     * Apply invitation — authenticated. Called after the user has logged in or registered.
+     * Apply invitation — authenticated. Called after the user has logged in or
+     * registered.
      * The logged-in user's email must match the invitation email.
      */
     @Transactional
@@ -216,7 +202,7 @@ public class InvitationService {
         assertPendingAndNotExpired(invitation);
 
         User caller = userRepository.findById(callerId)
-            .orElseThrow(() -> new NotFoundException("User not found: " + callerId));
+                .orElseThrow(() -> new NotFoundException("User not found: " + callerId));
 
         if (!invitation.getEmail().equalsIgnoreCase(caller.getEmail())) {
             throw new ForbiddenException("This invitation was sent to a different email address.");
@@ -234,50 +220,51 @@ public class InvitationService {
         invitationRepository.save(invitation);
 
         return AcceptInvitationResponse.builder()
-            .userId(callerId)
-            .build();
+                .userId(callerId)
+                .build();
     }
 
     // ── helpers ──────────────────────────────────────────────────────────────
 
     private void addProjectMember(Project project, User user, ProjectRole role) {
         ProjectMember member = ProjectMember.builder()
-            .project(project)
-            .user(user)
-            .projectRole(role)
-            .status(ProjectMemberStatus.ACTIVE)
-            .build();
+                .project(project)
+                .user(user)
+                .projectRole(role)
+                .status(ProjectMemberStatus.ACTIVE)
+                .build();
         projectMemberRepository.save(member);
     }
 
     private Project findProject(UUID projectId) {
         return projectRepository.findById(projectId)
-            .orElseThrow(() -> new NotFoundException("Project not found: " + projectId));
+                .orElseThrow(() -> new NotFoundException("Project not found: " + projectId));
     }
 
     private Invitation findInvitation(UUID invitationId) {
         return invitationRepository.findById(invitationId)
-            .orElseThrow(() -> new NotFoundException("Invitation not found: " + invitationId));
+                .orElseThrow(() -> new NotFoundException("Invitation not found: " + invitationId));
     }
 
     private InvitationResponse toInvitationResponse(Invitation invitation) {
         return InvitationResponse.builder()
-            .id(invitation.getId())
-            .email(invitation.getEmail())
-            .projectId(invitation.getProjectId())
-            .projectRole(invitation.getProjectRole())
-            .invitedBy(resolveInvitedBy(invitation.getInvitedByUserId()))
-            .createdAt(invitation.getCreatedAt())
-            .expiresAt(invitation.getExpiresAt())
-            .status(invitation.getStatus())
-            .build();
+                .id(invitation.getId())
+                .email(invitation.getEmail())
+                .projectId(invitation.getProjectId())
+                .projectRole(invitation.getProjectRole())
+                .invitedBy(resolveInvitedBy(invitation.getInvitedByUserId()))
+                .createdAt(invitation.getCreatedAt())
+                .expiresAt(invitation.getExpiresAt())
+                .status(invitation.getStatus())
+                .build();
     }
 
     private String resolveInvitedBy(UUID invitedByUserId) {
-        if (invitedByUserId == null) return null;
+        if (invitedByUserId == null)
+            return null;
         return userRepository.findById(invitedByUserId)
-            .map(u -> u.getDisplayName() != null ? u.getDisplayName().trim() : u.getEmail())
-            .orElse("Unknown user");
+                .map(u -> u.getDisplayName() != null ? u.getDisplayName().trim() : u.getEmail())
+                .orElse("Unknown user");
     }
 
     private void assertValidToken(String token, UUID invitationId) {
@@ -298,6 +285,7 @@ public class InvitationService {
     }
 
     private String buildInvitationLink(Invitation invitation) {
-        return invitationBaseUrl + "/api/invitations/" + invitation.getId() + "/validate?token=" + invitation.getToken();
+        return invitationBaseUrl + "/api/invitations/" + invitation.getId() + "/validate?token="
+                + invitation.getToken();
     }
 }

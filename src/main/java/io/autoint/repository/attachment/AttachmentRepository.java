@@ -9,8 +9,8 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.transaction.annotation.Transactional;
 
-import io.autoint.enums.AttachmentServiceOwner;
 import io.autoint.entity.Attachment;
+import io.autoint.enums.AttachmentServiceOwner;
 
 public interface AttachmentRepository extends JpaRepository<Attachment, UUID> {
 

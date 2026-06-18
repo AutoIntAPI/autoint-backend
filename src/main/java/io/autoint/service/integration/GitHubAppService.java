@@ -8,16 +8,15 @@ import java.util.Map;
 import java.util.UUID;
 
 import org.springframework.core.ParameterizedTypeReference;
-import org.springframework.security.converter.RsaKeyConverters;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
 
 import io.autoint.config.GitHubAppProperties;
-import io.autoint.enums.TokenType;
-import io.autoint.exception.UnauthorizedException;
 import io.autoint.entity.GitHubInstallationToken;
 import io.autoint.entity.Project;
 import io.autoint.entity.User;
+import io.autoint.enums.TokenType;
+import io.autoint.exception.UnauthorizedException;
 import io.autoint.repository.repo.GitHubInstallationTokenRepository;
 import io.autoint.security.context.AuthorizationService;
 import io.autoint.security.jwt.JwtService;
@@ -25,22 +24,25 @@ import io.autoint.service.project.ProjectService;
 import io.autoint.service.user.UserService;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 @Service
 @Slf4j
+@RequiredArgsConstructor
 public class GitHubAppService {
 
     private final JwtService jwtService;
-    private static final int TOKEN_REFRESH_BUFFER_SECONDS = 300; // refresh 5 min before expiry
+    // refresh 5 min before expiry
+    private static final int TOKEN_REFRESH_BUFFER_SECONDS = 300;
 
     private final GitHubAppProperties props;
-    private final RestClient restClient;
+    private final RestClient githubRestClient;
     private final UserService userService;
     private final ProjectService projectService;
     private final AuthorizationService authorizationService;
     private final GitHubInstallationTokenRepository tokenRepository;
-    private final RSAPrivateKey privateKey;
+    private final RSAPrivateKey githubAppPrivateKey;
 
     public record InstallationContext(
             User user,
@@ -59,31 +61,6 @@ public class GitHubAppService {
         }
     }
 
-    public GitHubAppService(
-            GitHubAppProperties props,
-            JwtService jwtService,
-            UserService userService,
-            ProjectService projectService,
-            AuthorizationService authorizationService,
-            GitHubInstallationTokenRepository tokenRepository) {
-        this.props = props;
-        this.restClient = RestClient.builder()
-                .baseUrl("https://api.github.com")
-                .defaultHeader("Accept", "application/vnd.github+json")
-                .defaultHeader("X-GitHub-Api-Version", "2022-11-28")
-                .build();
-        this.jwtService = jwtService;
-        this.userService = userService;
-        this.projectService = projectService;
-        this.authorizationService = authorizationService;
-        this.tokenRepository = tokenRepository;
-        try {
-            this.privateKey = RsaKeyConverters.pkcs8().convert(props.getPrivateKey().getInputStream());
-        } catch (Exception e) {
-            throw new IllegalStateException("Failed to parse GitHub App private key", e);
-        }
-    }
-
     // ── GitHub App JWT ────────────────────────────────────────────────────────
 
     public String generateAppJwt() {
@@ -92,7 +69,7 @@ public class GitHubAppService {
                 .issuer(props.getAppId())
                 .issuedAt(Date.from(now.minusSeconds(60))) // 60s clock skew buffer
                 .expiration(Date.from(now.plusSeconds(540))) // 9 min (max is 10)
-                .signWith(privateKey, Jwts.SIG.RS256)
+                .signWith(githubAppPrivateKey, Jwts.SIG.RS256)
                 .compact();
     }
 
@@ -141,7 +118,7 @@ public class GitHubAppService {
     private String mintAndCacheToken(Long installationId) {
         String jwt = generateAppJwt();
 
-        Map<String, Object> response = restClient.post()
+        Map<String, Object> response = githubRestClient.post()
                 .uri("/app/installations/" + installationId + "/access_tokens")
                 .header("Authorization", "Bearer " + jwt)
                 .retrieve()

@@ -10,31 +10,30 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import io.autoint.enums.UserStatus;
-import io.autoint.exception.BadRequestException;
-import io.autoint.exception.ForbiddenException;
-import io.autoint.exception.NotFoundException;
+import io.autoint.dto.organization.OrganizationSummaryResponse;
+import io.autoint.dto.shared.MessageResponse;
 import io.autoint.dto.user.DeleteUserRequest;
 import io.autoint.dto.user.ListUsersParams;
 import io.autoint.dto.user.SelfDeactivateRequest;
 import io.autoint.dto.user.UpdateCurrentUserRequest;
 import io.autoint.dto.user.UpdateUserPreferencesRequest;
-import io.autoint.dto.shared.MessageResponse;
-import io.autoint.dto.organization.OrganizationSummaryResponse;
 import io.autoint.dto.user.UserPreferencesResponse;
 import io.autoint.dto.user.UserProjectRoleResponse;
 import io.autoint.dto.user.UserResponse;
 import io.autoint.dto.user.UserSummaryResponse;
 import io.autoint.entity.User;
 import io.autoint.entity.UserPreferences;
+import io.autoint.enums.UserStatus;
+import io.autoint.exception.BadRequestException;
+import io.autoint.exception.ForbiddenException;
+import io.autoint.exception.NotFoundException;
 import io.autoint.repository.project.ProjectMemberRepository;
 import io.autoint.repository.user.UserPreferencesRepository;
 import io.autoint.repository.user.UserRepository;
 import io.autoint.security.auth.SessionService;
 import io.autoint.security.context.AuthorizationService;
 import io.autoint.security.jwt.JwtService;
-import io.autoint.service.integration.email.EmailService;
-
+import io.autoint.service.email.EmailService;
 import lombok.RequiredArgsConstructor;
 
 @Service

@@ -8,7 +8,6 @@ import org.springframework.security.core.userdetails.UserDetails;
 
 import lombok.AllArgsConstructor;
 
-
 @AllArgsConstructor
 public class CustomUserDetails implements UserDetails {
 

@@ -1,21 +1,21 @@
 package io.autoint.service.integration;
 
-import io.autoint.enums.RepoProvider;
-import io.autoint.entity.Repo;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.stream.Collectors;
+
 import org.springframework.stereotype.Service;
 
+import io.autoint.entity.Repo;
+import io.autoint.enums.RepoProvider;
+import lombok.RequiredArgsConstructor;
+
 @Service
+@RequiredArgsConstructor
 public class GitHubRepoGrantService {
 
     private final GitHubApiClient gitHubApiClient;
-
-    public GitHubRepoGrantService(GitHubApiClient gitHubApiClient) {
-        this.gitHubApiClient = gitHubApiClient;
-    }
 
     public boolean isGrantedByGitHubApp(Repo repo) {
         if (repo.getProvider() != RepoProvider.GITHUB || repo.getGithubInstallation() == null) {

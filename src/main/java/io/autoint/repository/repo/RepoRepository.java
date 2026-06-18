@@ -8,8 +8,8 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
-import io.autoint.enums.RepoProvider;
 import io.autoint.entity.Repo;
+import io.autoint.enums.RepoProvider;
 
 public interface RepoRepository extends JpaRepository<Repo, UUID> {
 

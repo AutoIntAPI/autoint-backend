@@ -5,12 +5,10 @@ import java.util.Optional;
 import java.util.UUID;
 
 import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.stereotype.Repository;
 
-import io.autoint.enums.OrganizationMemberRole;
 import io.autoint.entity.OrganizationMember;
+import io.autoint.enums.OrganizationMemberRole;
 
-@Repository
 public interface OrganizationMemberRepository extends JpaRepository<OrganizationMember, UUID> {
 
     Optional<OrganizationMember> findByOrganizationIdAndUserId(UUID organizationId, UUID userId);

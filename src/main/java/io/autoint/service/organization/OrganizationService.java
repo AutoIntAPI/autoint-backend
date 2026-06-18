@@ -9,21 +9,21 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import io.autoint.constant.OrgConstants;
+import io.autoint.dto.organization.CreateOrganizationRequest;
+import io.autoint.dto.organization.DeleteOrganizationRequest;
+import io.autoint.dto.organization.OrgListParams;
+import io.autoint.dto.organization.OrganizationDetailResponse;
+import io.autoint.dto.organization.OrganizationSummaryResponse;
+import io.autoint.dto.organization.UpdateOrganizationRequest;
+import io.autoint.entity.Organization;
+import io.autoint.entity.OrganizationMember;
+import io.autoint.entity.User;
 import io.autoint.enums.OrganizationMemberRole;
 import io.autoint.enums.UserStatus;
 import io.autoint.event.OrganizationCreatedEvent;
 import io.autoint.event.OrganizationUpdatedEvent;
 import io.autoint.exception.BadRequestException;
 import io.autoint.exception.NotFoundException;
-import io.autoint.dto.organization.CreateOrganizationRequest;
-import io.autoint.dto.organization.DeleteOrganizationRequest;
-import io.autoint.dto.organization.OrgListParams;
-import io.autoint.dto.organization.UpdateOrganizationRequest;
-import io.autoint.dto.organization.OrganizationDetailResponse;
-import io.autoint.dto.organization.OrganizationSummaryResponse;
-import io.autoint.entity.Organization;
-import io.autoint.entity.OrganizationMember;
-import io.autoint.entity.User;
 import io.autoint.repository.organization.OrganizationMemberRepository;
 import io.autoint.repository.organization.OrganizationRepository;
 import io.autoint.repository.project.ProjectMemberRepository;
@@ -43,7 +43,6 @@ public class OrganizationService {
     private final UserRepository userRepository;
     private final ApplicationEventPublisher eventPublisher;
     private final AuthorizationService authorizationService;
-
 
     @Transactional(readOnly = true)
     public List<OrganizationSummaryResponse> listMyOrganizations(UUID userId, OrgListParams params) {
@@ -79,7 +78,8 @@ public class OrganizationService {
                 .build();
         organizationMemberRepository.save(ownerMember);
 
-        // ⚠️ REVIEW LATER: listeners are not implemented yet; event is published for future integrations.
+        // ⚠️ REVIEW LATER: listeners are not implemented yet; event is published for
+        // future integrations.
         eventPublisher.publishEvent(new OrganizationCreatedEvent(savedOrg.getId(), savedOrg.getName(), userId));
         return toDetail(savedOrg);
     }
@@ -143,7 +143,8 @@ public class OrganizationService {
         }
 
         Organization updated = organizationRepository.save(organization);
-        // ⚠️ REVIEW LATER: listeners are not implemented yet; event is published for future integrations.
+        // ⚠️ REVIEW LATER: listeners are not implemented yet; event is published for
+        // future integrations.
         eventPublisher.publishEvent(new OrganizationUpdatedEvent(updated.getId(), userId));
         return toDetail(updated);
     }
@@ -160,14 +161,16 @@ public class OrganizationService {
         UUID deletedOrgId = orgId;
         String deletedOrgName = req.getConfirmOrganizationName().trim();
         organizationRepository.delete(organization);
-        // ⚠️ REVIEW LATER: listeners are not implemented yet; event is published for future integrations.
-//        eventPublisher.publishEvent(new OrganizationDeletedEvent(
-//                deletedOrgId,
-//                deletedOrgName,
-//                userId,
-//                trimToNull(req.getReason())
-//        ));
-        // ⚠️ REVIEW LATER: async side effects (archive artifacts, remove webhooks) are not implemented yet.
+        // ⚠️ REVIEW LATER: listeners are not implemented yet; event is published for
+        // future integrations.
+        // eventPublisher.publishEvent(new OrganizationDeletedEvent(
+        // deletedOrgId,
+        // deletedOrgName,
+        // userId,
+        // trimToNull(req.getReason())
+        // ));
+        // ⚠️ REVIEW LATER: async side effects (archive artifacts, remove webhooks) are
+        // not implemented yet.
     }
 
     public Organization findOrganization(UUID orgId) {

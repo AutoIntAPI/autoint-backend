@@ -36,7 +36,7 @@ public class SecurityConfiguration {
 
     SecurityConfiguration(JwtAuthenticationFilter jwtAuthenticationFilter, UserDetailsService userDetailsService) {
         this.jwtAuthenticationFilter = jwtAuthenticationFilter;
-        this.userDetailsService = userDetailsService;   
+        this.userDetailsService = userDetailsService;
     }
 
     @Bean
@@ -51,8 +51,8 @@ public class SecurityConfiguration {
                                         "/swagger-ui.html",
                                         "/swagger-ui/**",
                                         "/api-docs/**",
-                                        "/api/attachments/**"
-                                ).permitAll()
+                                        "/api/attachments/**")
+                                .permitAll()
                                 .requestMatchers(HttpMethod.GET, "/api/auth/verify-email").permitAll()
                                 .requestMatchers(HttpMethod.POST, "/api/invitations/*/validate").permitAll()
                                 .requestMatchers(HttpMethod.POST, "/api/webhooks/github").permitAll()
@@ -63,8 +63,8 @@ public class SecurityConfiguration {
                         session -> session
                                 .sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .exceptionHandling(ex -> ex
-                        .authenticationEntryPoint((request, response, authException) ->
-                                response.sendError(jakarta.servlet.http.HttpServletResponse.SC_UNAUTHORIZED)))
+                        .authenticationEntryPoint((request, response, authException) -> response
+                                .sendError(jakarta.servlet.http.HttpServletResponse.SC_UNAUTHORIZED)))
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
                 .authenticationProvider(authenticationProvider());
 
@@ -77,9 +77,8 @@ public class SecurityConfiguration {
         configuration.setAllowedOrigins(List.of(
                 "http://localhost:5173",
                 "http://127.0.0.1:5173",
-		"https://autoint.dev",
-		"https://www.autoint.dev"
-        ));
+                "https://autoint.dev",
+                "https://www.autoint.dev"));
         configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         configuration.setAllowedHeaders(List.of("Authorization", "Content-Type", "Accept", "Origin"));
         configuration.setExposedHeaders(List.of("Authorization", "Location"));

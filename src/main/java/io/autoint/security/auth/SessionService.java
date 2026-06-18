@@ -1,6 +1,7 @@
 package io.autoint.security.auth;
 
 import java.util.UUID;
+
 import org.springframework.stereotype.Service;
 
 @Service

@@ -1,19 +1,19 @@
 package io.autoint.service.repo;
 
-import io.autoint.enums.AttachableRepoSource;
-import io.autoint.entity.Repo;
-import io.autoint.repository.project.ProjectRepoAttachmentRepository;
 import java.util.UUID;
+
 import org.springframework.stereotype.Service;
 
+import io.autoint.entity.Repo;
+import io.autoint.enums.AttachableRepoSource;
+import io.autoint.repository.project.ProjectRepoAttachmentRepository;
+import lombok.RequiredArgsConstructor;
+
 @Service
+@RequiredArgsConstructor
 public class RepoAttachabilityPolicy {
 
     private final ProjectRepoAttachmentRepository attachmentRepository;
-
-    public RepoAttachabilityPolicy(ProjectRepoAttachmentRepository attachmentRepository) {
-        this.attachmentRepository = attachmentRepository;
-    }
 
     public boolean isAttachableToProject(Repo repo, UUID targetProjectId, UUID callerId) {
         return !attachmentRepository.existsByProject_IdAndRepo_Id(targetProjectId, repo.getId())

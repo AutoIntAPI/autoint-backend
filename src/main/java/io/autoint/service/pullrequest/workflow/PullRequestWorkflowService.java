@@ -1,60 +1,61 @@
 package io.autoint.service.pullrequest.workflow;
 
-import io.autoint.enums.PullRequestWorkflowAction;
+import java.util.List;
+import java.util.UUID;
+
+import org.springframework.stereotype.Service;
+
 import io.autoint.dto.internal.AnalysisCustomizationContext;
 import io.autoint.dto.internal.InternalPullRequestWorkflowRequest;
 import io.autoint.dto.internal.ProjectRepoAccessSnapshot;
 import io.autoint.entity.Project;
 import io.autoint.entity.PullRequest;
+import io.autoint.enums.PullRequestWorkflowAction;
 import io.autoint.exception.BadRequestException;
 import io.autoint.exception.NotFoundException;
 import io.autoint.repository.project.ProjectRepoAttachmentRepository;
 import io.autoint.repository.project.ProjectRepository;
 import lombok.RequiredArgsConstructor;
 
-import java.util.List;
-import java.util.UUID;
-
-import org.springframework.stereotype.Service;
-
 @Service
 @RequiredArgsConstructor
 public class PullRequestWorkflowService {
 
-    private final ProjectRepoAccessSnapshotBuilder snapshotBuilder;
-    private final RestInternalPullRequestServiceClient internalPullRequestServiceClient;
-    private final ProjectRepoAttachmentRepository projectRepoAttachmentRepository;
-    private final ProjectRepository projectRepository;
+	private final ProjectRepoAccessSnapshotBuilder snapshotBuilder;
+	private final RestInternalPullRequestServiceClient internalPullRequestServiceClient;
+	private final ProjectRepoAttachmentRepository projectRepoAttachmentRepository;
+	private final ProjectRepository projectRepository;
 
-    public void dispatch(PullRequest pullRequest,
-            UUID callerId,
-            UUID requestId,
-            PullRequestWorkflowAction action) {
-        List<ProjectRepoAccessSnapshot> repoSnapshots = snapshotBuilder.buildForPullRequest(pullRequest);
-        UUID projectId = projectRepoAttachmentRepository.findProjectIdsByRepoId(pullRequest.getRepo().getId())
-                .stream()
-                .findFirst()
-                .orElseThrow(() -> new BadRequestException("Pull request repository is not attached to any project."));
-        Project project = projectRepository.findById(projectId)
-                .orElseThrow(() -> new NotFoundException("Project not found: " + projectId));
-        InternalPullRequestWorkflowRequest request = new InternalPullRequestWorkflowRequest(
-                action,
-                requestId,
-                project.getId(),
-                callerId,
-                pullRequest.getId(),
-                pullRequest.getRepo().getId(),
-                pullRequest.getPrNumber(),
-                repoSnapshots,
-                buildCustomizationContext(project));
+	public void dispatch(PullRequest pullRequest,
+			UUID callerId,
+			UUID requestId,
+			PullRequestWorkflowAction action) {
+		List<ProjectRepoAccessSnapshot> repoSnapshots = snapshotBuilder.buildForPullRequest(pullRequest);
+		UUID projectId = projectRepoAttachmentRepository.findProjectIdsByRepoId(pullRequest.getRepo().getId())
+				.stream()
+				.findFirst()
+				.orElseThrow(() -> new BadRequestException(
+						"Pull request repository is not attached to any project."));
+		Project project = projectRepository.findById(projectId)
+				.orElseThrow(() -> new NotFoundException("Project not found: " + projectId));
+		InternalPullRequestWorkflowRequest request = new InternalPullRequestWorkflowRequest(
+				action,
+				requestId,
+				project.getId(),
+				callerId,
+				pullRequest.getId(),
+				pullRequest.getRepo().getId(),
+				pullRequest.getPrNumber(),
+				repoSnapshots,
+				buildCustomizationContext(project));
 
-        internalPullRequestServiceClient.dispatch(request);
-    }
+		internalPullRequestServiceClient.dispatch(request);
+	}
 
-    private AnalysisCustomizationContext buildCustomizationContext(Project project) {
-        return new AnalysisCustomizationContext(
-                project.getAnalysisInstructions(),
-                project.getPreferredReviewStyle(),
-                project.isIncludeSecurityReview());
-    }
+	private AnalysisCustomizationContext buildCustomizationContext(Project project) {
+		return new AnalysisCustomizationContext(
+				project.getAnalysisInstructions(),
+				project.getPreferredReviewStyle(),
+				project.isIncludeSecurityReview());
+	}
 }
