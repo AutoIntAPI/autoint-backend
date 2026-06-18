@@ -11,8 +11,8 @@ import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
 
 import io.autoint.enums.UserStatus;
-import io.autoint.model.entity.User;
-import io.autoint.repository.UserRepository;
+import io.autoint.entity.User;
+import io.autoint.repository.user.UserRepository;
 import lombok.RequiredArgsConstructor;
 
 @Service

@@ -6,10 +6,10 @@ import java.util.Set;
 import org.springframework.stereotype.Service;
 
 import io.autoint.enums.UserRoleName;
-import io.autoint.model.entity.User;
-import io.autoint.repository.UserRepository;
+import io.autoint.entity.User;
+import io.autoint.repository.user.UserRepository;
 import io.autoint.security.oauth.model.OAuthIdentity;
-import io.autoint.service.OrganizationService;
+import io.autoint.service.organization.OrganizationService;
 
 @Service
 public class GitHubOAuthUserResolver extends AbstractOAuthUserResolver {
