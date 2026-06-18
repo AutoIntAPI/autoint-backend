@@ -14,20 +14,20 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import io.autoint.enums.ProjectRole;
 import io.autoint.dto.pullrequest.AddPRCommentRequest;
+import io.autoint.dto.pullrequest.AnalysisStatusResponse;
 import io.autoint.dto.pullrequest.AnalyzePRRequest;
+import io.autoint.dto.pullrequest.AnalyzeQueuedResponse;
 import io.autoint.dto.pullrequest.ApprovePRRequest;
 import io.autoint.dto.pullrequest.BlockPRRequest;
-import io.autoint.dto.pullrequest.PRListParams;
-import io.autoint.dto.pullrequest.AnalysisStatusResponse;
-import io.autoint.dto.pullrequest.AnalyzeQueuedResponse;
 import io.autoint.dto.pullrequest.FixQueuedResponse;
-import io.autoint.dto.shared.MessageResponse;
 import io.autoint.dto.pullrequest.PRApprovalResponse;
 import io.autoint.dto.pullrequest.PRCommentResponse;
+import io.autoint.dto.pullrequest.PRListParams;
 import io.autoint.dto.pullrequest.PullRequestDetailResponse;
 import io.autoint.dto.pullrequest.PullRequestSummaryResponse;
+import io.autoint.dto.shared.MessageResponse;
+import io.autoint.enums.ProjectRole;
 import io.autoint.security.context.AuthenticatedUserContextService;
 import io.autoint.security.context.AuthorizationService;
 import io.autoint.service.pullrequest.PullRequestService;
@@ -50,7 +50,7 @@ public class PullRequestController {
         UUID userId = authenticatedUserContextService.getCurrentUserId();
         UUID projectId = params.getProjectId();
 
-        // require user to have access to project 
+        // require user to have access to project
         authorizationService.requireRole(userId, projectId,
                 ProjectRole.OWNER, ProjectRole.ADMIN, ProjectRole.CONTRIBUTOR, ProjectRole.VIEWER);
 

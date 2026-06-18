@@ -3,31 +3,26 @@ package io.autoint.service.integration;
 import java.util.List;
 import java.util.Map;
 
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 
+import io.autoint.entity.Repo;
 import io.autoint.exception.NotFoundException;
 import io.autoint.exception.UnauthorizedException;
-import io.autoint.entity.Repo;
 
-/**
- * Thin wrapper around the GitHub REST API.
- * Extracted as a dedicated {@code @Component} for testability and reuse.
- */
 @Component
 public class GitHubApiClient {
 
-        private final RestClient restClient;
+        private final RestClient githubRestClient;
         private final GitHubAppService gitHubAppService;
 
-        public GitHubApiClient(GitHubAppService gitHubAppService) {
+        public GitHubApiClient(
+                        @Qualifier("githubRestClient") RestClient githubRestClient,
+                        GitHubAppService gitHubAppService) {
+                this.githubRestClient = githubRestClient;
                 this.gitHubAppService = gitHubAppService;
-                this.restClient = RestClient.builder()
-                                .baseUrl("https://api.github.com")
-                                .defaultHeader("Accept", "application/vnd.github+json")
-                                .defaultHeader("X-GitHub-Api-Version", "2022-11-28")
-                                .build();
         }
 
         /**
@@ -57,7 +52,7 @@ public class GitHubApiClient {
          * @throws NotFoundException     if the repository does not exist (404)
          */
         public RepoInfo fetchRepo(String fullName, String accessToken) {
-                Map<String, Object> body = restClient.get()
+                Map<String, Object> body = githubRestClient.get()
                                 .uri(uriBuilder -> uriBuilder.path("/repos/" + fullName).build(false))
                                 .header("Authorization", "Bearer " + accessToken)
                                 .retrieve()
@@ -85,23 +80,23 @@ public class GitHubApiClient {
         }
 
         /**
-         * Installs a webhook on a GitHub repository. Swallows exceptions and logs them
-         * so that a webhook-installation failure never prevents a repo from being
-         * connected.
+         * Installs a webhook on a GitHub repository.
          */
         public void installWebhook(String fullName, String accessToken, String webhookUrl, String webhookSecret) {
+
                 Map<String, Object> config = Map.of(
                                 "url", webhookUrl,
                                 "content_type", "json",
                                 "secret", webhookSecret,
                                 "insecure_ssl", "0");
+
                 Map<String, Object> payload = Map.of(
                                 "name", "web",
                                 "active", true,
                                 "events", List.of("pull_request"),
                                 "config", config);
 
-                restClient.post()
+                githubRestClient.post()
                                 .uri("/repos/" + fullName + "/hooks")
                                 .header("Authorization", "Bearer " + accessToken)
                                 .header("Content-Type", "application/json")
@@ -117,7 +112,7 @@ public class GitHubApiClient {
          */
 
         public List<Map<String, Object>> listOpenPullRequests(String fullName, String accessToken) {
-                List<Map<String, Object>> prs = restClient.get()
+                List<Map<String, Object>> prs = githubRestClient.get()
                                 .uri("/repos/" + fullName + "/pulls?state=open&per_page=100")
                                 .header("Authorization", "Bearer " + accessToken)
                                 .retrieve()
@@ -148,7 +143,7 @@ public class GitHubApiClient {
          */
 
         public List<RepoInfo> listInstallationRepos(String installationToken) {
-                Map<String, Object> response = restClient.get()
+                Map<String, Object> response = githubRestClient.get()
                                 .uri("/installation/repositories?per_page=100")
                                 .header("Authorization", "Bearer " + installationToken)
                                 .retrieve()
@@ -174,7 +169,7 @@ public class GitHubApiClient {
          */
 
         public InstallationInfo fetchInstallationInfo(Long installationId, String appJwt) {
-                Map<String, Object> body = restClient.get()
+                Map<String, Object> body = githubRestClient.get()
                                 .uri("/app/installations/" + installationId)
                                 .header("Authorization", "Bearer " + appJwt)
                                 .retrieve()

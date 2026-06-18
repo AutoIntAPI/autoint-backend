@@ -1,16 +1,18 @@
 package io.autoint.service.pullrequest.workflow;
 
-import io.autoint.enums.RepoStatus;
-import io.autoint.exception.BadRequestException;
+import java.util.ArrayList;
+import java.util.List;
+
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
 import io.autoint.dto.internal.ProjectRepoAccessSnapshot;
 import io.autoint.entity.PullRequest;
 import io.autoint.entity.Repo;
+import io.autoint.enums.RepoStatus;
+import io.autoint.exception.BadRequestException;
 import io.autoint.repository.project.ProjectRepoAttachmentRepository;
-import java.util.ArrayList;
-import java.util.List;
 import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @RequiredArgsConstructor
@@ -21,7 +23,8 @@ public class ProjectRepoAccessSnapshotBuilder {
 
     @Transactional(readOnly = true)
     public List<ProjectRepoAccessSnapshot> buildForPullRequest(PullRequest pullRequest) {
-        List<java.util.UUID> projectIds = projectRepoAttachmentRepository.findProjectIdsByRepoId(pullRequest.getRepo().getId());
+        List<java.util.UUID> projectIds = projectRepoAttachmentRepository
+                .findProjectIdsByRepoId(pullRequest.getRepo().getId());
         if (projectIds.isEmpty()) {
             throw new BadRequestException("Pull request repository is not attached to any project.");
         }

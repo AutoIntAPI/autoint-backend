@@ -1,35 +1,39 @@
 package io.autoint.service.project;
 
-import io.autoint.enums.AttachableRepoSource;
-import io.autoint.enums.ProjectRole;
-import io.autoint.enums.RepoAttachFailureReason;
-import io.autoint.enums.RepoAttachStatus;
-import io.autoint.enums.RepoProvider;
-import io.autoint.exception.BadRequestException;
-import io.autoint.dto.repo.AttachRepoListParams;
-import io.autoint.dto.repo.BatchAttachReposRequest;
-import io.autoint.dto.repo.AttachableRepoPageResponse;
-import io.autoint.dto.repo.AttachableRepoResponse;
-import io.autoint.dto.repo.BatchAttachReposResponse;
-import io.autoint.dto.repo.RepoAttachResultResponse;
-import io.autoint.entity.Project;
-import io.autoint.entity.ProjectRepoAttachment;
-import io.autoint.entity.Repo;
-import io.autoint.repository.project.ProjectRepoAttachmentRepository;
-import io.autoint.repository.repo.RepoRepository;
-import io.autoint.security.context.AuthorizationService;
-import io.autoint.service.integration.GitHubRepoGrantService;
-import io.autoint.service.repo.RepoAttachabilityPolicy;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
+
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import io.autoint.dto.repo.AttachRepoListParams;
+import io.autoint.dto.repo.AttachableRepoPageResponse;
+import io.autoint.dto.repo.AttachableRepoResponse;
+import io.autoint.dto.repo.BatchAttachReposRequest;
+import io.autoint.dto.repo.BatchAttachReposResponse;
+import io.autoint.dto.repo.RepoAttachResultResponse;
+import io.autoint.entity.Project;
+import io.autoint.entity.ProjectRepoAttachment;
+import io.autoint.entity.Repo;
+import io.autoint.enums.AttachableRepoSource;
+import io.autoint.enums.ProjectRole;
+import io.autoint.enums.RepoAttachFailureReason;
+import io.autoint.enums.RepoAttachStatus;
+import io.autoint.enums.RepoProvider;
+import io.autoint.exception.BadRequestException;
+import io.autoint.repository.project.ProjectRepoAttachmentRepository;
+import io.autoint.repository.repo.RepoRepository;
+import io.autoint.security.context.AuthorizationService;
+import io.autoint.service.integration.GitHubRepoGrantService;
+import io.autoint.service.repo.RepoAttachabilityPolicy;
+import lombok.RequiredArgsConstructor;
+
 @Service
+@RequiredArgsConstructor
 public class ProjectRepoAttachmentService {
 
     private static final int DEFAULT_PAGE_SIZE = 20;
@@ -42,27 +46,13 @@ public class ProjectRepoAttachmentService {
     private final RepoAttachabilityPolicy attachabilityPolicy;
     private final GitHubRepoGrantService gitHubRepoGrantService;
 
-    public ProjectRepoAttachmentService(
-            AuthorizationService authorizationService,
-            ProjectService projectService,
-            RepoRepository repoRepository,
-            ProjectRepoAttachmentRepository attachmentRepository,
-            RepoAttachabilityPolicy attachabilityPolicy,
-            GitHubRepoGrantService gitHubRepoGrantService) {
-        this.authorizationService = authorizationService;
-        this.projectService = projectService;
-        this.repoRepository = repoRepository;
-        this.attachmentRepository = attachmentRepository;
-        this.attachabilityPolicy = attachabilityPolicy;
-        this.gitHubRepoGrantService = gitHubRepoGrantService;
-    }
-
     @Transactional(readOnly = true)
     public AttachableRepoPageResponse listAttachable(UUID projectId, UUID callerId, AttachRepoListParams params) {
         projectService.findProject(projectId);
         authorizationService.requireRole(callerId, projectId, ProjectRole.OWNER, ProjectRole.ADMIN);
 
-        RepoProvider provider = params != null && params.getProvider() != null ? params.getProvider() : RepoProvider.GITHUB;
+        RepoProvider provider = params != null && params.getProvider() != null ? params.getProvider()
+                : RepoProvider.GITHUB;
         int page = normalizePage(params != null ? params.getPage() : null);
         int size = normalizeSize(params != null ? params.getSize() : null);
         String query = params != null ? trimToNull(params.getQuery()) : null;
@@ -104,15 +94,18 @@ public class ProjectRepoAttachmentService {
                     continue;
                 }
                 if (attachmentRepository.existsByProject_IdAndRepo_Id(projectId, repoId)) {
-                    skipped.add(result(repoId, repo.getFullName(), RepoAttachStatus.SKIPPED, RepoAttachFailureReason.ALREADY_ATTACHED));
+                    skipped.add(result(repoId, repo.getFullName(), RepoAttachStatus.SKIPPED,
+                            RepoAttachFailureReason.ALREADY_ATTACHED));
                     continue;
                 }
                 if (!gitHubRepoGrantService.isGrantedByGitHubApp(repo)) {
-                    failed.add(result(repoId, repo.getFullName(), RepoAttachStatus.FAILED, RepoAttachFailureReason.REPO_NOT_GRANTED_BY_GITHUB_APP));
+                    failed.add(result(repoId, repo.getFullName(), RepoAttachStatus.FAILED,
+                            RepoAttachFailureReason.REPO_NOT_GRANTED_BY_GITHUB_APP));
                     continue;
                 }
                 if (!attachabilityPolicy.isAttachableToProject(repo, projectId, callerId)) {
-                    failed.add(result(repoId, repo.getFullName(), RepoAttachStatus.FAILED, RepoAttachFailureReason.REPO_NOT_ATTACHABLE_BY_VISIBILITY_OR_OWNERSHIP));
+                    failed.add(result(repoId, repo.getFullName(), RepoAttachStatus.FAILED,
+                            RepoAttachFailureReason.REPO_NOT_ATTACHABLE_BY_VISIBILITY_OR_OWNERSHIP));
                     continue;
                 }
 
@@ -178,7 +171,8 @@ public class ProjectRepoAttachmentService {
                 .build();
     }
 
-    private RepoAttachResultResponse result(UUID repoId, String fullName, RepoAttachStatus status, RepoAttachFailureReason reason) {
+    private RepoAttachResultResponse result(UUID repoId, String fullName, RepoAttachStatus status,
+            RepoAttachFailureReason reason) {
         return RepoAttachResultResponse.builder()
                 .repoId(repoId)
                 .fullName(fullName)

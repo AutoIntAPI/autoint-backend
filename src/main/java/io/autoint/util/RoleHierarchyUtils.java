@@ -1,10 +1,10 @@
 package io.autoint.util;
 
 import io.autoint.enums.ProjectRole;
+import lombok.RequiredArgsConstructor;
 
+@RequiredArgsConstructor
 public class RoleHierarchyUtils {
-
-    private RoleHierarchyUtils() {}
 
     /**
      * ProjectRole hierarchy: PROJECT_OWNER > PROJECT_ADMIN > CONTRIBUTOR > VIEWER

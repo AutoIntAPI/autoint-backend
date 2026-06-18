@@ -10,8 +10,8 @@ import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
 
-import io.autoint.enums.UserStatus;
 import io.autoint.entity.User;
+import io.autoint.enums.UserStatus;
 import io.autoint.repository.user.UserRepository;
 import lombok.RequiredArgsConstructor;
 
@@ -33,8 +33,7 @@ public class CustomUserDetailsService implements UserDetailsService {
                 user.getEmail(),
                 user.getPassword(),
                 getAuthority(user),
-                user.isEmailVerified()
-        );
+                user.isEmailVerified());
     }
 
     private Collection<? extends GrantedAuthority> getAuthority(User user) {

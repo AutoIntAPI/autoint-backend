@@ -13,10 +13,10 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import io.autoint.dto.shared.MessageResponse;
 import io.autoint.dto.user.SelfDeactivateRequest;
 import io.autoint.dto.user.UpdateCurrentUserRequest;
 import io.autoint.dto.user.UpdateUserPreferencesRequest;
-import io.autoint.dto.shared.MessageResponse;
 import io.autoint.dto.user.UserPreferencesResponse;
 import io.autoint.dto.user.UserResponse;
 import io.autoint.security.auth.CustomUserDetails;

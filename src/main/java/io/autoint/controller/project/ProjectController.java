@@ -17,10 +17,10 @@ import org.springframework.web.bind.annotation.RestController;
 
 import io.autoint.dto.project.CreateProjectRequest;
 import io.autoint.dto.project.DeleteProjectRequest;
-import io.autoint.dto.project.ProjectListParams;
-import io.autoint.dto.project.UpdateProjectRequest;
 import io.autoint.dto.project.ProjectDetailResponse;
+import io.autoint.dto.project.ProjectListParams;
 import io.autoint.dto.project.ProjectSummaryResponse;
+import io.autoint.dto.project.UpdateProjectRequest;
 import io.autoint.security.context.AuthenticatedUserContextService;
 import io.autoint.service.project.ProjectService;
 import jakarta.validation.Valid;

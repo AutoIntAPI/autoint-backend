@@ -1,9 +1,11 @@
 package io.autoint.repository.repo;
 
-import io.autoint.entity.GitHubInstallation;
 import java.util.Optional;
 import java.util.UUID;
+
 import org.springframework.data.jpa.repository.JpaRepository;
+
+import io.autoint.entity.GitHubInstallation;
 
 public interface GitHubInstallationRepository extends JpaRepository<GitHubInstallation, UUID> {
 

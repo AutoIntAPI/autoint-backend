@@ -1,14 +1,16 @@
 package io.autoint.repository.project;
 
-import io.autoint.enums.RepoProvider;
-import io.autoint.entity.ProjectRepoAttachment;
-import io.autoint.entity.Repo;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
+
+import io.autoint.entity.ProjectRepoAttachment;
+import io.autoint.entity.Repo;
+import io.autoint.enums.RepoProvider;
 
 public interface ProjectRepoAttachmentRepository extends JpaRepository<ProjectRepoAttachment, UUID> {
 
@@ -22,7 +24,8 @@ public interface ProjectRepoAttachmentRepository extends JpaRepository<ProjectRe
     List<Repo> findReposByProjectId(@Param("projectId") UUID projectId);
 
     @Query("SELECT a.repo FROM ProjectRepoAttachment a WHERE a.project.id = :projectId AND a.repo.provider = :provider ORDER BY a.attachedAt DESC")
-    List<Repo> findReposByProjectIdAndProvider(@Param("projectId") UUID projectId, @Param("provider") RepoProvider provider);
+    List<Repo> findReposByProjectIdAndProvider(@Param("projectId") UUID projectId,
+            @Param("provider") RepoProvider provider);
 
     @Query("SELECT COUNT(a) FROM ProjectRepoAttachment a WHERE a.repo.id = :repoId")
     long countByRepoId(@Param("repoId") UUID repoId);
@@ -40,5 +43,6 @@ public interface ProjectRepoAttachmentRepository extends JpaRepository<ProjectRe
     boolean existsByProjectIdAndRepoFullName(@Param("projectId") UUID projectId, @Param("fullName") String fullName);
 
     @Query("SELECT a.repo FROM ProjectRepoAttachment a WHERE a.project.id = :projectId AND a.repo.fullName = :fullName")
-    Optional<Repo> findRepoByProjectIdAndFullName(@Param("projectId") UUID projectId, @Param("fullName") String fullName);
+    Optional<Repo> findRepoByProjectIdAndFullName(@Param("projectId") UUID projectId,
+            @Param("fullName") String fullName);
 }

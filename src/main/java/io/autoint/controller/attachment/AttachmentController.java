@@ -14,16 +14,14 @@ import org.springframework.web.bind.annotation.RestController;
 
 import io.autoint.dto.attachment.AttachmentDownloadResult;
 import io.autoint.service.attachment.AttachmentService;
+import lombok.RequiredArgsConstructor;
 
 @RestController
+@RequiredArgsConstructor
 @RequestMapping("/api/attachments")
 public class AttachmentController {
 
     private final AttachmentService attachmentService;
-
-    public AttachmentController(AttachmentService attachmentService) {
-        this.attachmentService = attachmentService;
-    }
 
     @GetMapping("/{id}")
     public ResponseEntity<byte[]> downloadAttachment(@PathVariable UUID id, @RequestParam(value = "token",required = true) String token) {

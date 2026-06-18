@@ -12,8 +12,8 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Service;
 
-import io.autoint.enums.TokenType;
 import io.autoint.dto.auth.TokenPair;
+import io.autoint.enums.TokenType;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
@@ -65,7 +65,7 @@ public class JwtService {
         UserDetails userPrincipal = (UserDetails) authentication.getPrincipal();
         return generateToken(userPrincipal.getUsername(), expirationInS, claims);
     }
-    
+
     public String generateToken(
             String subject,
             long expirationInS,
