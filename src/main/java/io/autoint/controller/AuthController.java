@@ -1,6 +1,6 @@
 package io.autoint.controller;
 
-
+import java.util.Map;
 import java.util.UUID;
 
 import jakarta.servlet.http.HttpServletRequest;
@@ -39,7 +39,8 @@ public class AuthController {
     public ResponseEntity<?> registerUser(@Valid @RequestBody RegisterRequest request) {
         // Save the new user to the database and return success response.
         authService.registerUser(request);
-        return ResponseEntity.ok("User registered successfully");
+        return ResponseEntity.ok(Map.of(
+                "message", "User registered successfully"));
     }
 
     @PostMapping("/login")
