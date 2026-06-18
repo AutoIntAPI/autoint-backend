@@ -1,0 +1,297 @@
+package io.autoint.service.project;
+
+import java.util.Comparator;
+import java.util.List;
+import java.util.UUID;
+
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import io.autoint.enums.OrganizationMemberRole;
+import io.autoint.enums.ProjectMemberStatus;
+import io.autoint.enums.ProjectRole;
+import io.autoint.event.ProjectCreatedEvent;
+import io.autoint.event.ProjectDeletedEvent;
+import io.autoint.event.ProjectUpdatedEvent;
+import io.autoint.exception.BadRequestException;
+import io.autoint.exception.NotFoundException;
+import io.autoint.dto.project.CreateProjectRequest;
+import io.autoint.dto.project.DeleteProjectRequest;
+import io.autoint.dto.project.ProjectListParams;
+import io.autoint.dto.project.ProjectMemberRequest;
+import io.autoint.dto.project.UpdateProjectRequest;
+import io.autoint.dto.project.ProjectDetailResponse;
+import io.autoint.dto.project.ProjectMemberSummaryResponse;
+import io.autoint.dto.project.ProjectSummaryResponse;
+import io.autoint.entity.Organization;
+import io.autoint.entity.Project;
+import io.autoint.entity.ProjectMember;
+import io.autoint.entity.User;
+import io.autoint.repository.project.ProjectMemberRepository;
+import io.autoint.repository.project.ProjectRepoAttachmentRepository;
+import io.autoint.repository.project.ProjectRepository;
+import io.autoint.security.context.AuthorizationService;
+import io.autoint.service.organization.OrganizationService;
+import io.autoint.service.user.UserService;
+import lombok.AllArgsConstructor;
+
+@Service
+@AllArgsConstructor
+public class ProjectService {
+
+    private final ProjectRepository projectRepository;
+    private final OrganizationService organizationService;
+    private final ProjectMemberRepository projectMemberRepository;
+    private final UserService userService;
+    private final ApplicationEventPublisher eventPublisher;
+    private final AuthorizationService authorizationService;
+    private final ProjectRepoAttachmentRepository projectRepoAttachmentRepository;
+
+    @Transactional(readOnly = true)
+    public List<ProjectSummaryResponse> listProjects(UUID organizationId, UUID callerId, ProjectListParams params) {
+        authorizationService.requireRole(
+            callerId, 
+            organizationId, 
+            OrganizationMemberRole.OWNER, 
+            OrganizationMemberRole.ADMIN, 
+            OrganizationMemberRole.MEMBER);
+
+        return projectRepository.findByOrganizationId(organizationId)
+                .stream()
+                .filter(project -> matchesSearch(project, params))
+                .filter(project -> params == null || params.getActive() == null || project.isActive() == params.getActive())
+                .sorted(buildComparator(params))
+                .map(this::toSummary)
+                .toList();
+    }
+
+    @Transactional
+    public ProjectDetailResponse createProject(UUID organizationId, UUID callerId, CreateProjectRequest req) {
+        Organization organization = organizationService.findOrganization(organizationId);
+        authorizationService.requireRole(
+                callerId,
+                organizationId,
+                OrganizationMemberRole.OWNER,
+                OrganizationMemberRole.ADMIN);
+
+        Project project = Project.builder()
+                .organization(organization)
+                .name(req.getName().trim())
+                .description(trimToNull(req.getDescription()))
+                .isPublic(Boolean.TRUE.equals(req.getIsPublic()))
+                .analysisInstructions(trimToNull(req.getAnalysisInstructions()))
+                .preferredReviewStyle(trimToNull(req.getPreferredReviewStyle()))
+                .includeSecurityReview(req.getIncludeSecurityReview() == null
+                        || Boolean.TRUE.equals(req.getIncludeSecurityReview()))
+                .build();
+
+        Project saved = projectRepository.save(project);
+
+        User caller = userService.findUserById(callerId);
+        ProjectMember ownerMember = ProjectMember.builder()
+                .project(saved)
+                .user(caller)
+                .projectRole(ProjectRole.OWNER)
+                .status(ProjectMemberStatus.ACTIVE)
+                .build();
+        projectMemberRepository.save(ownerMember);
+
+        // TODO: others new members
+        // add members if provided (members with existing user accounts will be added, others will be ignored)
+        if (req.getMembers() != null && !req.getMembers().isEmpty()) {
+            req.getMembers().forEach(memberReq -> upsertMember(saved, memberReq));
+        }
+
+        // ⚠️ REVIEW LATER: listeners are not implemented yet; event is published for future integrations.
+        eventPublisher.publishEvent(new ProjectCreatedEvent(saved.getId(), null, organizationId, callerId));
+        return toDetail(saved);
+    }
+
+    @Transactional(readOnly = true)
+    public ProjectDetailResponse getProject(UUID projectId, UUID callerId) {
+        Project project = findProject(projectId);
+
+        authorizationService.requireRole(
+                callerId,
+                projectId,
+                ProjectRole.OWNER,
+                ProjectRole.ADMIN,
+                ProjectRole.CONTRIBUTOR,
+                ProjectRole.VIEWER);
+
+        return toDetail(project);
+    }
+
+    @Transactional
+    public ProjectDetailResponse updateProject(UUID projectId, UUID callerId, UpdateProjectRequest req) {
+        Project project = findProject(projectId);
+
+        authorizationService.requireRole(
+                callerId,
+                projectId,
+                ProjectRole.OWNER,
+                ProjectRole.ADMIN);
+
+        if (req.getName() != null) {
+            project.setName(req.getName().trim());
+        }
+        if (req.getDescription() != null) {
+            project.setDescription(trimToNull(req.getDescription()));
+        }
+        if (req.getActive() != null) {
+            project.setActive(req.getActive());
+        }
+        if (req.getIsPublic() != null) {
+            project.setPublic(req.getIsPublic());
+        }
+        if (req.getAnalysisInstructions() != null) {
+            project.setAnalysisInstructions(trimToNull(req.getAnalysisInstructions()));
+        }
+        if (req.getPreferredReviewStyle() != null) {
+            project.setPreferredReviewStyle(trimToNull(req.getPreferredReviewStyle()));
+        }
+        if (req.getIncludeSecurityReview() != null) {
+            project.setIncludeSecurityReview(req.getIncludeSecurityReview());
+        }
+
+        Project updated = projectRepository.save(project);
+        // ⚠️ REVIEW LATER: listeners are not implemented yet; event is published for future integrations.
+        eventPublisher.publishEvent(new ProjectUpdatedEvent(updated.getId(), callerId));
+        return toDetail(updated);
+    }
+
+    @Transactional
+    public void deleteProject(UUID projectId, UUID callerId, DeleteProjectRequest req) {
+        Project project = findProject(projectId);
+
+        authorizationService.requireRole(
+                callerId,
+                projectId,
+                ProjectRole.OWNER);
+
+        if (!project.getName().equals(req.getConfirmProjectName().trim())) {
+            throw new BadRequestException("Project name confirmation does not match.");
+        }
+
+        UUID orgId = project.getOrganization().getId();
+        projectRepository.delete(project);
+
+        // ⚠️ REVIEW LATER: listeners are not implemented yet; event is published for future integrations.
+        eventPublisher.publishEvent(new ProjectDeletedEvent(projectId, null, orgId, callerId, trimToNull(req.getReason())));
+        // ⚠️ REVIEW LATER: archive_project_artifacts and remove_project_webhooks async side effects are not implemented.
+    }
+
+    private void upsertMember(Project project, ProjectMemberRequest memberReq) {
+        User user = userService.findUserById(memberReq.getUserId());
+        ProjectMember member = projectMemberRepository.findByProject_IdAndUser_Id(project.getId(), memberReq.getUserId())
+                .orElseGet(() -> ProjectMember.builder().project(project).user(user).build());
+
+        member.setProjectRole(memberReq.getProjectRole());
+        projectMemberRepository.save(member);
+    }
+
+    public Project findProject(UUID projectId) {
+        return projectRepository.findById(projectId)
+                .orElseThrow(() -> new NotFoundException("Project not found: " + projectId));
+    }
+
+    private ProjectSummaryResponse toSummary(Project project) {
+        List<ProjectMember> rawMembers = projectMemberRepository.findByProject_Id(project.getId());
+        List<ProjectMemberSummaryResponse> members = rawMembers.stream()
+                .map(this::toMemberResponse)
+                .toList();
+        List<UUID> repoIds = projectRepoAttachmentRepository.findReposByProjectId(project.getId())
+                .stream()
+                .map(r -> r.getId())
+                .toList();
+        return ProjectSummaryResponse.builder()
+                .id(project.getId())
+                .organizationId(project.getOrganization().getId())
+                .name(project.getName())
+                .description(project.getDescription())
+                .active(project.isActive())
+                .publicAccess(project.isPublic())
+                .members(members)
+                .memberCount(rawMembers.size())
+                .repoCount(repoIds.size())
+                .repoIds(repoIds)
+                .analysisInstructions(project.getAnalysisInstructions())
+                .preferredReviewStyle(project.getPreferredReviewStyle())
+                .includeSecurityReview(project.isIncludeSecurityReview())
+                .createdAt(project.getCreatedAt())
+                .updatedAt(project.getUpdatedAt())
+                .build();
+    }
+
+    private ProjectDetailResponse toDetail(Project project) {
+        List<ProjectMember> rawMembers = projectMemberRepository.findByProject_Id(project.getId());
+        List<ProjectMemberSummaryResponse> members = rawMembers.stream()
+                .map(this::toMemberResponse)
+                .toList();
+        List<UUID> repoIds = projectRepoAttachmentRepository.findReposByProjectId(project.getId())
+                .stream()
+                .map(r -> r.getId())
+                .toList();
+
+        return ProjectDetailResponse.builder()
+                .id(project.getId())
+                .organizationId(project.getOrganization().getId())
+                .name(project.getName())
+                .description(project.getDescription())
+                .active(project.isActive())
+                .publicAccess(project.isPublic())
+                .members(members)
+                .memberCount(rawMembers.size())
+                .repoCount(repoIds.size())
+                .repoIds(repoIds)
+                .analysisInstructions(project.getAnalysisInstructions())
+                .preferredReviewStyle(project.getPreferredReviewStyle())
+                .includeSecurityReview(project.isIncludeSecurityReview())
+                .createdAt(project.getCreatedAt())
+                .updatedAt(project.getUpdatedAt())
+                .build();
+    }
+
+    private ProjectMemberSummaryResponse toMemberResponse(ProjectMember member) {
+        User user = member.getUser();
+        String avatarUrl = user.getAvatarUrl();
+        return ProjectMemberSummaryResponse.builder()
+                .userId(user.getId())
+                .email(user.getEmail())
+                .fullName(buildFullName(user))
+                .avatarUrl(avatarUrl)
+                .projectRole(member.getProjectRole().name())
+                .joinedAt(member.getJoinedAt())
+                .build();
+    }
+
+    private boolean matchesSearch(Project project, ProjectListParams params) {
+        if (params == null || params.getSearch() == null || params.getSearch().isBlank()) {
+            return true;
+        }
+        String keyword = params.getSearch().trim().toLowerCase();
+        String name = project.getName() == null ? "" : project.getName().toLowerCase();
+        return name.contains(keyword);
+    }
+
+    // Sorting is fixed: always order by creation date descending.
+    private Comparator<Project> buildComparator(ProjectListParams params) {
+        return Comparator.comparing(Project::getCreatedAt,
+                        Comparator.nullsLast(Comparator.naturalOrder()))
+                .reversed();
+    }
+
+    private String trimToNull(String value) {
+        if (value == null) {
+            return null;
+        }
+        String trimmed = value.trim();
+        return trimmed.isEmpty() ? null : trimmed;
+    }
+
+    private String buildFullName(User user) {
+        String name = user.getDisplayName() == null ? "" : user.getDisplayName().trim();
+        return name.isEmpty() ? null : name;
+    }
+}

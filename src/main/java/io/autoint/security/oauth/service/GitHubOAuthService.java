@@ -2,9 +2,9 @@ package io.autoint.security.oauth.service;
 
 import org.springframework.stereotype.Service;
 
-import io.autoint.model.dto.TokenPair;
-import io.autoint.model.dto.response.GitHubOAuthResponse;
-import io.autoint.model.entity.User;
+import io.autoint.dto.auth.TokenPair;
+import io.autoint.dto.auth.GitHubOAuthResponse;
+import io.autoint.entity.User;
 import io.autoint.security.oauth.client.OAuthClient;
 import io.autoint.security.oauth.config.GitHubOAuthProperties;
 import io.autoint.security.oauth.model.OAuthIdentity;

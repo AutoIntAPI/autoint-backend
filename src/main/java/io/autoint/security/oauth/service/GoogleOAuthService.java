@@ -1,7 +1,7 @@
 package io.autoint.security.oauth.service;
 
-import io.autoint.model.dto.TokenPair;
-import io.autoint.model.entity.User;
+import io.autoint.dto.auth.TokenPair;
+import io.autoint.entity.User;
 import io.autoint.security.oauth.client.GoogleOAuthClient;
 import io.autoint.security.oauth.config.GoogleOAuthProperties;
 import io.autoint.security.oauth.model.OAuthIdentity;

@@ -4,8 +4,8 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.stereotype.Service;
 
-import io.autoint.model.dto.TokenPair;
-import io.autoint.model.entity.User;
+import io.autoint.dto.auth.TokenPair;
+import io.autoint.entity.User;
 import io.autoint.security.jwt.JwtService;
 import lombok.RequiredArgsConstructor;
 

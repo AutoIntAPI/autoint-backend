@@ -1,6 +1,6 @@
 package io.autoint.security.auth;
 
-import io.autoint.model.dto.TokenPair;
+import io.autoint.dto.auth.TokenPair;
 import io.autoint.security.jwt.JwtService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
