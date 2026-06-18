@@ -131,4 +131,15 @@ public class AuthService {
     public TokenPair refreshToken(@Valid RefreshTokenRequest request) {
         return refreshToken(request != null ? request.getRefreshToken() : null);
     }
+
+    public void resendVerification(String email) {
+        if (email == null || email.isBlank()) {
+            return;
+        }
+
+        String normalizedEmail = email.trim().toLowerCase();
+        userRepository.findByEmail(normalizedEmail)
+                .filter(user -> !user.isEmailVerified())
+                .ifPresent(user -> userService.sendVerificationEmail(user.getId()));
+    }
 }
