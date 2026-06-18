@@ -1,6 +1,5 @@
 package io.autoint.controller;
 
-import java.util.Map;
 import java.util.UUID;
 
 import jakarta.servlet.http.HttpServletRequest;
@@ -18,6 +17,7 @@ import io.autoint.model.dto.request.LoginRequest;
 import io.autoint.model.dto.request.RefreshTokenRequest;
 import io.autoint.model.dto.request.ResendVerificationRequest;
 import io.autoint.model.dto.request.RegisterRequest;
+import io.autoint.model.dto.response.MessageResponse;
 import io.autoint.security.auth.AuthService;
 import io.autoint.security.auth.RefreshTokenCookieService;
 import io.autoint.security.context.AuthenticatedUserContextService;
@@ -36,11 +36,11 @@ public class AuthController {
     private final RefreshTokenCookieService refreshTokenCookieService;
 
     @PostMapping("/register")
-    public ResponseEntity<?> registerUser(@Valid @RequestBody RegisterRequest request) {
-        // Save the new user to the database and return success response.
+    public ResponseEntity<MessageResponse> registerUser(@Valid @RequestBody RegisterRequest request) {
         authService.registerUser(request);
-        return ResponseEntity.ok(Map.of(
-                "message", "User registered successfully"));
+        return ResponseEntity.ok(MessageResponse.builder()
+                .message("User registered successfully")
+                .build());
     }
 
     @PostMapping("/login")
@@ -63,19 +63,23 @@ public class AuthController {
     }
 
     @PostMapping("/logout")
-    public ResponseEntity<?> logout(HttpServletResponse response) {
+    public ResponseEntity<MessageResponse> logout(HttpServletResponse response) {
         refreshTokenCookieService.clearRefreshTokenCookie(response);
-        return ResponseEntity.ok("Logged out");
+        return ResponseEntity.ok(MessageResponse.builder()
+                .message("Logged out")
+                .build());
     }
 
     @GetMapping("/verify-email")
-    public ResponseEntity<?> verifyEmail(@RequestParam String token) {
+    public ResponseEntity<MessageResponse> verifyEmail(@RequestParam String token) {
         authService.verifyEmail(token);
-        return ResponseEntity.ok("Email verified successfully");
+        return ResponseEntity.ok(MessageResponse.builder()
+                .message("Email verified successfully")
+                .build());
     }
 
     @PostMapping("/resend-verification")
-    public ResponseEntity<?> resendVerification(
+    public ResponseEntity<MessageResponse> resendVerification(
             @Valid @RequestBody(required = false) ResendVerificationRequest request) {
         if (request != null && request.getEmail() != null && !request.getEmail().isBlank()) {
             authService.resendVerification(request.getEmail());
@@ -83,6 +87,8 @@ public class AuthController {
             UUID userId = authenticatedUserContextService.getCurrentUserId();
             userService.sendVerificationEmail(userId);
         }
-        return ResponseEntity.ok("If an unverified account exists for that email, a verification email has been sent.");
+        return ResponseEntity.ok(MessageResponse.builder()
+                .message("If an unverified account exists for that email, a verification email has been sent.")
+                .build());
     }
 }
