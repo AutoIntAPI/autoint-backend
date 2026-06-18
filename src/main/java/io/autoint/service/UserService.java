@@ -235,7 +235,7 @@ public class UserService {
             throw new BadRequestException("No email address set on this account.");
         }
         String token = jwtService.generateEmailVerificationToken(userId, email);
-        String link = baseUrl + "/api/auth/verify-email?token=" + token;
+        String link = baseUrl + "/auth/verify-email?token=" + token;
         emailService.sendEmailVerificationEmail(email, link);
     }
 
