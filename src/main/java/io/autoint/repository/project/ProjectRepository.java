@@ -1,10 +1,11 @@
 package io.autoint.repository.project;
 
-import io.autoint.entity.Project;
-
 import java.util.List;
 import java.util.UUID;
+
 import org.springframework.data.jpa.repository.JpaRepository;
+
+import io.autoint.entity.Project;
 
 public interface ProjectRepository extends JpaRepository<Project, UUID> {
 

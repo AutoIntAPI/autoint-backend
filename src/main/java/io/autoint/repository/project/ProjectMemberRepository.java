@@ -26,13 +26,15 @@ public interface ProjectMemberRepository extends JpaRepository<ProjectMember, UU
     Page<ProjectMember> findByProject_Id(UUID projectId, Pageable pageable);
 
     /**
-     * Returns all project IDs within the given organization that the user belongs to.
+     * Returns all project IDs within the given organization that the user belongs
+     * to.
      */
     @Query("SELECT m.project FROM ProjectMember m WHERE m.project.organization.id = :orgId AND m.user.id = :userId")
     List<Project> findProjectsByOrgIdAndUserId(@Param("orgId") UUID orgId, @Param("userId") UUID userId);
 
     /**
-     * Returns all organization IDs for organizations where the user is a project member.
+     * Returns all organization IDs for organizations where the user is a project
+     * member.
      */
     @Query("SELECT DISTINCT m.project.organization.id FROM ProjectMember m WHERE m.user.id = :userId")
     List<UUID> findOrganizationIdsByUserId(@Param("userId") UUID userId);

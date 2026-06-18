@@ -1,10 +1,11 @@
 package io.autoint.service.integration;
 
-import io.autoint.exception.SlackNotificationException;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.web.reactive.function.client.WebClient;
 import org.springframework.web.reactive.function.client.WebClientResponseException;
+
+import io.autoint.exception.SlackNotificationException;
+import lombok.extern.slf4j.Slf4j;
 
 @Service
 @Slf4j
@@ -40,11 +41,12 @@ public class SlackService {
     }
 
     private String escapeJson(String text) {
-        if (text == null) return "";
+        if (text == null)
+            return "";
         return text.replace("\\", "\\\\")
-                   .replace("\"", "\\\"")
-                   .replace("\n", "\\n")
-                   .replace("\r", "\\r")
-                   .replace("\t", "\\t");
+                .replace("\"", "\\\"")
+                .replace("\n", "\\n")
+                .replace("\r", "\\r")
+                .replace("\t", "\\t");
     }
 }

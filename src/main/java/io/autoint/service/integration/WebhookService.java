@@ -1,29 +1,34 @@
 package io.autoint.service.integration;
 
-import io.autoint.enums.AnalysisStatus;
-import io.autoint.enums.PRStatus;
-import io.autoint.enums.RepoProvider;
-import io.autoint.event.WebhookReceivedEvent;
-import io.autoint.exception.UnauthorizedException;
-import io.autoint.exception.NotFoundException;
-import io.autoint.entity.PullRequest;
-import io.autoint.entity.Repo;
-import io.autoint.repository.pullrequest.PullRequestRepository;
-import io.autoint.repository.repo.RepoRepository;
 import java.nio.charset.StandardCharsets;
 import java.security.InvalidKeyException;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
+
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
-import lombok.extern.slf4j.Slf4j;
+
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import io.autoint.entity.PullRequest;
+import io.autoint.entity.Repo;
+import io.autoint.enums.AnalysisStatus;
+import io.autoint.enums.PRStatus;
+import io.autoint.enums.RepoProvider;
+import io.autoint.event.WebhookReceivedEvent;
+import io.autoint.exception.NotFoundException;
+import io.autoint.exception.UnauthorizedException;
+import io.autoint.repository.pullrequest.PullRequestRepository;
+import io.autoint.repository.repo.RepoRepository;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+
 @Service
 @Slf4j
+@RequiredArgsConstructor
 public class WebhookService {
 
     private static final String HMAC_SHA256 = "HmacSHA256";
@@ -32,26 +37,20 @@ public class WebhookService {
     private final PullRequestRepository pullRequestRepository;
     private final ApplicationEventPublisher eventPublisher;
 
-    public WebhookService(RepoRepository repoRepository,
-                          PullRequestRepository pullRequestRepository,
-                          ApplicationEventPublisher eventPublisher) {
-        this.repoRepository = repoRepository;
-        this.pullRequestRepository = pullRequestRepository;
-        this.eventPublisher = eventPublisher;
-    }
-
     @Transactional
     public void handleGitHubWebhook(String eventType, String signatureHeader, String rawBody) {
         if (eventType == null || eventType.isBlank()) {
             throw new IllegalArgumentException("X-GitHub-Event header is missing.");
         }
 
-        // Resolve repo from payload before signature check requires knowing the repo secret.
-        // Strategy: extract fullName from payload, look up repo, then validate signature.
+        // Resolve repo from payload before signature check requires knowing the repo
+        // secret.
+        // Strategy: extract fullName from payload, look up repo, then validate
+        // signature.
         String fullName = extractGitHubFullName(rawBody);
         Repo repo = repoRepository.findByProviderAndFullName(RepoProvider.GITHUB, fullName)
-            .orElseThrow(() -> new NotFoundException(
-                "No connected GitHub repository found for: " + fullName));
+                .orElseThrow(() -> new NotFoundException(
+                        "No connected GitHub repository found for: " + fullName));
 
         if (!validateGitHubSignature(rawBody, signatureHeader, repo.getWebhookSecret())) {
             throw new UnauthorizedException("Invalid GitHub webhook signature.");
@@ -96,8 +95,8 @@ public class WebhookService {
 
         String fullName = extractGitLabFullName(rawBody);
         Repo repo = repoRepository.findByProviderAndFullName(RepoProvider.GITLAB, fullName)
-            .orElseThrow(() -> new NotFoundException(
-                "No connected GitLab repository found for: " + fullName));
+                .orElseThrow(() -> new NotFoundException(
+                        "No connected GitLab repository found for: " + fullName));
 
         if (!validateGitLabToken(tokenHeader, repo.getWebhookSecret())) {
             throw new UnauthorizedException("Invalid GitLab webhook token.");
@@ -127,10 +126,10 @@ public class WebhookService {
         };
 
         upsertPullRequest(repo, prNumber, prTitle,
-            author != null ? author : "unknown",
-            sourceBranch != null ? sourceBranch : "",
-            targetBranch != null ? targetBranch : "",
-            prStatus);
+                author != null ? author : "unknown",
+                sourceBranch != null ? sourceBranch : "",
+                targetBranch != null ? targetBranch : "",
+                prStatus);
 
         // ⚠️ REVIEW LATER: queue_pr_analysis async side effect not yet implemented
         eventPublisher.publishEvent(new WebhookReceivedEvent(RepoProvider.GITLAB, eventType, repo.getId(), prNumber));
@@ -147,8 +146,8 @@ public class WebhookService {
             String computedHex = "sha256=" + HexFormat.of().formatHex(computedHash);
             // Constant-time comparison to prevent timing attacks
             return MessageDigest.isEqual(
-                computedHex.getBytes(StandardCharsets.UTF_8),
-                signatureHeader.getBytes(StandardCharsets.UTF_8));
+                    computedHex.getBytes(StandardCharsets.UTF_8),
+                    signatureHeader.getBytes(StandardCharsets.UTF_8));
         } catch (NoSuchAlgorithmException | InvalidKeyException e) {
             log.error("HMAC-SHA256 computation failed", e);
             return false;
@@ -165,17 +164,17 @@ public class WebhookService {
     // ── private helpers ───────────────────────────────────────────────────────
 
     private void upsertPullRequest(Repo repo, int prNumber, String title,
-                                   String author, String sourceBranch, String targetBranch,
-                                   PRStatus status) {
+            String author, String sourceBranch, String targetBranch,
+            PRStatus status) {
         PullRequest pr = pullRequestRepository
-            .findByRepoId(repo.getId()).stream()
-            .filter(p -> p.getPrNumber() == prNumber)
-            .findFirst()
-            .orElseGet(() -> PullRequest.builder()
-                .repo(repo)
-                .prNumber(prNumber)
-                .analysisStatus(AnalysisStatus.PENDING)
-                .build());
+                .findByRepoId(repo.getId()).stream()
+                .filter(p -> p.getPrNumber() == prNumber)
+                .findFirst()
+                .orElseGet(() -> PullRequest.builder()
+                        .repo(repo)
+                        .prNumber(prNumber)
+                        .analysisStatus(AnalysisStatus.PENDING)
+                        .build());
 
         pr.setTitle(title);
         pr.setAuthor(author != null ? author : "unknown");
@@ -186,7 +185,8 @@ public class WebhookService {
     }
 
     // ── minimal JSON field extractors (no Jackson dependency on raw body) ──────
-    // ⚠️ REVIEW LATER: replace with proper Jackson ObjectNode parsing once webhook parsing is productionised
+    // ⚠️ REVIEW LATER: replace with proper Jackson ObjectNode parsing once webhook
+    // parsing is productionised
 
     private String extractGitHubFullName(String body) {
         // "repository": { "full_name": "owner/repo" }
@@ -203,27 +203,36 @@ public class WebhookService {
     private String extractJsonStringField(String json, String field) {
         String key = "\"" + field + "\"";
         int idx = json.indexOf(key);
-        if (idx < 0) return null;
+        if (idx < 0)
+            return null;
         int colon = json.indexOf(':', idx + key.length());
-        if (colon < 0) return null;
+        if (colon < 0)
+            return null;
         int quote1 = json.indexOf('"', colon + 1);
-        if (quote1 < 0) return null;
+        if (quote1 < 0)
+            return null;
         int quote2 = json.indexOf('"', quote1 + 1);
-        if (quote2 < 0) return null;
+        if (quote2 < 0)
+            return null;
         return json.substring(quote1 + 1, quote2);
     }
 
     private Integer extractJsonIntField(String json, String field) {
         String key = "\"" + field + "\"";
         int idx = json.indexOf(key);
-        if (idx < 0) return null;
+        if (idx < 0)
+            return null;
         int colon = json.indexOf(':', idx + key.length());
-        if (colon < 0) return null;
+        if (colon < 0)
+            return null;
         int start = colon + 1;
-        while (start < json.length() && Character.isWhitespace(json.charAt(start))) start++;
+        while (start < json.length() && Character.isWhitespace(json.charAt(start)))
+            start++;
         int end = start;
-        while (end < json.length() && (Character.isDigit(json.charAt(end)) || json.charAt(end) == '-')) end++;
-        if (start == end) return null;
+        while (end < json.length() && (Character.isDigit(json.charAt(end)) || json.charAt(end) == '-'))
+            end++;
+        if (start == end)
+            return null;
         try {
             return Integer.parseInt(json.substring(start, end));
         } catch (NumberFormatException e) {
@@ -234,69 +243,87 @@ public class WebhookService {
     private boolean extractJsonBooleanField(String json, String field) {
         String key = "\"" + field + "\"";
         int idx = json.indexOf(key);
-        if (idx < 0) return false;
+        if (idx < 0)
+            return false;
         int colon = json.indexOf(':', idx + key.length());
-        if (colon < 0) return false;
+        if (colon < 0)
+            return false;
         int start = colon + 1;
-        while (start < json.length() && Character.isWhitespace(json.charAt(start))) start++;
+        while (start < json.length() && Character.isWhitespace(json.charAt(start)))
+            start++;
         return json.startsWith("true", start);
     }
 
     private boolean extractNestedJsonBooleanField(String json, String parent, String field) {
         String parentKey = "\"" + parent + "\"";
         int parentIdx = json.indexOf(parentKey);
-        if (parentIdx < 0) return false;
+        if (parentIdx < 0)
+            return false;
         int brace = json.indexOf('{', parentIdx);
-        if (brace < 0) return false;
+        if (brace < 0)
+            return false;
         int end = findClosingBrace(json, brace);
-        if (end < 0) return false;
+        if (end < 0)
+            return false;
         return extractJsonBooleanField(json.substring(brace, end + 1), field);
     }
 
     private String extractNestedJsonStringField(String json, String parent, String field) {
         String parentKey = "\"" + parent + "\"";
         int parentIdx = json.indexOf(parentKey);
-        if (parentIdx < 0) return null;
+        if (parentIdx < 0)
+            return null;
         int brace = json.indexOf('{', parentIdx);
-        if (brace < 0) return null;
+        if (brace < 0)
+            return null;
         int end = findClosingBrace(json, brace);
-        if (end < 0) return null;
+        if (end < 0)
+            return null;
         return extractJsonStringField(json.substring(brace, end + 1), field);
     }
 
     private Integer extractNestedJsonIntField(String json, String parent, String field) {
         String parentKey = "\"" + parent + "\"";
         int parentIdx = json.indexOf(parentKey);
-        if (parentIdx < 0) return null;
+        if (parentIdx < 0)
+            return null;
         int brace = json.indexOf('{', parentIdx);
-        if (brace < 0) return null;
+        if (brace < 0)
+            return null;
         int end = findClosingBrace(json, brace);
-        if (end < 0) return null;
+        if (end < 0)
+            return null;
         return extractJsonIntField(json.substring(brace, end + 1), field);
     }
 
     private String extractNestedNestedStringField(String json, String parent, String child, String field) {
-        // For GitLab: "user": { "username": "..." } — field is null when child IS the value
+        // For GitLab: "user": { "username": "..." } — field is null when child IS the
+        // value
         if (field == null) {
             return extractNestedJsonStringField(json, parent, child);
         }
         String parentKey = "\"" + parent + "\"";
         int parentIdx = json.indexOf(parentKey);
-        if (parentIdx < 0) return null;
+        if (parentIdx < 0)
+            return null;
         int brace = json.indexOf('{', parentIdx);
-        if (brace < 0) return null;
+        if (brace < 0)
+            return null;
         int end = findClosingBrace(json, brace);
-        if (end < 0) return null;
+        if (end < 0)
+            return null;
         return extractNestedJsonStringField(json.substring(brace, end + 1), child, field);
     }
 
     private int findClosingBrace(String json, int openPos) {
         int depth = 0;
         for (int i = openPos; i < json.length(); i++) {
-            if (json.charAt(i) == '{') depth++;
+            if (json.charAt(i) == '{')
+                depth++;
             else if (json.charAt(i) == '}') {
                 depth--;
-                if (depth == 0) return i;
+                if (depth == 0)
+                    return i;
             }
         }
         return -1;

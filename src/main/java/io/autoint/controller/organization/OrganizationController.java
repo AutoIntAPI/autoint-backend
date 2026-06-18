@@ -1,18 +1,8 @@
 package io.autoint.controller.organization;
 
-import io.autoint.dto.organization.CreateOrganizationRequest;
-import io.autoint.dto.organization.DeleteOrganizationRequest;
-import io.autoint.dto.organization.OrgListParams;
-import io.autoint.dto.organization.UpdateOrganizationRequest;
-import io.autoint.dto.organization.OrganizationDetailResponse;
-import io.autoint.dto.organization.OrganizationSummaryResponse;
-import io.autoint.security.context.AuthenticatedUserContextService;
-import io.autoint.service.organization.OrganizationService;
-import jakarta.validation.Valid;
-import lombok.AllArgsConstructor;
-
 import java.util.List;
 import java.util.UUID;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.annotation.Validated;
@@ -25,6 +15,17 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import io.autoint.dto.organization.CreateOrganizationRequest;
+import io.autoint.dto.organization.DeleteOrganizationRequest;
+import io.autoint.dto.organization.OrgListParams;
+import io.autoint.dto.organization.OrganizationDetailResponse;
+import io.autoint.dto.organization.OrganizationSummaryResponse;
+import io.autoint.dto.organization.UpdateOrganizationRequest;
+import io.autoint.security.context.AuthenticatedUserContextService;
+import io.autoint.service.organization.OrganizationService;
+import jakarta.validation.Valid;
+import lombok.AllArgsConstructor;
+
 @RestController
 @RequestMapping("/api/organizations")
 @Validated
@@ -35,13 +36,15 @@ public class OrganizationController {
     private final AuthenticatedUserContextService authenticatedUserContextService;
 
     @GetMapping
-    public ResponseEntity<List<OrganizationSummaryResponse>> listMyOrganizations(@Valid @ModelAttribute OrgListParams params) {
+    public ResponseEntity<List<OrganizationSummaryResponse>> listMyOrganizations(
+            @Valid @ModelAttribute OrgListParams params) {
         UUID userId = authenticatedUserContextService.getCurrentUserId();
         return ResponseEntity.ok(organizationService.listMyOrganizations(userId, params));
     }
 
     @PostMapping
-    public ResponseEntity<OrganizationDetailResponse> createOrganization(@Valid @RequestBody CreateOrganizationRequest request) {
+    public ResponseEntity<OrganizationDetailResponse> createOrganization(
+            @Valid @RequestBody CreateOrganizationRequest request) {
         UUID userId = authenticatedUserContextService.getCurrentUserId();
         return ResponseEntity.status(HttpStatus.CREATED).body(organizationService.createOrganization(userId, request));
     }
@@ -54,14 +57,14 @@ public class OrganizationController {
 
     @PatchMapping("/{organizationId}")
     public ResponseEntity<OrganizationDetailResponse> updateOrganization(@PathVariable UUID organizationId,
-                                                                         @Valid @RequestBody UpdateOrganizationRequest request) {
+            @Valid @RequestBody UpdateOrganizationRequest request) {
         UUID userId = authenticatedUserContextService.getCurrentUserId();
         return ResponseEntity.ok(organizationService.updateOrganization(organizationId, userId, request));
     }
 
     @PostMapping("/{organizationId}/delete")
     public ResponseEntity<Void> deleteOrganization(@PathVariable UUID organizationId,
-                                                   @Valid @RequestBody DeleteOrganizationRequest request) {
+            @Valid @RequestBody DeleteOrganizationRequest request) {
         UUID userId = authenticatedUserContextService.getCurrentUserId();
         organizationService.deleteOrganization(organizationId, userId, request);
         return ResponseEntity.noContent().build();

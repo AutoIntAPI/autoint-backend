@@ -44,7 +44,8 @@ public class GitHubOAuthClient implements OAuthClient {
             throw new UnauthorizedException("GitHub account must have a verified email to complete sign-in.");
         }
 
-        return new OAuthIdentity("github", githubId, emailResolution.email(), emailResolution.verified(), name, avatarUrl);
+        return new OAuthIdentity("github", githubId, emailResolution.email(), emailResolution.verified(), name,
+                avatarUrl);
     }
 
     private String exchangeCodeForAccessToken(String code) {
@@ -114,5 +115,6 @@ public class GitHubOAuthClient implements OAuthClient {
         }
     }
 
-    private record EmailResolution(String email, boolean verified) {}
+    private record EmailResolution(String email, boolean verified) {
+    }
 }

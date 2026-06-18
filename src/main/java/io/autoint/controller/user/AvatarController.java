@@ -20,20 +20,16 @@ import io.autoint.dto.attachment.AttachmentDownloadResult;
 import io.autoint.dto.attachment.AvatarUploadResponse;
 import io.autoint.security.context.AuthenticatedUserContextService;
 import io.autoint.service.user.AvatarService;
+import lombok.RequiredArgsConstructor;
 
 
 @RestController
 @RequestMapping("/api/users")
+@RequiredArgsConstructor
 public class AvatarController {
 
     private final AvatarService avatarService;
     private final AuthenticatedUserContextService authenticatedUserContextService;
-
-    public AvatarController(AvatarService avatarService,
-                            AuthenticatedUserContextService authenticatedUserContextService) {
-        this.avatarService = avatarService;
-        this.authenticatedUserContextService = authenticatedUserContextService;
-    }
 
     // ⚠️ REVIEW LATER: controller depends on storage strategy decision and auth module
 

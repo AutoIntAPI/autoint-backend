@@ -1,13 +1,15 @@
 package io.autoint.security.oauth.resolver;
 
-import io.autoint.enums.UserRoleName;
+import java.util.Optional;
+import java.util.Set;
+
+import org.springframework.stereotype.Service;
+
 import io.autoint.entity.User;
+import io.autoint.enums.UserRoleName;
 import io.autoint.repository.user.UserRepository;
 import io.autoint.security.oauth.model.OAuthIdentity;
 import io.autoint.service.organization.OrganizationService;
-import java.util.Optional;
-import java.util.Set;
-import org.springframework.stereotype.Service;
 
 @Service
 public class GoogleOAuthUserResolver extends AbstractOAuthUserResolver {

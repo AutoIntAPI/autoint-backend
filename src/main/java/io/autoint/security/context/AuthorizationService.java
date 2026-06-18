@@ -5,13 +5,13 @@ import java.util.UUID;
 
 import org.springframework.stereotype.Service;
 
+import io.autoint.entity.OrganizationMember;
+import io.autoint.entity.ProjectMember;
 import io.autoint.enums.OrganizationMemberRole;
 import io.autoint.enums.ProjectRole;
 import io.autoint.enums.UserRoleName;
 import io.autoint.exception.ForbiddenException;
 import io.autoint.exception.NotFoundException;
-import io.autoint.entity.OrganizationMember;
-import io.autoint.entity.ProjectMember;
 import io.autoint.repository.organization.OrganizationMemberRepository;
 import io.autoint.repository.project.ProjectMemberRepository;
 import io.autoint.repository.project.ProjectRepoAttachmentRepository;
@@ -58,8 +58,8 @@ public class AuthorizationService {
      */
     public boolean isSystemAdmin(UUID userId) {
         return userRepo.findById(userId)
-            .map(u -> u.getRoles() != null && u.getRoles().contains(UserRoleName.ADMIN))
-            .orElse(false);
+                .map(u -> u.getRoles() != null && u.getRoles().contains(UserRoleName.ADMIN))
+                .orElse(false);
     }
 
     /**
@@ -70,7 +70,6 @@ public class AuthorizationService {
             throw new ForbiddenException("This action requires system administrator privileges.");
         }
     }
-
 
     // ── requireRole overloads ────────────────────────────────────────────
 
@@ -123,7 +122,8 @@ public class AuthorizationService {
     // ── PR-level ────────────────────────────────────────────────────────
 
     /**
-     * Throws ForbiddenException if user is not a member of any project in the organization
+     * Throws ForbiddenException if user is not a member of any project in the
+     * organization
      * that owns the repository containing this PR.
      * System admins bypass this check.
      */

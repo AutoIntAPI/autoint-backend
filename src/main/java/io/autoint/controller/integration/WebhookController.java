@@ -9,16 +9,14 @@ import org.springframework.web.bind.annotation.RestController;
 
 import io.autoint.dto.shared.MessageResponse;
 import io.autoint.service.integration.WebhookService;
+import lombok.RequiredArgsConstructor;
 
 @RestController
 @RequestMapping("/api/webhooks")
+@RequiredArgsConstructor
 public class WebhookController {
 
     private final WebhookService webhookService;
-
-    public WebhookController(WebhookService webhookService) {
-        this.webhookService = webhookService;
-    }
 
     @PostMapping("/github")
     public ResponseEntity<MessageResponse> handleGitHubWebhook(

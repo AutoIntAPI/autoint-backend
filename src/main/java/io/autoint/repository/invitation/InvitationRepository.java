@@ -1,11 +1,13 @@
 package io.autoint.repository.invitation;
 
-import io.autoint.enums.InvitationStatus;
-import io.autoint.entity.Invitation;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+
 import org.springframework.data.jpa.repository.JpaRepository;
+
+import io.autoint.entity.Invitation;
+import io.autoint.enums.InvitationStatus;
 
 public interface InvitationRepository extends JpaRepository<Invitation, UUID> {
 

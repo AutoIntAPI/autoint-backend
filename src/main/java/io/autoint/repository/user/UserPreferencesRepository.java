@@ -1,9 +1,11 @@
 package io.autoint.repository.user;
 
-import io.autoint.entity.UserPreferences;
 import java.util.Optional;
 import java.util.UUID;
+
 import org.springframework.data.jpa.repository.JpaRepository;
+
+import io.autoint.entity.UserPreferences;
 
 public interface UserPreferencesRepository extends JpaRepository<UserPreferences, UUID> {
 

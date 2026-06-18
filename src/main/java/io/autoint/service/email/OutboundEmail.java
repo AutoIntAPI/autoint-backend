@@ -1,4 +1,4 @@
-package io.autoint.service.integration.email;
+package io.autoint.service.email;
 
 public record OutboundEmail(
         String to,
