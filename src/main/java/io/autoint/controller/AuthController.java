@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.RestController;
 import io.autoint.model.dto.TokenPair;
 import io.autoint.model.dto.request.LoginRequest;
 import io.autoint.model.dto.request.RefreshTokenRequest;
+import io.autoint.model.dto.request.ResendVerificationRequest;
 import io.autoint.model.dto.request.RegisterRequest;
 import io.autoint.security.auth.AuthService;
 import io.autoint.security.auth.RefreshTokenCookieService;
@@ -73,9 +74,14 @@ public class AuthController {
     }
 
     @PostMapping("/resend-verification")
-    public ResponseEntity<?> resendVerification() {
-        UUID userId = authenticatedUserContextService.getCurrentUserId();
-        userService.sendVerificationEmail(userId);
-        return ResponseEntity.ok("Verification email sent");
+    public ResponseEntity<?> resendVerification(
+            @Valid @RequestBody(required = false) ResendVerificationRequest request) {
+        if (request != null && request.getEmail() != null && !request.getEmail().isBlank()) {
+            authService.resendVerification(request.getEmail());
+        } else {
+            UUID userId = authenticatedUserContextService.getCurrentUserId();
+            userService.sendVerificationEmail(userId);
+        }
+        return ResponseEntity.ok("If an unverified account exists for that email, a verification email has been sent.");
     }
 }
