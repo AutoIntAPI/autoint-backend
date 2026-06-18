@@ -13,14 +13,14 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
 
-import io.autoint.enums.UserRoleName;
-import io.autoint.exception.ForbiddenException;
-import io.autoint.exception.NotFoundException;
-import io.autoint.dto.auth.TokenPair;
 import io.autoint.dto.auth.LoginRequest;
 import io.autoint.dto.auth.RefreshTokenRequest;
 import io.autoint.dto.auth.RegisterRequest;
+import io.autoint.dto.auth.TokenPair;
 import io.autoint.entity.User;
+import io.autoint.enums.UserRoleName;
+import io.autoint.exception.ForbiddenException;
+import io.autoint.exception.NotFoundException;
 import io.autoint.repository.user.UserRepository;
 import io.autoint.security.jwt.JwtService;
 import io.autoint.service.organization.OrganizationService;
@@ -56,7 +56,6 @@ public class AuthService {
                 .roles(Set.of(UserRoleName.USER))
                 .build();
 
-
         User saved = userRepository.save(user);
 
         userService.sendVerificationEmail(saved.getId());
@@ -68,9 +67,7 @@ public class AuthService {
         Authentication authentication = authenticationManager.authenticate(
                 new UsernamePasswordAuthenticationToken(
                         normalizedEmail,
-                        loginRequest.getPassword()
-                )
-        );
+                        loginRequest.getPassword()));
 
         SecurityContextHolder.getContext().setAuthentication(authentication);
 
@@ -117,12 +114,10 @@ public class AuthService {
             throw new IllegalArgumentException("User not found");
         }
 
-        UsernamePasswordAuthenticationToken authentication =
-                new UsernamePasswordAuthenticationToken(
-                        userDetails,
-                        null,
-                        userDetails.getAuthorities()
-                );
+        UsernamePasswordAuthenticationToken authentication = new UsernamePasswordAuthenticationToken(
+                userDetails,
+                null,
+                userDetails.getAuthorities());
 
         String accessToken = jwtService.generateAccessToken(authentication);
         return new TokenPair(accessToken, refreshToken);

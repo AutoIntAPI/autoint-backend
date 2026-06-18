@@ -1,29 +1,30 @@
 package io.autoint.service.notification;
 
-import io.autoint.enums.IntegrationType;
-import io.autoint.enums.NotificationCategory;
-import io.autoint.exception.NotFoundException;
-import io.autoint.dto.repo.ConfigureSlackRequest;
-import io.autoint.dto.integration.TestEmailRequest;
-import io.autoint.dto.integration.TestSlackRequest;
-import io.autoint.dto.repo.IntegrationStatusResponse;
-import io.autoint.dto.integration.TestIntegrationResponse;
-import io.autoint.dto.user.UserPreferencesResponse;
-import io.autoint.entity.User;
-import io.autoint.entity.UserPreferences;
-import io.autoint.repository.user.UserPreferencesRepository;
-import io.autoint.repository.user.UserRepository;
-import io.autoint.service.integration.SlackService;
-import io.autoint.service.integration.email.EmailService;
-import lombok.AllArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.ArrayList;
-import java.util.List;
-import java.util.UUID;
+import io.autoint.dto.integration.TestEmailRequest;
+import io.autoint.dto.integration.TestIntegrationResponse;
+import io.autoint.dto.integration.TestSlackRequest;
+import io.autoint.dto.repo.ConfigureSlackRequest;
+import io.autoint.dto.repo.IntegrationStatusResponse;
+import io.autoint.dto.user.UserPreferencesResponse;
+import io.autoint.entity.User;
+import io.autoint.entity.UserPreferences;
+import io.autoint.enums.IntegrationType;
+import io.autoint.enums.NotificationCategory;
+import io.autoint.exception.NotFoundException;
+import io.autoint.repository.user.UserPreferencesRepository;
+import io.autoint.repository.user.UserRepository;
+import io.autoint.service.email.EmailService;
+import io.autoint.service.integration.SlackService;
+import lombok.AllArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
 @Service
 @AllArgsConstructor

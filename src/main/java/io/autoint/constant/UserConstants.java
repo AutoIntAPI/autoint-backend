@@ -10,6 +10,4 @@ public final class UserConstants {
     public static final int MAX_INVITES_PER_HOUR = 20;
     public static final int MAX_RESENDS_PER_HOUR = 5;
 
-    private UserConstants() {
-    }
 }

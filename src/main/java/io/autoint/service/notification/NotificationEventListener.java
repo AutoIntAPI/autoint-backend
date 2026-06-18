@@ -1,30 +1,29 @@
 package io.autoint.service.notification;
 
-import io.autoint.enums.NotificationCategory;
-import io.autoint.event.PRAnalysisQueuedEvent;
-import io.autoint.event.PRApprovedEvent;
-import io.autoint.event.PRBlockedEvent;
-import io.autoint.event.PRCommentAddedEvent;
-import io.autoint.entity.PRComment;
-import io.autoint.entity.ProjectMember;
-import io.autoint.entity.PullRequest;
-import io.autoint.entity.User;
-import io.autoint.repository.pullrequest.PRCommentRepository;
-import io.autoint.repository.project.ProjectMemberRepository;
-import io.autoint.repository.project.ProjectRepoAttachmentRepository;
-import io.autoint.repository.pullrequest.PullRequestRepository;
-import io.autoint.repository.user.UserRepository;
-import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.context.event.EventListener;
-import org.springframework.scheduling.annotation.Async;
-import org.springframework.stereotype.Component;
-
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
+
+import org.springframework.context.event.EventListener;
+import org.springframework.scheduling.annotation.Async;
+import org.springframework.stereotype.Component;
+
+import io.autoint.entity.PRComment;
+import io.autoint.entity.PullRequest;
+import io.autoint.enums.NotificationCategory;
+import io.autoint.event.PRAnalysisQueuedEvent;
+import io.autoint.event.PRApprovedEvent;
+import io.autoint.event.PRBlockedEvent;
+import io.autoint.event.PRCommentAddedEvent;
+import io.autoint.repository.project.ProjectMemberRepository;
+import io.autoint.repository.project.ProjectRepoAttachmentRepository;
+import io.autoint.repository.pullrequest.PRCommentRepository;
+import io.autoint.repository.pullrequest.PullRequestRepository;
+import io.autoint.repository.user.UserRepository;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * Listens to PR-lifecycle Spring application events and sends real

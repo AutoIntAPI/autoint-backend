@@ -1,16 +1,20 @@
 package io.autoint.security.oauth.service;
 
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+
+import org.springframework.stereotype.Service;
+
 import io.autoint.dto.auth.TokenPair;
 import io.autoint.entity.User;
 import io.autoint.security.oauth.client.GoogleOAuthClient;
 import io.autoint.security.oauth.config.GoogleOAuthProperties;
 import io.autoint.security.oauth.model.OAuthIdentity;
 import io.autoint.security.oauth.resolver.GoogleOAuthUserResolver;
-import java.net.URLEncoder;
-import java.nio.charset.StandardCharsets;
-import org.springframework.stereotype.Service;
+import lombok.RequiredArgsConstructor;
 
 @Service
+@RequiredArgsConstructor
 public class GoogleOAuthService {
 
     private final GoogleOAuthProperties properties;
@@ -18,19 +22,6 @@ public class GoogleOAuthService {
     private final GoogleOAuthClient googleOAuthClient;
     private final GoogleOAuthUserResolver userResolver;
     private final OAuthTokenIssuer tokenIssuer;
-
-    public GoogleOAuthService(
-            GoogleOAuthProperties properties,
-            OAuthStateService oauthStateService,
-            GoogleOAuthClient googleOAuthClient,
-            GoogleOAuthUserResolver userResolver,
-            OAuthTokenIssuer tokenIssuer) {
-        this.properties = properties;
-        this.oauthStateService = oauthStateService;
-        this.googleOAuthClient = googleOAuthClient;
-        this.userResolver = userResolver;
-        this.tokenIssuer = tokenIssuer;
-    }
 
     public String createAuthorizationUrl() {
         String state = oauthStateService.createStateToken("google");

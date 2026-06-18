@@ -1,12 +1,5 @@
 package io.autoint.controller.organization;
 
-import io.autoint.dto.organization.AddOrUpdateOrganizationMemberRequest;
-import io.autoint.dto.organization.OrganizationMemberResponse;
-import io.autoint.security.context.AuthenticatedUserContextService;
-import io.autoint.service.organization.OrganizationMemberService;
-import jakarta.validation.Valid;
-import lombok.AllArgsConstructor;
-
 import java.util.List;
 import java.util.UUID;
 
@@ -21,6 +14,13 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+
+import io.autoint.dto.organization.AddOrUpdateOrganizationMemberRequest;
+import io.autoint.dto.organization.OrganizationMemberResponse;
+import io.autoint.security.context.AuthenticatedUserContextService;
+import io.autoint.service.organization.OrganizationMemberService;
+import jakarta.validation.Valid;
+import lombok.AllArgsConstructor;
 
 @RestController
 @RequestMapping("/api/organizations/{organizationId}/members")

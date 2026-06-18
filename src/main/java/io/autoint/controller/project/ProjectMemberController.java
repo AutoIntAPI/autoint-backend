@@ -1,15 +1,5 @@
 package io.autoint.controller.project;
 
-import io.autoint.dto.project.AddProjectMemberRequest;
-import io.autoint.dto.project.ProjectMemberListParams;
-import io.autoint.dto.project.UpdateProjectMemberRoleRequest;
-import io.autoint.dto.project.ProjectMemberSummaryResponse;
-import io.autoint.dto.project.ProjectMemberActionResponse;
-import io.autoint.security.context.AuthenticatedUserContextService;
-import io.autoint.service.project.ProjectMemberService;
-import jakarta.validation.Valid;
-import lombok.AllArgsConstructor;
-
 import java.util.List;
 import java.util.UUID;
 
@@ -25,6 +15,16 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+
+import io.autoint.dto.project.AddProjectMemberRequest;
+import io.autoint.dto.project.ProjectMemberActionResponse;
+import io.autoint.dto.project.ProjectMemberListParams;
+import io.autoint.dto.project.ProjectMemberSummaryResponse;
+import io.autoint.dto.project.UpdateProjectMemberRoleRequest;
+import io.autoint.security.context.AuthenticatedUserContextService;
+import io.autoint.service.project.ProjectMemberService;
+import jakarta.validation.Valid;
+import lombok.AllArgsConstructor;
 
 @RestController
 @RequestMapping("/api/projects/{projectId}/members")
