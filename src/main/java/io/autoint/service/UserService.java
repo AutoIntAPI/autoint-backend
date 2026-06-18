@@ -48,7 +48,7 @@ public class UserService {
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
     @Value("${autoint.invitation.base-url}")
-    private static String baseUrl;
+    private String baseUrl;
 
     @Transactional(readOnly = true)
     public UserResponse getCurrentUser(UUID userId) {
