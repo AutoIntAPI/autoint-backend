@@ -30,7 +30,7 @@ import io.autoint.security.context.AuthorizationService;
 import io.autoint.service.integration.GitHubApiClient;
 import io.autoint.service.project.ProjectRepoAttachmentService;
 import io.autoint.service.project.ProjectService;
-import jakarta.transaction.Transactional;
+import org.springframework.transaction.annotation.Transactional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
