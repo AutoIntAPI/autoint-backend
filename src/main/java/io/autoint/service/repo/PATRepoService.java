@@ -136,8 +136,11 @@ public class PATRepoService {
             throw new BadRequestException("Manual connection currently supports GitHub repositories only.");
         }
         String normalizedFullName = repoDetailsService.extractFullName(req.getRepositoryUrl());
+        if (req.getValidationToken() == null || req.getValidationToken().isBlank()) {
+            throw new BadRequestException("validationToken is required.");
+        }
         RepoConnectionValidationService.ValidatedRepoClaims validatedRepo = repoConnectionValidationService.validateToken(
-                req.getValidationToken(),
+                req.getValidationToken().trim(),
                 callerId,
                 projectId,
                 derivedProvider,
