@@ -28,7 +28,7 @@ public class RepoConnectionEventListener {
     private final PullRequestRepository pullRequestRepository;
     private final GitHubApiClient gitHubApiClient;
 
-    @EventListener
+    @org.springframework.transaction.event.TransactionalEventListener(phase = org.springframework.transaction.event.TransactionPhase.AFTER_COMMIT)
     public void onRepoInstalled(RepoInstalledEvent event) {
         Repo repo = repoRepository.findById(event.getRepoId()).orElse(null);
         if (repo == null) {
