@@ -13,6 +13,8 @@ import io.autoint.enums.RepoProvider;
 
 public interface RepoRepository extends JpaRepository<Repo, UUID> {
 
+    boolean existsByProviderAndFullName(RepoProvider provider, String fullName);
+
     Optional<Repo> findByProviderAndFullName(RepoProvider provider, String fullName);
 
     @Query("SELECT r FROM Repo r WHERE r.provider = :provider ORDER BY r.createdAt DESC")

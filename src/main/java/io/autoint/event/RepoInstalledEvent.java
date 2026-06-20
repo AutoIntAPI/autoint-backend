@@ -7,9 +7,11 @@ import lombok.RequiredArgsConstructor;
 
 @Getter
 @RequiredArgsConstructor
-public class RepoConnectedEvent {
+public class RepoInstalledEvent {
     private final UUID repoId;
+    private final UUID projectId;
+    private final UUID projectRepoId;
     private final UUID orgId;
-    private final UUID connectedBy;
+    private final UUID installedBy;
     private final RepoProvider provider;
 }
