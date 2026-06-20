@@ -26,9 +26,10 @@ import io.autoint.dto.repo.ConnectRepoResponse;
 import io.autoint.dto.repo.RepoDetailResponse;
 import io.autoint.dto.repo.RepoSummaryResponse;
 import io.autoint.dto.repo.UpdateRepoRequest;
+import io.autoint.dto.repo.ValidateRepoResponse;
 import io.autoint.security.context.AuthenticatedUserContextService;
-import io.autoint.security.context.AuthorizationService;
 import io.autoint.service.project.ProjectRepoAttachmentService;
+import io.autoint.service.repo.PATRepoService;
 import io.autoint.service.repo.RepoService;
 import jakarta.validation.Valid;
 import lombok.AllArgsConstructor;
@@ -40,16 +41,16 @@ import lombok.AllArgsConstructor;
 public class RepoController {
 
     private final RepoService repoService;
+    private final PATRepoService patRepoService;
     private final ProjectRepoAttachmentService projectRepoAttachmentService;
     private final AuthenticatedUserContextService authenticatedUserContextService;
-    private final AuthorizationService authorizationService;
 
-    @PostMapping
-    public ResponseEntity<ConnectRepoResponse> connectRepo(
+    @PostMapping({ "", "/install" })
+    public ResponseEntity<ConnectRepoResponse> installRepo(
             @Valid @RequestBody ConnectRepoRequest request) {
         UUID userId = authenticatedUserContextService.getCurrentUserId();
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(repoService.connectRepo(request.getProjectId(), userId, request));
+                .body(patRepoService.installRepo(request.getProjectId(), userId, request));
     }
 
     @GetMapping
@@ -101,9 +102,10 @@ public class RepoController {
         return ResponseEntity.noContent().build();
     }
 
-    @GetMapping("/test-credentials")
-    public ResponseEntity<Boolean> checkRepoCredentials(
+    @PostMapping("/validate")
+    public ResponseEntity<ValidateRepoResponse> validateRepo(
             @Valid @RequestBody ConnectRepoRequest request) {
-        return ResponseEntity.ok(repoService.isValidRepoCredentials(request));
+        UUID userId = authenticatedUserContextService.getCurrentUserId();
+        return ResponseEntity.ok(patRepoService.validateRepoConnection(request.getProjectId(), userId, request));
     }
 }

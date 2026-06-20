@@ -207,4 +207,11 @@ public class ProjectRepoAttachmentService {
         String trimmed = value.trim();
         return trimmed.isEmpty() ? null : trimmed;
     }
+
+    public void validateRepoNotAlreadyConnected(UUID projectId, String repoFullName) {
+        if (attachmentRepository.existsByProjectIdAndRepoFullName(projectId, repoFullName)) {
+            throw new BadRequestException(
+                    "A repository with this full name is already connected in this project: " + repoFullName);
+        }
+    }
 }

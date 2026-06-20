@@ -33,12 +33,15 @@ public class ConnectRepoRequest {
     @NotBlank(message = "accessToken is required")
     private String accessToken;
 
+    // returned by the validate endpoint and reused by connect to avoid
+    // hitting GitHub twice for the same repo verification
+    private String validationToken;
+
     // nullable — auto-generated in service if not provided
     private String webhookSecret;
 
     // nullable — defaults to true in service
     private Boolean autoAnalyze;
 
-    // nullable — defaults to RepoConstants.DEFAULT_BRANCH in service
     private String defaultBranch;
 }

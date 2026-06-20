@@ -17,4 +17,5 @@ public class GitHubAppInstallResponse {
     private String accountType;
     private Instant installedAt;
     private List<ConnectRepoResponse> connectedRepos;
+    private List<GitHubAppRepoResultResponse> repoResults;
 }
