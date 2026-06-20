@@ -5,7 +5,7 @@ import io.autoint.dto.integration.GitHubAppInstallUrlResponse;
 import io.autoint.security.context.AuthenticatedUserContextService;
 import io.autoint.service.integration.GitHubAppService;
 import io.autoint.service.integration.GitHubAppService.InstallationContext;
-import io.autoint.service.repo.RepoService;
+import io.autoint.service.repo.GitHubAppRepoService;
 import java.net.URI;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -23,7 +23,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class GitHubAppController {
 
     private final GitHubAppService gitHubAppService;
-    private final RepoService repoService;
+    private final GitHubAppRepoService gitHubAppRepoService;
     private final AuthenticatedUserContextService authenticatedUserContextService;
 
     /**
@@ -71,7 +71,7 @@ public class GitHubAppController {
         InstallationContext ctx = gitHubAppService.validateInstallationTokenAndExtractUserProject(state);
         log.info("[GitHubApp] State resolved — userId={} projectId={}", ctx.user().getId(), ctx.project().getId());
 
-        GitHubAppInstallResponse response = repoService.connectViaGitHubApp(
+        GitHubAppInstallResponse response = gitHubAppRepoService.installRepos(
                 installationId,
                 ctx.project().getId(),
                 ctx.user().getId());
