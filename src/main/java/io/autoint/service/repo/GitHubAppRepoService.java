@@ -147,6 +147,8 @@ public class GitHubAppRepoService {
 		ProjectRepoAttachment attachment = projectRepoAttachmentService.attachCanonicalRepo(project, repo,
 				callerId);
 
+		publishInstalledEvent(repo, project, attachment, callerId);
+
 		GitHubAppRepoOutcome outcome = appAuthChanged
 				? GitHubAppRepoOutcome.APP_AUTH_ADDED
 				: alreadyAttached ? GitHubAppRepoOutcome.ALREADY_ATTACHED
