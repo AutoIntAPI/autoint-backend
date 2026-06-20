@@ -13,7 +13,7 @@ import io.autoint.enums.RepoProvider;
 
 public interface RepoRepository extends JpaRepository<Repo, UUID> {
 
-    Boolean existsByProviderAndFullName(RepoProvider provider, String fullName);
+    boolean existsByProviderAndFullName(RepoProvider provider, String fullName);
 
     Optional<Repo> findByProviderAndFullName(RepoProvider provider, String fullName);
 
