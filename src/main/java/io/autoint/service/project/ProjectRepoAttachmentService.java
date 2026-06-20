@@ -10,16 +10,16 @@ import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import io.autoint.dto.repo.AttachRepoListParams;
-import io.autoint.dto.repo.AttachableRepoPageResponse;
-import io.autoint.dto.repo.AttachableRepoResponse;
+import io.autoint.dto.repo.AvailableRepoListParams;
+import io.autoint.dto.repo.AvailableRepoPageResponse;
+import io.autoint.dto.repo.AvailableRepoResponse;
 import io.autoint.dto.repo.BatchAttachReposRequest;
 import io.autoint.dto.repo.BatchAttachReposResponse;
 import io.autoint.dto.repo.RepoAttachResultResponse;
 import io.autoint.entity.Project;
 import io.autoint.entity.ProjectRepoAttachment;
 import io.autoint.entity.Repo;
-import io.autoint.enums.AttachableRepoSource;
+import io.autoint.enums.AvailableRepoSource;
 import io.autoint.enums.ProjectRole;
 import io.autoint.enums.RepoAttachFailureReason;
 import io.autoint.enums.RepoAttachStatus;
@@ -29,7 +29,7 @@ import io.autoint.repository.project.ProjectRepoAttachmentRepository;
 import io.autoint.repository.repo.RepoRepository;
 import io.autoint.security.context.AuthorizationService;
 import io.autoint.service.integration.GitHubRepoGrantService;
-import io.autoint.service.repo.RepoAttachabilityPolicy;
+import io.autoint.service.repo.RepoAvailabilityPolicy;
 import lombok.RequiredArgsConstructor;
 
 @Service
@@ -43,11 +43,11 @@ public class ProjectRepoAttachmentService {
     private final ProjectService projectService;
     private final RepoRepository repoRepository;
     private final ProjectRepoAttachmentRepository attachmentRepository;
-    private final RepoAttachabilityPolicy attachabilityPolicy;
+    private final RepoAvailabilityPolicy availabilityPolicy;
     private final GitHubRepoGrantService gitHubRepoGrantService;
 
     @Transactional(readOnly = true)
-    public AttachableRepoPageResponse listAttachable(UUID projectId, UUID callerId, AttachRepoListParams params) {
+    public AvailableRepoPageResponse listAvailableRepos(UUID projectId, UUID callerId, AvailableRepoListParams params) {
         projectService.findProject(projectId);
         authorizationService.requireRole(callerId, projectId, ProjectRole.OWNER, ProjectRole.ADMIN);
 
@@ -57,18 +57,18 @@ public class ProjectRepoAttachmentService {
         int size = normalizeSize(params != null ? params.getSize() : null);
         String query = params != null ? trimToNull(params.getQuery()) : null;
 
-        List<AttachableRepoResponse> all = repoRepository.findByProviderOrderByCreatedAtDesc(provider)
+        List<AvailableRepoResponse> all = repoRepository.findByProviderOrderByCreatedAtDesc(provider)
                 .stream()
                 .filter(repo -> gitHubRepoGrantService.isGrantedByGitHubApp(repo))
-                .filter(repo -> attachabilityPolicy.isAttachableToProject(repo, projectId, callerId))
+                .filter(repo -> availabilityPolicy.isRepoAvailableForProject(repo, projectId, callerId))
                 .filter(repo -> matchesQuery(repo, query))
-                .map(repo -> toAttachableResponse(repo, callerId))
+                .map(repo -> toAvailableRepoResponse(repo, callerId))
                 .toList();
 
         int fromIndex = Math.min(page * size, all.size());
         int toIndex = Math.min(fromIndex + size, all.size());
 
-        return AttachableRepoPageResponse.builder()
+        return AvailableRepoPageResponse.builder()
                 .items(all.subList(fromIndex, toIndex))
                 .page(page)
                 .size(size)
@@ -103,9 +103,9 @@ public class ProjectRepoAttachmentService {
                             RepoAttachFailureReason.REPO_NOT_GRANTED_BY_GITHUB_APP));
                     continue;
                 }
-                if (!attachabilityPolicy.isAttachableToProject(repo, projectId, callerId)) {
+                if (!availabilityPolicy.isRepoAvailableForProject(repo, projectId, callerId)) {
                     failed.add(result(repoId, repo.getFullName(), RepoAttachStatus.FAILED,
-                            RepoAttachFailureReason.REPO_NOT_ATTACHABLE_BY_VISIBILITY_OR_OWNERSHIP));
+                            RepoAttachFailureReason.REPO_NOT_AVAILABLE_BY_VISIBILITY_OR_OWNERSHIP));
                     continue;
                 }
 
@@ -127,7 +127,7 @@ public class ProjectRepoAttachmentService {
                 .build();
     }
 
-    public ProjectRepoAttachment attachCanonicalRepo(Project project, Repo repo, UUID callerId) {
+    public ProjectRepoAttachment attachRepoToProject(Project project, Repo repo, UUID callerId) {
         return attachmentRepository.findByProject_IdAndRepo_Id(project.getId(), repo.getId())
                 .orElseGet(() -> attachmentRepository.save(ProjectRepoAttachment.builder()
                         .project(project)
@@ -159,9 +159,9 @@ public class ProjectRepoAttachmentService {
         }
     }
 
-    private AttachableRepoResponse toAttachableResponse(Repo repo, UUID callerId) {
-        AttachableRepoSource source = attachabilityPolicy.resolveSource(repo, callerId);
-        return AttachableRepoResponse.builder()
+    private AvailableRepoResponse toAvailableRepoResponse(Repo repo, UUID callerId) {
+        AvailableRepoSource source = availabilityPolicy.resolveAvailabilitySource(repo, callerId);
+        return AvailableRepoResponse.builder()
                 .repoId(repo.getId())
                 .fullName(repo.getFullName())
                 .name(repo.getName())

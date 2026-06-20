@@ -128,7 +128,7 @@ public class GitHubAppRepoService {
 		if (repo == null) {
 			// create new repo and attach to project
 			Repo created = createRepo(grantedRepo, installation, callerId);
-			ProjectRepoAttachment attachment = projectRepoAttachmentService.attachCanonicalRepo(
+			ProjectRepoAttachment attachment = projectRepoAttachmentService.attachRepoToProject(
 					project, created, callerId);
 			publishInstalledEvent(created, project, attachment, callerId);
 			return new ProcessedRepo(created, attachment, GitHubAppRepoOutcome.INSTALLED);
@@ -144,7 +144,7 @@ public class GitHubAppRepoService {
 		}
 
 		boolean alreadyAttached = projectRepoAttachmentService.isRepoAttached(project.getId(), repo.getId());
-		ProjectRepoAttachment attachment = projectRepoAttachmentService.attachCanonicalRepo(project, repo,
+		ProjectRepoAttachment attachment = projectRepoAttachmentService.attachRepoToProject(project, repo,
 				callerId);
 
 		// REVIEW: can dublicate webhooks

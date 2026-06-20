@@ -168,7 +168,7 @@ public class PATRepoService {
                 webhookPath,
                 autoAnalyze);
 
-        ProjectRepoAttachment attachment = projectRepoAttachmentService.attachCanonicalRepo(project, repo, callerId);
+        ProjectRepoAttachment attachment = projectRepoAttachmentService.attachRepoToProject(project, repo, callerId);
 
         eventPublisher.publishEvent(new RepoInstalledEvent(
                 repo.getId(),
