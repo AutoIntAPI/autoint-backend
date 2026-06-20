@@ -147,7 +147,8 @@ public class GitHubAppRepoService {
 		ProjectRepoAttachment attachment = projectRepoAttachmentService.attachCanonicalRepo(project, repo,
 				callerId);
 
-		publishInstalledEvent(repo, project, attachment, callerId);
+		// REVIEW: can dublicate webhooks
+		// publishInstalledEvent(repo, project, attachment, callerId);
 
 		GitHubAppRepoOutcome outcome = appAuthChanged
 				? GitHubAppRepoOutcome.APP_AUTH_ADDED
