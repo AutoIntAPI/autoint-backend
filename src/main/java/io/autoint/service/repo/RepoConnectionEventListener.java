@@ -3,7 +3,6 @@ package io.autoint.service.repo;
 import java.util.List;
 import java.util.Map;
 
-import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 
 import io.autoint.entity.PullRequest;
