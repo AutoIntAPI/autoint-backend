@@ -21,7 +21,6 @@ import io.autoint.event.WebhookRefreshedEvent;
 import io.autoint.exception.BadRequestException;
 import io.autoint.exception.NotFoundException;
 import io.autoint.repository.project.ProjectRepoAttachmentRepository;
-import io.autoint.repository.project.ProjectRepository;
 import io.autoint.repository.pullrequest.BreakingChangeRepository;
 import io.autoint.repository.pullrequest.PullRequestRepository;
 import io.autoint.repository.repo.RepoRepository;
