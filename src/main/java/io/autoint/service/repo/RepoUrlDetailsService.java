@@ -6,10 +6,14 @@ import org.springframework.stereotype.Service;
 public class RepoUrlDetailsService {
 
     public String extractFullName(String repositoryUrl) {
-        String url = repositoryUrl.trim().toLowerCase();
+        String url = repositoryUrl.trim();
         if (url.endsWith(".git")) {
             url = url.substring(0, url.length() - 4);
         }
+        while (url.endsWith("/")) {
+            url = url.substring(0, url.length() - 1);
+        }
+        url = url.toLowerCase();
         String[] parts = url.split("/");
         if (parts.length >= 2) {
             return parts[parts.length - 2] + "/" + parts[parts.length - 1];
