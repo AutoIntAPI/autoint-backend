@@ -17,8 +17,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import io.autoint.dto.repo.AttachRepoListParams;
-import io.autoint.dto.repo.AttachableRepoPageResponse;
+import io.autoint.dto.repo.AvailableRepoListParams;
+import io.autoint.dto.repo.AvailableRepoPageResponse;
 import io.autoint.dto.repo.BatchAttachReposRequest;
 import io.autoint.dto.repo.BatchAttachReposResponse;
 import io.autoint.dto.repo.ConnectRepoRequest;
@@ -60,11 +60,11 @@ public class RepoController {
         return ResponseEntity.ok(repoService.listRepos(projectId, userId));
     }
 
-    @GetMapping("/attachable")
-    public ResponseEntity<AttachableRepoPageResponse> listAttachableRepos(
-            @Valid @ModelAttribute AttachRepoListParams params) {
+    @GetMapping("/available")
+    public ResponseEntity<AvailableRepoPageResponse> listAvailableRepos(
+            @Valid @ModelAttribute AvailableRepoListParams params) {
         UUID userId = authenticatedUserContextService.getCurrentUserId();
-        return ResponseEntity.ok(projectRepoAttachmentService.listAttachable(params.getProjectId(), userId, params));
+        return ResponseEntity.ok(projectRepoAttachmentService.listAvailableRepos(params.getProjectId(), userId, params));
     }
 
     @PostMapping("/attach")
