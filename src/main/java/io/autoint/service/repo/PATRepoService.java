@@ -69,7 +69,7 @@ public class PATRepoService {
 
         String normalizedFullName = repoDetailsService.extractFullName(req.getRepositoryUrl());
         GitHubApiClient.RepoInfo ghRepo = validateRepoCredentials(req, normalizedFullName, derivedProvider);
-        boolean alreadyInstalledInApp = repoRepository.findByProviderAndFullName(derivedProvider, normalizedFullName).isPresent();
+        boolean alreadyInstalledInApp = repoRepository.existsByProviderAndFullName(derivedProvider, normalizedFullName);
         boolean alreadyAttachedToProject = projectRepoAttachmentRepository.existsByProjectIdAndRepoFullName(
                 projectId,
                 normalizedFullName);
