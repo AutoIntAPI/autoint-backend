@@ -210,7 +210,7 @@ public class ProjectRepoAttachmentService {
 
     public void validateRepoNotAlreadyConnected(UUID projectId, String repoFullName) {
         if (attachmentRepository.existsByProjectIdAndRepoFullName(projectId, repoFullName)) {
-            throw new BadRequestException(
+            throw new io.autoint.exception.ConflictException(
                     "A repository with this full name is already connected in this project: " + repoFullName);
         }
     }
