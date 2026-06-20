@@ -38,7 +38,6 @@ public class RepoService {
     private final RepoRepository repoRepository;
     private final PullRequestRepository pullRequestRepository;
     private final BreakingChangeRepository breakingChangeRepository;
-    private final ProjectRepository projectRepository;
     private final ProjectService projectService;
     private final ProjectRepoAttachmentRepository projectRepoAttachmentRepository;
     private final ProjectRepoAttachmentService projectRepoAttachmentService;
