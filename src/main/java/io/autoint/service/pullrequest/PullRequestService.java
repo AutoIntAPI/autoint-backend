@@ -114,6 +114,8 @@ public class PullRequestService {
     public AnalyzeQueuedResponse analyzePullRequest(UUID prId, UUID callerId, AnalyzePRRequest req) {
         PullRequest pr = findPullRequest(prId);
 
+
+        //  TODO: remove this feature flag and if pr is in pipline then return conflict exception with message "Analysis is already in progress for this pull request."
         boolean forceReanalyze = req != null && Boolean.TRUE.equals(req.getForceReanalyze());
 
         if (pr.getAnalysisStatus() == AnalysisStatus.IN_PROGRESS && !forceReanalyze) {
@@ -129,6 +131,7 @@ public class PullRequestService {
         eventPublisher.publishEvent(new PRAnalysisQueuedEvent(prId, pr.getRepo().getId(), jobId, forceReanalyze));
         pullRequestWorkflowService.dispatch(pr, callerId, jobId, PullRequestWorkflowAction.ANALYZE);
 
+        // TODO: THIS SHOULD BE ASYNC AND NOTIFY USER WHEN ANALYSIS IS COMPLETE.
         // ⚠️ REVIEW LATER: estimatedCompletionTime — estimation logic not yet
         // implemented — fixed 5-minute placeholder
         Instant estimatedCompletion = Instant.now().plus(PRConstants.ANALYSIS_ESTIMATED_MINUTES, ChronoUnit.MINUTES);
