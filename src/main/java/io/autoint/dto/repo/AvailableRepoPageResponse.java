@@ -12,9 +12,9 @@ import lombok.Setter;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-public class AttachableRepoPageResponse {
+public class AvailableRepoPageResponse {
 
-    private List<AttachableRepoResponse> items;
+    private List<AvailableRepoResponse> items;
     private int page;
     private int size;
     private long total;

@@ -1,6 +1,6 @@
 package io.autoint.dto.repo;
 
-import io.autoint.enums.AttachableRepoSource;
+import io.autoint.enums.AvailableRepoSource;
 import io.autoint.enums.RepoProvider;
 import java.util.UUID;
 import lombok.AllArgsConstructor;
@@ -14,12 +14,12 @@ import lombok.Setter;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-public class AttachableRepoResponse {
+public class AvailableRepoResponse {
 
     private UUID repoId;
     private String fullName;
     private String name;
     private RepoProvider provider;
     private String repositoryUrl;
-    private AttachableRepoSource source;
+    private AvailableRepoSource source;
 }

@@ -11,7 +11,7 @@ import lombok.Setter;
 @Getter
 @Setter
 @NoArgsConstructor
-public class AttachRepoListParams {
+public class AvailableRepoListParams {
 
     @NotNull(message = "projectId cannot be null")
     private UUID projectId;

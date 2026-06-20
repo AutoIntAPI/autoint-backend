@@ -5,33 +5,33 @@ import java.util.UUID;
 import org.springframework.stereotype.Service;
 
 import io.autoint.entity.Repo;
-import io.autoint.enums.AttachableRepoSource;
+import io.autoint.enums.AvailableRepoSource;
 import io.autoint.repository.project.ProjectRepoAttachmentRepository;
 import lombok.RequiredArgsConstructor;
 
 @Service
 @RequiredArgsConstructor
-public class RepoAttachabilityPolicy {
+public class RepoAvailabilityPolicy {
 
     private final ProjectRepoAttachmentRepository attachmentRepository;
 
-    public boolean isAttachableToProject(Repo repo, UUID targetProjectId, UUID callerId) {
+    public boolean isRepoAvailableForProject(Repo repo, UUID targetProjectId, UUID callerId) {
         return !attachmentRepository.existsByProject_IdAndRepo_Id(targetProjectId, repo.getId())
-                && resolveSource(repo, callerId) != null;
+                && resolveAvailabilitySource(repo, callerId) != null;
     }
 
-    public AttachableRepoSource resolveSource(Repo repo, UUID callerId) {
+    public AvailableRepoSource resolveAvailabilitySource(Repo repo, UUID callerId) {
         boolean publicProject = attachmentRepository.existsPublicProjectForRepo(repo.getId());
         boolean ownedByCaller = callerId.equals(repo.getConnectedBy());
 
         if (publicProject && ownedByCaller) {
-            return AttachableRepoSource.PUBLIC_PROJECT_AND_OWNED_BY_ME;
+            return AvailableRepoSource.PUBLIC_PROJECT_AND_OWNED_BY_ME;
         }
         if (publicProject) {
-            return AttachableRepoSource.PUBLIC_PROJECT;
+            return AvailableRepoSource.PUBLIC_PROJECT;
         }
         if (ownedByCaller) {
-            return AttachableRepoSource.OWNED_BY_ME;
+            return AvailableRepoSource.OWNED_BY_ME;
         }
         return null;
     }
