@@ -1,4 +1,4 @@
-// person access token repo service
+// personal access token repo service
 
 package io.autoint.service.repo;
 
