@@ -5,7 +5,9 @@ package io.autoint.controller.user;
 
 import java.util.UUID;
 
+import org.springframework.core.io.ByteArrayResource;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaTypeFactory;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -18,13 +20,14 @@ import org.springframework.web.multipart.MultipartFile;
 
 import io.autoint.dto.attachment.AttachmentDownloadResult;
 import io.autoint.dto.attachment.AvatarUploadResponse;
+import io.autoint.dto.shared.MessageResponse;
 import io.autoint.security.context.AuthenticatedUserContextService;
 import io.autoint.service.user.AvatarService;
 import lombok.RequiredArgsConstructor;
 
 
 @RestController
-@RequestMapping("/api/users")
+@RequestMapping("/api/v1/users")
 @RequiredArgsConstructor
 public class AvatarController {
 
@@ -46,19 +49,22 @@ public class AvatarController {
     }
 
     @DeleteMapping("/me/avatar")
-    public ResponseEntity<Void> deleteAvatar() {
+    public ResponseEntity<MessageResponse> deleteAvatar() {
         UUID userId = authenticatedUserContextService.getCurrentUserId();
         avatarService.deleteAvatar(userId);
-        return ResponseEntity.noContent().build();
+        return ResponseEntity.ok(MessageResponse.builder().message("Avatar deleted successfully.").build());
     }
 
-    @GetMapping("/avatar/image")
-    public ResponseEntity<byte[]> getAvatarImage() {
+    @GetMapping("/me/avatar")
+    public ResponseEntity<ByteArrayResource> getAvatarImage() {
         UUID userId = authenticatedUserContextService.getCurrentUserId();
         AttachmentDownloadResult downloadResult = avatarService.getAvatarDownloadResult(userId);
 
         return ResponseEntity.ok()
-            .header(HttpHeaders.CONTENT_TYPE, MediaType.parseMediaType(downloadResult.mimeType()).toString())
-            .body(downloadResult.data());
+            .contentType(MediaType.parseMediaType(downloadResult.mimeType()))
+            .contentLength(downloadResult.length())
+            .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"" + downloadResult.filename() + "\"")
+            .header(HttpHeaders.CACHE_CONTROL, "no-store, max-age=0")
+            .body(new ByteArrayResource(downloadResult.data()));
     }
 }

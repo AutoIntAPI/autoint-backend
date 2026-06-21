@@ -74,7 +74,7 @@ public class AttachmentService {
     }
 
     private AttachmentResponse mapToResponse(Attachment attachment) {
-        String previewUrl = "/api/attachments/" + attachment.getId() + "?token=" + attachment.getSecurityToken();
+        String previewUrl = "/api/v1/attachments/" + attachment.getId();
         return new AttachmentResponse(
                 attachment.getId(),
                 attachment.getFilename(),
@@ -82,6 +82,7 @@ public class AttachmentService {
                 attachment.getServiceOwner(),
                 attachment.getOwnerId(),
                 attachment.getCreatedAt(),
-                previewUrl);
+                previewUrl,
+                attachment.getSecurityToken());
     }
 }

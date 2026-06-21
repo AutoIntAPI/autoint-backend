@@ -1,7 +1,6 @@
 package io.autoint.service.user;
 
 import java.io.IOException;
-import java.net.URI;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -55,7 +54,7 @@ public class AvatarService {
         );
 
         AttachmentResponse attachmentResponse = attachmentService.upload(uploadRequest, avatarData);
-        String avatarUrl = attachmentResponse.previewUrl();
+        String avatarUrl = "/api/v1/users/me/avatar";
 
         user.setAvatarUrl(avatarUrl);
         user.setAvatarData(null);
@@ -95,16 +94,16 @@ public class AvatarService {
     }
 
     public AttachmentDownloadResult getAvatarDownloadResult(UUID userId) {
-        User user = userRepository.findById(userId)
+        userRepository.findById(userId)
             .orElseThrow(() -> new NotFoundException("User not found: " + userId));
 
-        String avatarUrl = user.getAvatarUrl();
-        if (avatarUrl == null || avatarUrl.isBlank()) {
+        List<Attachment> attachments = attachmentRepository.findByOwnerIdAndServiceOwner(userId, AttachmentServiceOwner.USER_AVATAR);
+        if (attachments.isEmpty()) {
             throw new NotFoundException("Avatar not found for user: " + userId);
         }
 
-        AttachmentReference reference = parseAttachmentReference(avatarUrl, userId);
-        return attachmentService.download(reference.id(), reference.token());
+        Attachment attachment = attachments.getFirst();
+        return attachmentService.download(attachment.getId(), attachment.getSecurityToken());
     }
 
     private void validateFile(MultipartFile file) {
@@ -120,46 +119,5 @@ public class AvatarService {
         if (contentType == null || !SUPPORTED_IMAGE_TYPES.contains(contentType.toLowerCase())) {
             throw new IllegalArgumentException("Only JPG, PNG, and WEBP avatars are supported.");
         }
-    }
-
-    private AttachmentReference parseAttachmentReference(String avatarUrl, UUID userId) {
-        try {
-            URI uri = URI.create(avatarUrl);
-            String path = uri.getPath();
-            if (path == null || path.isBlank()) {
-                throw new NotFoundException("Avatar not found for user: " + userId);
-            }
-
-            String[] segments = path.split("/");
-            String idSegment = segments[segments.length - 1];
-            UUID attachmentId = UUID.fromString(idSegment);
-            String token = extractToken(uri.getQuery());
-            if (token == null || token.isBlank()) {
-                throw new NotFoundException("Avatar not found for user: " + userId);
-            }
-
-            return new AttachmentReference(attachmentId, token);
-        } catch (IllegalArgumentException ex) {
-            throw new NotFoundException("Avatar not found for user: " + userId);
-        }
-    }
-
-    private String extractToken(String query) {
-        if (query == null || query.isBlank()) {
-            return null;
-        }
-
-        String[] pairs = query.split("&");
-        for (String pair : pairs) {
-            int index = pair.indexOf('=');
-            if (index > 0 && "token".equals(pair.substring(0, index))) {
-                return pair.substring(index + 1);
-            }
-        }
-
-        return null;
-    }
-
-    private record AttachmentReference(UUID id, String token) {
     }
 }

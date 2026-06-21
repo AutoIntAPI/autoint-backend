@@ -26,7 +26,7 @@ import jakarta.validation.Valid;
 import lombok.AllArgsConstructor;
 
 @RestController
-@RequestMapping("/api/users")
+@RequestMapping("/api/v1/users")
 @Validated
 @AllArgsConstructor
 public class UserController {
@@ -54,7 +54,13 @@ public class UserController {
         return ResponseEntity.ok(userService.updateUserPreferences(userId, request));
     }
 
-    @PostMapping("/me/deactivate")
+    @GetMapping("/me/preferences")
+    public ResponseEntity<UserPreferencesResponse> getUserPreferences() {
+        UUID userId = authenticatedUserContextService.getCurrentUserId();
+        return ResponseEntity.ok(userService.getUserPreferences(userId));
+    }
+
+    @PostMapping("/me/deactivation")
     public ResponseEntity<MessageResponse> selfDeactivateUser(@Valid @RequestBody SelfDeactivateRequest request) {
         UUID userId = authenticatedUserContextService.getCurrentUserId();
         return ResponseEntity.ok(userService.selfDeactivate(userId, request));
