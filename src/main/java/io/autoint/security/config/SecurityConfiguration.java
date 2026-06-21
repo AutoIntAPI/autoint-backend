@@ -24,6 +24,8 @@ import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
+import io.autoint.api.ApiRequestContext;
+import io.autoint.api.ApiSecurityErrorHandler;
 import io.autoint.security.jwt.JwtAuthenticationFilter;
 
 @Configuration
@@ -33,10 +35,15 @@ public class SecurityConfiguration {
 
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
     private final UserDetailsService userDetailsService;
+    private final ApiSecurityErrorHandler apiSecurityErrorHandler;
 
-    SecurityConfiguration(JwtAuthenticationFilter jwtAuthenticationFilter, UserDetailsService userDetailsService) {
+    SecurityConfiguration(
+            JwtAuthenticationFilter jwtAuthenticationFilter,
+            UserDetailsService userDetailsService,
+            ApiSecurityErrorHandler apiSecurityErrorHandler) {
         this.jwtAuthenticationFilter = jwtAuthenticationFilter;
         this.userDetailsService = userDetailsService;
+        this.apiSecurityErrorHandler = apiSecurityErrorHandler;
     }
 
     @Bean
@@ -47,24 +54,36 @@ public class SecurityConfiguration {
                 .authorizeHttpRequests(
                         req -> req
                                 .requestMatchers(
-                                        "/api/auth/**",
+                                        "/api/v1/auth/**",
                                         "/swagger-ui.html",
                                         "/swagger-ui/**",
                                         "/api-docs/**",
-                                        "/api/attachments/**")
+                                        "/api/v1/attachments/**")
                                 .permitAll()
-                                .requestMatchers(HttpMethod.GET, "/api/auth/verify-email").permitAll()
-                                .requestMatchers(HttpMethod.POST, "/api/invitations/*/validate").permitAll()
-                                .requestMatchers(HttpMethod.POST, "/api/webhooks/github").permitAll()
-                                .requestMatchers(HttpMethod.POST, "/api/webhooks/gitlab").permitAll()
-                                .requestMatchers(HttpMethod.GET, "/api/github/app/callback").permitAll()
+                                .requestMatchers(HttpMethod.POST, "/api/v1/auth/verify-email").permitAll()
+                                .requestMatchers(HttpMethod.POST, "/api/v1/invitations/*/validate").permitAll()
+                                .requestMatchers(HttpMethod.POST, "/api/v1/webhooks/github").permitAll()
+                                .requestMatchers(HttpMethod.POST, "/api/v1/webhooks/gitlab").permitAll()
+                                .requestMatchers(HttpMethod.GET, "/api/v1/github/app/callback").permitAll()
+                                .requestMatchers(HttpMethod.GET, "/api/v1/auth/github/callback").permitAll()
+                                .requestMatchers(HttpMethod.GET, "/api/v1/auth/google/callback").permitAll()
                                 .anyRequest().authenticated())
                 .sessionManagement(
                         session -> session
                                 .sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .exceptionHandling(ex -> ex
-                        .authenticationEntryPoint((request, response, authException) -> response
-                                .sendError(jakarta.servlet.http.HttpServletResponse.SC_UNAUTHORIZED)))
+                        .authenticationEntryPoint((request, response, authException) -> apiSecurityErrorHandler.write(
+                                request,
+                                response,
+                                org.springframework.http.HttpStatus.UNAUTHORIZED,
+                                "UNAUTHORIZED",
+                                "Authentication is required."))
+                        .accessDeniedHandler((request, response, accessDeniedException) -> apiSecurityErrorHandler.write(
+                                request,
+                                response,
+                                org.springframework.http.HttpStatus.FORBIDDEN,
+                                "FORBIDDEN",
+                                "You are not allowed to perform this action.")))
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
                 .authenticationProvider(authenticationProvider());
 
@@ -80,8 +99,8 @@ public class SecurityConfiguration {
                 "https://autoint.dev",
                 "https://www.autoint.dev"));
         configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
-        configuration.setAllowedHeaders(List.of("Authorization", "Content-Type", "Accept", "Origin"));
-        configuration.setExposedHeaders(List.of("Authorization", "Location"));
+        configuration.setAllowedHeaders(List.of("Authorization", "Content-Type", "Accept", "Origin", ApiRequestContext.REQUEST_ID_HEADER));
+        configuration.setExposedHeaders(List.of("Authorization", "Location", ApiRequestContext.REQUEST_ID_HEADER));
         configuration.setAllowCredentials(true);
         configuration.setMaxAge(3600L);
 

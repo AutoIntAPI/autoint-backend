@@ -113,6 +113,15 @@ public class UserService {
         return toPreferencesResponse(userPreferencesRepository.save(preferences));
     }
 
+    @Transactional(readOnly = true)
+    public UserPreferencesResponse getUserPreferences(UUID userId) {
+        authorizationService.requireSelf(userId, userId);
+        findUserById(userId);
+        UserPreferences preferences = userPreferencesRepository.findByUserId(userId)
+                .orElseGet(() -> UserPreferences.builder().userId(userId).build());
+        return toPreferencesResponse(preferences);
+    }
+
     @Transactional
     public MessageResponse selfDeactivate(UUID userId, SelfDeactivateRequest request) {
         authorizationService.requireSelf(userId, userId);

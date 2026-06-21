@@ -23,7 +23,7 @@ import jakarta.validation.Valid;
 import lombok.AllArgsConstructor;
 
 @RestController
-@RequestMapping("/api/organizations/{organizationId}/members")
+@RequestMapping("/api/v1/organizations/{organizationId}/members")
 @Validated
 @AllArgsConstructor
 public class OrganizationMemberController {
@@ -62,16 +62,17 @@ public class OrganizationMemberController {
 
     // DELETE /organizations/{organizationId}/members/{userId}
     @DeleteMapping("/{userId}")
-    public ResponseEntity<Void> removeMember(
+    public ResponseEntity<io.autoint.dto.shared.MessageResponse> removeMember(
             @PathVariable UUID organizationId,
             @PathVariable UUID userId) {
         UUID callerId = authenticatedUserContextService.getCurrentUserId();
         organizationMemberService.removeMember(organizationId, callerId, userId);
-        return ResponseEntity.noContent().build();
+        return ResponseEntity.ok(io.autoint.dto.shared.MessageResponse.builder()
+                .message("Organization member removed successfully.")
+                .build());
     }
 
-    // POST /organizations/{organizationId}/members/transfer-ownership/{userId}
-    @PostMapping("/transfer-ownership/{userId}")
+    @PostMapping("/{userId}/transfer-ownership")
     public ResponseEntity<List<OrganizationMemberResponse>> transferOwnership(
             @PathVariable UUID organizationId,
             @PathVariable UUID userId) {
