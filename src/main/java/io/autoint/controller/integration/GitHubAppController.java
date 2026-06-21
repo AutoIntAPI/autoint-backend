@@ -18,7 +18,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 @Slf4j
 @RestController
-@RequestMapping("/api/github/app")
+@RequestMapping("/api/v1/github/app")
 @RequiredArgsConstructor
 public class GitHubAppController {
 

@@ -58,6 +58,13 @@ autoint:
         secret: ${AUTOINT_JWT_SECRET}
         expiration: ${AUTOINT_JWT_EXPIRATION}
         refresh-expiration: ${AUTOINT_JWT_REFRESH_EXPIRATION}
+        refresh-cookie:
+            path: ${AUTOINT_REFRESH_COOKIE_PATH:/api/v1/auth}
+            same-site: ${AUTOINT_REFRESH_COOKIE_SAME_SITE:Strict}
+            secure: ${AUTOINT_REFRESH_COOKIE_SECURE:true}
+
+    integrations:
+        encryption-key: ${AUTOINT_INTEGRATIONS_ENCRYPTION_KEY}
 
 springdoc:
     api-docs:

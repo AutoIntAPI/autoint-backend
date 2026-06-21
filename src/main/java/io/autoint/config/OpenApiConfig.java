@@ -1,6 +1,5 @@
 package io.autoint.config;
 
-
 import io.swagger.v3.oas.models.Components;
 import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.info.Contact;
@@ -18,8 +17,8 @@ public class OpenApiConfig {
         return new OpenAPI()
                 .info(new Info()
                         .title("AutoInt API")
-                        .description("API documentation for AutoInt project")
-                        .version("1.0.0")
+                        .description("Versioned API documentation for AutoInt")
+                        .version("v1")
                         .contact(new Contact()
                                 .name("Moaz")
                                 .email("your@email.com")))
@@ -28,6 +27,10 @@ public class OpenApiConfig {
                         .addSecuritySchemes("Bearer Token", new SecurityScheme()
                                 .type(SecurityScheme.Type.HTTP)
                                 .scheme("bearer")
-                                .bearerFormat("JWT")));
+                                .bearerFormat("JWT"))
+                        .addSecuritySchemes("Attachment Token", new SecurityScheme()
+                                .type(SecurityScheme.Type.APIKEY)
+                                .in(SecurityScheme.In.HEADER)
+                                .name("Authorization")));
     }
 }

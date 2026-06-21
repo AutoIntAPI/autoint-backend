@@ -12,7 +12,7 @@ import io.autoint.service.integration.WebhookService;
 import lombok.RequiredArgsConstructor;
 
 @RestController
-@RequestMapping("/api/webhooks")
+@RequestMapping("/api/v1/webhooks")
 @RequiredArgsConstructor
 public class WebhookController {
 

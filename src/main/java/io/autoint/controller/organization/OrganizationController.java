@@ -27,7 +27,7 @@ import jakarta.validation.Valid;
 import lombok.AllArgsConstructor;
 
 @RestController
-@RequestMapping("/api/organizations")
+@RequestMapping("/api/v1/organizations")
 @Validated
 @AllArgsConstructor
 public class OrganizationController {
@@ -62,12 +62,14 @@ public class OrganizationController {
         return ResponseEntity.ok(organizationService.updateOrganization(organizationId, userId, request));
     }
 
-    @PostMapping("/{organizationId}/delete")
-    public ResponseEntity<Void> deleteOrganization(@PathVariable UUID organizationId,
+    @PostMapping("/{organizationId}/deletion")
+    public ResponseEntity<io.autoint.dto.shared.MessageResponse> deleteOrganization(@PathVariable UUID organizationId,
             @Valid @RequestBody DeleteOrganizationRequest request) {
         UUID userId = authenticatedUserContextService.getCurrentUserId();
         organizationService.deleteOrganization(organizationId, userId, request);
-        return ResponseEntity.noContent().build();
+        return ResponseEntity.ok(io.autoint.dto.shared.MessageResponse.builder()
+                .message("Organization deleted successfully.")
+                .build());
     }
 
 }

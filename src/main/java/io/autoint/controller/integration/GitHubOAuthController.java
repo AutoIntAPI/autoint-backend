@@ -9,13 +9,14 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import io.autoint.dto.auth.AccessTokenResponse;
 import io.autoint.dto.auth.GitHubOAuthResponse;
 import io.autoint.security.auth.RefreshTokenCookieService;
 import io.autoint.security.oauth.service.GitHubOAuthService;
 import lombok.RequiredArgsConstructor;
 
 @RestController
-@RequestMapping("/api/auth/github")
+@RequestMapping("/api/v1/auth/github")
 @RequiredArgsConstructor
 public class GitHubOAuthController {
 
@@ -29,16 +30,12 @@ public class GitHubOAuthController {
     }
 
     @GetMapping("/callback")
-    public ResponseEntity<GitHubOAuthResponse> callback(
+    public ResponseEntity<AccessTokenResponse> callback(
             @RequestParam String code,
             @RequestParam String state,
             HttpServletResponse response) {
         GitHubOAuthResponse oauthResponse = gitHubOAuthService.handleCallback(code, state);
         refreshTokenCookieService.writeRefreshTokenCookie(response, oauthResponse.getTokenPair());
-        return ResponseEntity.ok(
-                GitHubOAuthResponse.success(
-                        new io.autoint.dto.auth.TokenPair(
-                                oauthResponse.getTokenPair().getAccessToken(),
-                                null)));
+        return ResponseEntity.ok(new AccessTokenResponse(oauthResponse.getTokenPair().getAccessToken()));
     }
 }

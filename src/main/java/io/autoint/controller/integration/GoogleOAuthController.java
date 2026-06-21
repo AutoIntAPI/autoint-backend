@@ -9,13 +9,14 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import io.autoint.dto.auth.AccessTokenResponse;
 import io.autoint.dto.auth.TokenPair;
 import io.autoint.security.auth.RefreshTokenCookieService;
 import io.autoint.security.oauth.service.GoogleOAuthService;
 import lombok.RequiredArgsConstructor;
 
 @RestController
-@RequestMapping("/api/auth/google")
+@RequestMapping("/api/v1/auth/google")
 @RequiredArgsConstructor
 public class GoogleOAuthController {
 
@@ -29,12 +30,12 @@ public class GoogleOAuthController {
     }
 
     @GetMapping("/callback")
-    public ResponseEntity<TokenPair> callback(
+    public ResponseEntity<AccessTokenResponse> callback(
             @RequestParam String code,
             @RequestParam String state,
             HttpServletResponse response) {
         TokenPair tokenPair = googleOAuthService.handleCallback(code, state);
         refreshTokenCookieService.writeRefreshTokenCookie(response, tokenPair);
-        return ResponseEntity.ok(new TokenPair(tokenPair.getAccessToken(), null));
+        return ResponseEntity.ok(new AccessTokenResponse(tokenPair.getAccessToken()));
     }
 }

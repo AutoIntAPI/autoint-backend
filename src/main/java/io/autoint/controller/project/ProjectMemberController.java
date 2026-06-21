@@ -27,7 +27,7 @@ import jakarta.validation.Valid;
 import lombok.AllArgsConstructor;
 
 @RestController
-@RequestMapping("/api/projects/{projectId}/members")
+@RequestMapping("/api/v1/projects/{projectId}/members")
 @Validated
 @AllArgsConstructor
 public class ProjectMemberController {
@@ -59,10 +59,12 @@ public class ProjectMemberController {
     }
 
     @DeleteMapping("/{userId}")
-    public ResponseEntity<Void> removeProjectMember(@PathVariable UUID projectId,
+    public ResponseEntity<io.autoint.dto.shared.MessageResponse> removeProjectMember(@PathVariable UUID projectId,
             @PathVariable UUID userId) {
         UUID callerId = authenticatedUserContextService.getCurrentUserId();
         projectMemberService.removeMember(projectId, callerId, userId);
-        return ResponseEntity.noContent().build();
+        return ResponseEntity.ok(io.autoint.dto.shared.MessageResponse.builder()
+                .message("Project member removed successfully.")
+                .build());
     }
 }
