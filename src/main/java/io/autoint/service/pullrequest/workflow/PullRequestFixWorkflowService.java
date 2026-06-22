@@ -1,0 +1,182 @@
+package io.autoint.service.pullrequest.workflow;
+
+import io.autoint.dto.pullrequest.*;
+import io.autoint.entity.*;
+import io.autoint.enums.*;
+import io.autoint.exception.*;
+import io.autoint.repository.project.ProjectRepoAttachmentRepository;
+import io.autoint.repository.project.ProjectRepository;
+import io.autoint.repository.pullrequest.*;
+import io.autoint.repository.user.UserRepository;
+import io.autoint.service.gateway.*;
+import java.time.Instant;
+import java.util.*;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+@RequiredArgsConstructor
+public class PullRequestFixWorkflowService {
+    private static final List<FixRunStatus> ACTIVE = List.of(
+            FixRunStatus.PENDING, FixRunStatus.RUNNING, FixRunStatus.AWAITING_INPUT);
+    private final WorkflowCapabilityService capabilityService;
+    private final GatewayDependencyMapperClient dependencyClient;
+    private final GatewayFixGenerationClient fixClient;
+    private final PullRequestRepository pullRequestRepository;
+    private final PullRequestAnalysisRunRepository analysisRunRepository;
+    private final PullRequestFixRunRepository fixRunRepository;
+    private final BreakingChangeRepository breakingChangeRepository;
+    private final ProjectRepository projectRepository;
+    private final ProjectRepoAttachmentRepository attachmentRepository;
+    private final UserRepository userRepository;
+    private final GitHubRepoAccessTokenProvider tokenProvider;
+    private final FixRunPersistenceService persistenceService;
+
+    @Transactional(readOnly = true)
+    public List<FixTargetResponse> targets(UUID projectId, UUID prId) {
+        capabilityService.requireFix();
+        PullRequest pr = requireProjectPullRequest(projectId, prId);
+        PullRequestAnalysisRun analysis = analysisRunRepository
+                .findFirstByPullRequestIdAndCurrentTrueOrderByCreatedAtDesc(prId)
+                .filter(run -> run.getStatus() == AnalysisStatus.COMPLETED)
+                .orElseThrow(() -> new ConflictException("A completed analysis is required before loading fix targets."));
+        if (breakingChangeRepository.findByAnalysisRunId(analysis.getId()).isEmpty()) return List.of();
+        List<Repo> attachedRepos = attachmentRepository.findReposByProjectId(projectId);
+        List<GatewayDependencyMapperClient.ServiceSummary> services = dependencyClient.listServices();
+        GatewayDependencyMapperClient.ServiceSummary sourceService = services.stream()
+                .filter(service -> matchingRepo(service, List.of(pr.getRepo())) != null)
+                .findFirst().orElseThrow(() -> new UnprocessableException(
+                        "The pull request repository was not resolved by the dependency mapper."));
+        return services.stream()
+                .filter(service -> dependencyClient.getDependencies(service.id()).stream()
+                        .anyMatch(dependency -> dependency.dependsOnServiceId() == sourceService.id()))
+                .map(service -> Map.entry(service, matchingRepo(service, attachedRepos)))
+                .filter(entry -> entry.getValue() != null && !entry.getValue().getId().equals(pr.getRepo().getId()))
+                .map(entry -> new FixTargetResponse(String.valueOf(entry.getKey().id()), entry.getKey().name(),
+                        entry.getValue().getId(), entry.getValue().getFullName(), affectedFiles(entry.getKey().id())))
+                .toList();
+    }
+
+    public FixRunResponse start(UUID projectId, UUID prId, UUID callerId, StartFixRequest request) {
+        capabilityService.requireFix();
+        PullRequest pr = requirePullRequest(prId);
+        PullRequestAnalysisRun analysis = analysisRunRepository
+                .findFirstByPullRequestIdAndCurrentTrueOrderByCreatedAtDesc(prId)
+                .filter(run -> run.getStatus() == AnalysisStatus.COMPLETED)
+                .orElseThrow(() -> new ConflictException("A completed analysis is required before generating a fix."));
+        FixTargetResponse target = targets(projectId, prId).stream()
+                .filter(item -> item.serviceId().equals(request.downstreamServiceId()))
+                .findFirst().orElseThrow(() -> new UnprocessableException("Selected service is not an affected project repository."));
+        if (target.affectedFiles().isEmpty()) throw new UnprocessableException("No affected files were resolved for this service.");
+        if (fixRunRepository.existsByAnalysisRunPullRequestIdAndDownstreamServiceIdAndStatusIn(
+                prId, request.downstreamServiceId(), ACTIVE)) {
+            throw new ConflictException("A fix is already active for this pull request and service.");
+        }
+        Project project = projectRepository.findById(projectId)
+                .orElseThrow(() -> new NotFoundException("Project not found: " + projectId));
+        Repo repo = attachmentRepository.findByProject_IdAndRepo_Id(projectId, target.repositoryId())
+                .map(ProjectRepoAttachment::getRepo)
+                .orElseThrow(() -> new NotFoundException("Target repository is not attached to this project."));
+        User user = userRepository.findById(callerId)
+                .orElseThrow(() -> new NotFoundException("User not found: " + callerId));
+        PullRequestFixRun run = persistenceService.save(PullRequestFixRun.builder()
+                .analysisRun(analysis).targetRepo(repo).requestedBy(user)
+                .downstreamServiceId(request.downstreamServiceId()).build());
+        try {
+            String token = tokenProvider.resolveAccessToken(repo).accessToken();
+            Map<String, Object> apiChanges = Map.of("changes", breakingChangeRepository
+                    .findByAnalysisRunId(analysis.getId()).stream().map(change -> Map.of(
+                            "type", change.getType().name(), "endpoint", change.getApiEndpoint(),
+                            "description", Objects.toString(change.getDescription(), ""))).toList());
+            var gatewayRequest = new GatewayFixGenerationClient.FixRunRequest(
+                    pr.getRepo().getFullName() + "#" + pr.getPrNumber(), request.downstreamServiceId(), apiChanges,
+                    List.of(), target.affectedFiles(), repo.getRepositoryUrl(), token, repo.getDefaultBranch(),
+                    project.getMaxFixRetries(), project.getMinFixConfidenceScore(), project.isAllowFallbackConfidence(),
+                    project.getMaxFixAiCalls(), project.isScoreFixConfidence(), true,
+                    project.isSemanticFixReviewEnabled(), project.getSemanticFixMinConfidence(), run.getId().toString());
+            run.setStatus(FixRunStatus.RUNNING); run.setStartedAt(Instant.now()); persistenceService.save(run);
+            return persistenceService.toResponse(persistenceService.apply(run.getId(), fixClient.start(gatewayRequest)));
+        } catch (RuntimeException ex) {
+            persistenceService.fail(run.getId(), "DISPATCH_FAILED", ex.getMessage());
+            throw withRunId(ex, run.getId());
+        }
+    }
+
+    public FixRunResponse resume(UUID projectId, UUID prId, UUID runId, ResumeFixRequest request) {
+        capabilityService.requireFix();
+        requireProjectPullRequest(projectId, prId);
+        PullRequestFixRun run = fixRunRepository.findByIdAndAnalysisRunPullRequestId(runId, prId)
+                .orElseThrow(() -> new NotFoundException("Fix run not found: " + runId));
+        if (run.getStatus() != FixRunStatus.AWAITING_INPUT) throw new ConflictException("Fix run is not awaiting review.");
+        String decision = normalize(request.decision());
+        try {
+            String token = tokenProvider.resolveAccessToken(run.getTargetRepo()).accessToken();
+            run.setReviewedAt(Instant.now());
+            return persistenceService.toResponse(persistenceService.apply(runId,
+                    fixClient.resume(run.getGatewayRunId(),
+                            new GatewayFixGenerationClient.FixResumeRequest(decision, request.notes(), token))));
+        } catch (RuntimeException ex) {
+            persistenceService.fail(runId, "RESUME_FAILED", ex.getMessage());
+            throw withRunId(ex, runId);
+        }
+    }
+
+    @Transactional(readOnly = true)
+    public List<FixRunResponse> list(UUID projectId, UUID prId) {
+        requireProjectPullRequest(projectId, prId);
+        return fixRunRepository.findByAnalysisRunPullRequestIdOrderByCreatedAtDesc(prId).stream()
+                .map(persistenceService::toResponse).toList();
+    }
+    @Transactional(readOnly = true)
+    public FixRunResponse get(UUID projectId, UUID prId, UUID runId) {
+        requireProjectPullRequest(projectId, prId);
+        return fixRunRepository.findByIdAndAnalysisRunPullRequestId(runId, prId).map(persistenceService::toResponse)
+                .orElseThrow(() -> new NotFoundException("Fix run not found: " + runId));
+    }
+
+    private PullRequest requirePullRequest(UUID id) {
+        return pullRequestRepository.findById(id).orElseThrow(() -> new NotFoundException("Pull request not found: " + id));
+    }
+    private PullRequest requireProjectPullRequest(UUID projectId, UUID prId) {
+        PullRequest pr = requirePullRequest(prId);
+        if (!attachmentRepository.existsByProject_IdAndRepo_Id(projectId, pr.getRepo().getId())) {
+            throw new NotFoundException("Pull request does not belong to project: " + projectId);
+        }
+        return pr;
+    }
+    private static String normalize(String value) {
+        return switch (value.toLowerCase(Locale.ROOT)) {
+            case "approve", "accept", "valid" -> "accept";
+            case "retry", "request_changes" -> "retry";
+            case "reject", "cancel", "abort" -> "cancel";
+            default -> throw new BadRequestException("Unsupported fix decision: " + value);
+        };
+    }
+    private static RuntimeException withRunId(RuntimeException ex, UUID runId) {
+        if (ex instanceof GatewayServiceException gatewayException) {
+            return new GatewayServiceException(gatewayException.getStatus(),
+                    gatewayException.getMessage() + " Fix run: " + runId);
+        }
+        return ex;
+    }
+    private Repo matchingRepo(GatewayDependencyMapperClient.ServiceSummary service, List<Repo> repos) {
+        return repos.stream().filter(repo -> Objects.equals(service.repositoryId(), repo.getId().toString())
+                || sameRepository(service.repositoryUrl(), repo.getRepositoryUrl())
+                || repo.getFullName().equalsIgnoreCase(Objects.toString(service.repositoryId(), "")))
+                .findFirst().orElse(null);
+    }
+    private List<String> affectedFiles(long serviceId) {
+        Set<String> files = new LinkedHashSet<>();
+        for (GatewayDependencyMapperClient.ServiceApi api : dependencyClient.getApis(serviceId)) {
+            for (GatewayDependencyMapperClient.ApiCall call : dependencyClient.getApiCalls(api.id())) {
+                if (call.filePath() != null && !call.filePath().isBlank()) files.add(call.filePath().split(":")[0]);
+            }
+        }
+        return List.copyOf(files);
+    }
+    private static boolean sameRepository(String left, String right) {
+        if (left == null || right == null) return false;
+        return left.replaceAll("[/.]git$", "").equalsIgnoreCase(right.replaceAll("[/.]git$", ""));
+    }
+}

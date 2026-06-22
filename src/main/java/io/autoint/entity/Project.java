@@ -66,6 +66,34 @@ public class Project {
     @Column(nullable = false)
     private boolean includeSecurityReview = true;
 
+    @Builder.Default
+    @Column(nullable = false)
+    private int maxFixRetries = 3;
+
+    @Builder.Default
+    @Column(nullable = false)
+    private double minFixConfidenceScore = 0.6;
+
+    @Builder.Default
+    @Column(nullable = false)
+    private boolean allowFallbackConfidence = false;
+
+    @Builder.Default
+    @Column(nullable = false)
+    private int maxFixAiCalls = 3;
+
+    @Builder.Default
+    @Column(nullable = false)
+    private boolean scoreFixConfidence = false;
+
+    @Builder.Default
+    @Column(nullable = false)
+    private boolean semanticFixReviewEnabled = false;
+
+    @Builder.Default
+    @Column(nullable = false)
+    private double semanticFixMinConfidence = 0.7;
+
     @CreationTimestamp
     @Column(nullable = false, updatable = false)
     private Instant createdAt;

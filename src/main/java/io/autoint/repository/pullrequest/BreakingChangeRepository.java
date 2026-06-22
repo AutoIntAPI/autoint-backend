@@ -11,5 +11,7 @@ public interface BreakingChangeRepository extends JpaRepository<BreakingChange, 
 
     List<BreakingChange> findByPullRequestId(UUID prId);
 
+    List<BreakingChange> findByAnalysisRunId(UUID analysisRunId);
+
     long countByPullRequestId(UUID prId);
 }

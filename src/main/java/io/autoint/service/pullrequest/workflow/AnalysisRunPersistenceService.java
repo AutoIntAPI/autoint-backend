@@ -1,0 +1,100 @@
+package io.autoint.service.pullrequest.workflow;
+
+import io.autoint.dto.pullrequest.AnalysisRunResponse;
+import io.autoint.entity.*;
+import io.autoint.enums.*;
+import io.autoint.exception.ConflictException;
+import io.autoint.exception.NotFoundException;
+import io.autoint.repository.project.ProjectRepoAttachmentRepository;
+import io.autoint.repository.project.ProjectRepository;
+import io.autoint.repository.pullrequest.PullRequestAnalysisRunRepository;
+import io.autoint.repository.pullrequest.PullRequestRepository;
+import io.autoint.repository.user.UserRepository;
+import java.time.Instant;
+import java.util.List;
+import java.util.UUID;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+@RequiredArgsConstructor
+public class AnalysisRunPersistenceService {
+    private final PullRequestRepository pullRequestRepository;
+    private final PullRequestAnalysisRunRepository runRepository;
+    private final ProjectRepository projectRepository;
+    private final ProjectRepoAttachmentRepository attachmentRepository;
+    private final UserRepository userRepository;
+
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public PullRequestAnalysisRun create(UUID projectId, UUID prId, UUID userId, AnalysisTrigger trigger) {
+        PullRequest pr = pullRequestRepository.findByIdForUpdate(prId)
+                .orElseThrow(() -> new NotFoundException("Pull request not found: " + prId));
+        if (!attachmentRepository.existsByProject_IdAndRepo_Id(projectId, pr.getRepo().getId())) {
+            throw new NotFoundException("Pull request does not belong to project: " + projectId);
+        }
+        if (runRepository.existsByPullRequestIdAndStatusIn(prId,
+                List.of(AnalysisStatus.PENDING, AnalysisStatus.IN_PROGRESS))) {
+            throw new ConflictException("Analysis is already in progress for this pull request.");
+        }
+        runRepository.findByPullRequestIdOrderByCreatedAtDesc(prId)
+                .forEach(existing -> existing.setCurrent(false));
+        Project project = projectRepository.findById(projectId)
+                .orElseThrow(() -> new NotFoundException("Project not found: " + projectId));
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new NotFoundException("User not found: " + userId));
+        PullRequestAnalysisRun run = PullRequestAnalysisRun.builder()
+                .pullRequest(pr).project(project).requestedBy(user).trigger(trigger).build();
+        pr.setAnalysisStatus(AnalysisStatus.PENDING);
+        PullRequestAnalysisRun saved = runRepository.save(run);
+        pr.setAnalysisJobId(saved.getId());
+        pullRequestRepository.save(pr);
+        return saved;
+    }
+
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void markDispatched(UUID runId, String taskId) {
+        PullRequestAnalysisRun run = require(runId);
+        Instant now = Instant.now();
+        run.setGatewayTaskId(taskId);
+        run.setStatus(AnalysisStatus.IN_PROGRESS);
+        run.setStartedAt(now);
+        run.setNextPollAt(now.plusSeconds(300));
+        run.getPullRequest().setAnalysisStatus(AnalysisStatus.IN_PROGRESS);
+        run.getPullRequest().setAnalysisStartedAt(now);
+    }
+
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void markFailed(UUID runId, String code, String message) {
+        PullRequestAnalysisRun run = require(runId);
+        run.setStatus(AnalysisStatus.FAILED);
+        run.setErrorCode(code);
+        run.setErrorMessage(message);
+        run.setCompletedAt(Instant.now());
+        if (run.isCurrent()) {
+            run.getPullRequest().setAnalysisStatus(AnalysisStatus.FAILED);
+            run.getPullRequest().setAnalysisCompletedAt(run.getCompletedAt());
+        }
+    }
+
+    @Transactional(readOnly = true)
+    public PullRequestAnalysisRun require(UUID id) {
+        return runRepository.findById(id)
+                .orElseThrow(() -> new NotFoundException("Analysis run not found: " + id));
+    }
+
+    @Transactional(readOnly = true)
+    public PullRequestAnalysisRun requireDetailed(UUID id) {
+        return runRepository.findDetailedById(id)
+                .orElseThrow(() -> new NotFoundException("Analysis run not found: " + id));
+    }
+
+    public AnalysisRunResponse toResponse(PullRequestAnalysisRun run) {
+        return AnalysisRunResponse.builder().id(run.getId()).status(run.getStatus().name())
+                .trigger(run.getTrigger().name()).current(run.isCurrent()).gatewayTaskId(run.getGatewayTaskId())
+                .summary(run.getSummary()).confidence(run.getConfidence()).suggestedActions(run.getSuggestedActions())
+                .errorCode(run.getErrorCode()).errorMessage(run.getErrorMessage()).startedAt(run.getStartedAt())
+                .completedAt(run.getCompletedAt()).createdAt(run.getCreatedAt()).build();
+    }
+}

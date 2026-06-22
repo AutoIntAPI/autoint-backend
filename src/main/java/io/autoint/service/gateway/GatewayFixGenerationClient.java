@@ -1,0 +1,68 @@
+package io.autoint.service.gateway;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.annotation.JsonProperty;
+import io.autoint.config.GatewayProperties;
+import java.util.List;
+import java.util.Map;
+import org.springframework.stereotype.Service;
+import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
+
+@Service
+public class GatewayFixGenerationClient {
+    private final RestClient client;
+
+    public GatewayFixGenerationClient(GatewayProperties properties) {
+        client = GatewayClientSupport.create(properties.getBaseUrl(), properties.getConnectTimeout(),
+                properties.getFixTimeout());
+    }
+
+    public FixRunResponse start(FixRunRequest request) {
+        try {
+            return client.post().uri("/api/v1/fix-generation/fixes/run").body(request)
+                    .retrieve().body(FixRunResponse.class);
+        } catch (RestClientException ex) {
+            throw GatewayClientSupport.translate("Fix generation", ex);
+        }
+    }
+
+    public FixRunResponse get(String runId) {
+        try {
+            return client.get().uri("/api/v1/fix-generation/fixes/{runId}", runId)
+                    .retrieve().body(FixRunResponse.class);
+        } catch (RestClientException ex) {
+            throw GatewayClientSupport.translate("Fix run lookup", ex);
+        }
+    }
+
+    public FixRunResponse resume(String runId, FixResumeRequest request) {
+        try {
+            return client.post().uri("/api/v1/fix-generation/fixes/{runId}/resume", runId).body(request)
+                    .retrieve().body(FixRunResponse.class);
+        } catch (RestClientException ex) {
+            throw GatewayClientSupport.translate("Fix workflow resume", ex);
+        }
+    }
+
+    public record FixRunRequest(@JsonProperty("pr_id") String prId,
+            @JsonProperty("downstream_service_id") String downstreamServiceId,
+            @JsonProperty("api_changes") Map<String, Object> apiChanges,
+            List<String> dependencies, @JsonProperty("affected_files") List<String> affectedFiles,
+            @JsonProperty("target_repository_url") String targetRepositoryUrl,
+            @JsonProperty("github_access_token") String githubAccessToken,
+            @JsonProperty("base_branch") String baseBranch, @JsonProperty("max_retries") int maxRetries,
+            @JsonProperty("min_confidence_score") double minConfidenceScore,
+            @JsonProperty("allow_fallback_confidence") boolean allowFallbackConfidence,
+            @JsonProperty("max_ai_calls_per_run") Integer maxAiCallsPerRun,
+            @JsonProperty("score_confidence") boolean scoreConfidence,
+            @JsonProperty("interactive_review_enabled") boolean interactiveReviewEnabled,
+            @JsonProperty("semantic_review_enabled") boolean semanticReviewEnabled,
+            @JsonProperty("semantic_min_confidence_score") double semanticMinConfidenceScore,
+            @JsonProperty("run_id") String runId) {}
+
+    public record FixResumeRequest(String decision, String notes,
+            @JsonProperty("github_access_token") String githubAccessToken) {}
+    public record FixRunResponse(@JsonProperty("run_id") String runId, String status,
+            JsonNode interrupt, JsonNode state) {}
+}

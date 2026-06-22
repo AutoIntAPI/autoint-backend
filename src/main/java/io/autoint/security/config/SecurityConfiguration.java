@@ -64,6 +64,7 @@ public class SecurityConfiguration {
                                 .requestMatchers(HttpMethod.POST, "/api/v1/invitations/*/validate").permitAll()
                                 .requestMatchers(HttpMethod.POST, "/api/v1/webhooks/github").permitAll()
                                 .requestMatchers(HttpMethod.POST, "/api/v1/webhooks/gitlab").permitAll()
+                                .requestMatchers(HttpMethod.POST, "/api/v1/internal/pull-request-analyses/*/callback").permitAll()
                                 .requestMatchers(HttpMethod.GET, "/api/v1/github/app/callback").permitAll()
                                 .requestMatchers(HttpMethod.GET, "/api/v1/auth/github/callback").permitAll()
                                 .requestMatchers(HttpMethod.GET, "/api/v1/auth/google/callback").permitAll()

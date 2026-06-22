@@ -33,11 +33,12 @@ autoint:
         max-size-bytes: ${AUTOINT_AVATAR_MAX_SIZE_BYTES}
     webhook:
         base-url: ${APP_BASE_URL}
-    internal-service:
-        base-url: ${INTERNAL_PR_SERVICE_BASE_URL}
-        act-path: ${INTERNAL_PR_SERVICE_ACT_PATH}
-        connect-timeout: ${INTERNAL_PR_SERVICE_CONNECT_TIMEOUT:5s}
-        read-timeout: ${INTERNAL_PR_SERVICE_READ_TIMEOUT:15s}
+    gateway:
+        base-url: ${AUTOINT_GATEWAY_BASE_URL:https://gateway-sfute.ondigitalocean.app}
+        connect-timeout: ${AUTOINT_GATEWAY_CONNECT_TIMEOUT:5s}
+        analysis-timeout: ${AUTOINT_GATEWAY_ANALYSIS_TIMEOUT:30s}
+        fix-timeout: ${AUTOINT_GATEWAY_FIX_TIMEOUT:180s}
+        manual-workflows-enabled: ${AUTOINT_MANUAL_WORKFLOWS_ENABLED:false}
     google:
         client-id: ${GOOGLE_OAUTH_CLIENT_ID}
         client-secret: ${GOOGLE_OAUTH_CLIENT_SECRET}

@@ -43,6 +43,10 @@ public class BreakingChange {
     @JoinColumn(name = "pull_request_id", nullable = false)
     private PullRequest pullRequest;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "analysis_run_id")
+    private PullRequestAnalysisRun analysisRun;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private BreakingChangeType type;

@@ -31,7 +31,6 @@ import io.autoint.entity.PRComment;
 import io.autoint.entity.PullRequest;
 import io.autoint.entity.User;
 import io.autoint.enums.AnalysisStatus;
-import io.autoint.enums.PullRequestWorkflowAction;
 import io.autoint.enums.Severity;
 import io.autoint.event.PRAnalysisQueuedEvent;
 import io.autoint.event.PRApprovedEvent;
@@ -44,7 +43,12 @@ import io.autoint.repository.pullrequest.BreakingChangeRepository;
 import io.autoint.repository.pullrequest.PRCommentRepository;
 import io.autoint.repository.pullrequest.PullRequestRepository;
 import io.autoint.repository.user.UserRepository;
-import io.autoint.service.pullrequest.workflow.PullRequestWorkflowService;
+import io.autoint.service.pullrequest.workflow.PullRequestAnalysisWorkflowService;
+import io.autoint.service.pullrequest.workflow.AnalysisRunPersistenceService;
+import io.autoint.repository.pullrequest.PullRequestAnalysisRunRepository;
+import io.autoint.repository.project.ProjectRepoAttachmentRepository;
+import io.autoint.dto.pullrequest.AnalysisRunResponse;
+import io.autoint.enums.AnalysisTrigger;
 import lombok.RequiredArgsConstructor;
 
 @Service
@@ -56,7 +60,10 @@ public class PullRequestService {
     private final PRCommentRepository prCommentRepository;
     private final UserRepository userRepository;
     private final ApplicationEventPublisher eventPublisher;
-    private final PullRequestWorkflowService pullRequestWorkflowService;
+    private final PullRequestAnalysisWorkflowService analysisWorkflowService;
+    private final PullRequestAnalysisRunRepository analysisRunRepository;
+    private final AnalysisRunPersistenceService analysisRunPersistenceService;
+    private final ProjectRepoAttachmentRepository attachmentRepository;
 
     @Transactional(readOnly = true)
     public List<PullRequestSummaryResponse> listPullRequests(
@@ -84,13 +91,13 @@ public class PullRequestService {
                 .filter(pr -> {
                     if (params == null || params.getHasBreakingChanges() == null)
                         return true;
-                    boolean hasBreaking = !breakingChangeRepository.findByPullRequestId(pr.getId()).isEmpty();
+                    boolean hasBreaking = !currentBreakingChanges(pr.getId()).isEmpty();
                     return hasBreaking == params.getHasBreakingChanges();
                 })
                 .filter(pr -> {
                     if (params == null || params.getSeverity() == null)
                         return true;
-                    return breakingChangeRepository.findByPullRequestId(pr.getId()).stream()
+                    return currentBreakingChanges(pr.getId()).stream()
                             .anyMatch(bc -> bc.getSeverity() == params.getSeverity());
                 })
                 .filter(pr -> params == null || params.getAuthor() == null || params.getAuthor().isBlank()
@@ -111,49 +118,30 @@ public class PullRequestService {
     }
 
     @Transactional
-    public AnalyzeQueuedResponse analyzePullRequest(UUID prId, UUID callerId, AnalyzePRRequest req) {
+    public AnalyzeQueuedResponse analyzePullRequest(UUID projectId, UUID prId, UUID callerId, AnalyzePRRequest req) {
         PullRequest pr = findPullRequest(prId);
-
-
-        //  TODO: remove this feature flag and if pr is in pipline then return conflict exception with message "Analysis is already in progress for this pull request."
-        boolean forceReanalyze = req != null && Boolean.TRUE.equals(req.getForceReanalyze());
-
-        if (pr.getAnalysisStatus() == AnalysisStatus.IN_PROGRESS && !forceReanalyze) {
-            throw new ConflictException(
-                    "Analysis is already in progress for this pull request. Use forceReanalyze=true to override.");
-        }
-
-        UUID jobId = UUID.randomUUID();
-        pr.setAnalysisStatus(AnalysisStatus.PENDING);
-        pr.setAnalysisJobId(jobId);
-        pullRequestRepository.save(pr);
-
-        eventPublisher.publishEvent(new PRAnalysisQueuedEvent(prId, pr.getRepo().getId(), jobId, forceReanalyze));
-        pullRequestWorkflowService.dispatch(pr, callerId, jobId, PullRequestWorkflowAction.ANALYZE);
-
-        // TODO: THIS SHOULD BE ASYNC AND NOTIFY USER WHEN ANALYSIS IS COMPLETE.
-        // ⚠️ REVIEW LATER: estimatedCompletionTime — estimation logic not yet
-        // implemented — fixed 5-minute placeholder
+        AnalysisRunResponse run = analysisWorkflowService.start(projectId, pr, callerId, AnalysisTrigger.MANUAL);
         Instant estimatedCompletion = Instant.now().plus(PRConstants.ANALYSIS_ESTIMATED_MINUTES, ChronoUnit.MINUTES);
-
         return AnalyzeQueuedResponse.builder()
                 .message("Pull request queued for analysis.")
-                .analysisJobId(jobId)
+                .analysisJobId(run.getId())
                 .estimatedCompletionTime(estimatedCompletion)
                 .build();
     }
 
-    @Transactional
-    public FixQueuedResponse fixPullRequest(UUID prId, UUID callerId) {
-        PullRequest pr = findPullRequest(prId);
-        UUID jobId = UUID.randomUUID();
+    @Transactional(readOnly = true)
+    public List<AnalysisRunResponse> listAnalysisRuns(UUID projectId, UUID prId) {
+        requireProjectPullRequest(projectId, prId);
+        return analysisRunRepository.findByPullRequestIdOrderByCreatedAtDesc(prId).stream()
+                .map(analysisRunPersistenceService::toResponse).toList();
+    }
 
-        pullRequestWorkflowService.dispatch(pr, callerId, jobId, PullRequestWorkflowAction.FIX);
-
-        return FixQueuedResponse.builder()
-                .message("Pull request fix queued.")
-                .fixJobId(jobId)
-                .build();
+    @Transactional(readOnly = true)
+    public AnalysisRunResponse getAnalysisRun(UUID projectId, UUID prId, UUID runId) {
+        requireProjectPullRequest(projectId, prId);
+        return analysisRunRepository.findByIdAndPullRequestId(runId, prId)
+                .map(analysisRunPersistenceService::toResponse)
+                .orElseThrow(() -> new NotFoundException("Analysis run not found: " + runId));
     }
 
     @Transactional(readOnly = true)
@@ -187,7 +175,7 @@ public class PullRequestService {
             throw new ConflictException("This pull request has already been approved.");
         }
 
-        boolean hasBreakingChanges = !breakingChangeRepository.findByPullRequestId(prId).isEmpty();
+        boolean hasBreakingChanges = !currentBreakingChanges(prId).isEmpty();
         if (hasBreakingChanges && !Boolean.TRUE.equals(req.getAcknowledgeBreakingChanges())) {
             throw new UnprocessableException(
                     "This PR has breaking changes. Set acknowledgeBreakingChanges=true to confirm approval.");
@@ -269,6 +257,14 @@ public class PullRequestService {
                 .orElseThrow(() -> new NotFoundException("User not found: " + userId));
     }
 
+    private PullRequest requireProjectPullRequest(UUID projectId, UUID prId) {
+        PullRequest pr = findPullRequest(prId);
+        if (!attachmentRepository.existsByProject_IdAndRepo_Id(projectId, pr.getRepo().getId())) {
+            throw new NotFoundException("Pull request does not belong to project: " + projectId);
+        }
+        return pr;
+    }
+
     private Comparator<PullRequest> buildComparator(PRListParams params) {
         String sortBy = (params == null || params.getSortBy() == null || params.getSortBy().isBlank())
                 ? "createdAt"
@@ -288,7 +284,7 @@ public class PullRequestService {
     }
 
     private PullRequestSummaryResponse toSummaryResponse(PullRequest pr) {
-        List<BreakingChange> bcs = breakingChangeRepository.findByPullRequestId(pr.getId());
+        List<BreakingChange> bcs = currentBreakingChanges(pr.getId());
         String highestSeverity = bcs.stream()
                 .map(BreakingChange::getSeverity)
                 .max(Comparator.comparingInt(Severity::ordinal))
@@ -313,7 +309,7 @@ public class PullRequestService {
     }
 
     private PullRequestDetailResponse toDetailResponse(PullRequest pr) {
-        List<BreakingChange> bcs = breakingChangeRepository.findByPullRequestId(pr.getId());
+        List<BreakingChange> bcs = currentBreakingChanges(pr.getId());
 
         List<BreakingChangeResponse> bcResponses = bcs.stream()
                 .map(bc -> BreakingChangeResponse.builder()
@@ -369,5 +365,11 @@ public class PullRequestService {
                 .authorId(comment.getAuthorId())
                 .createdAt(comment.getCreatedAt())
                 .build();
+    }
+
+    private List<BreakingChange> currentBreakingChanges(UUID prId) {
+        return analysisRunRepository.findFirstByPullRequestIdAndCurrentTrueOrderByCreatedAtDesc(prId)
+                .map(run -> breakingChangeRepository.findByAnalysisRunId(run.getId()))
+                .orElseGet(() -> breakingChangeRepository.findByPullRequestId(prId));
     }
 }

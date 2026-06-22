@@ -58,6 +58,12 @@ public class GlobalExceptionHandler {
         return buildResponse(HttpStatus.UNPROCESSABLE_ENTITY, "UNPROCESSABLE", ex.getMessage(), request);
     }
 
+    @ExceptionHandler(GatewayServiceException.class)
+    public ResponseEntity<ApiResponse<Void>> handleGatewayService(
+            GatewayServiceException ex, HttpServletRequest request) {
+        return buildResponse(ex.getStatus(), "GATEWAY_SERVICE_ERROR", ex.getMessage(), request);
+    }
+
     @ExceptionHandler({ BadCredentialsException.class, UsernameNotFoundException.class })
     public ResponseEntity<ApiResponse<Void>> handleAuthFailure(RuntimeException ex, HttpServletRequest request) {
         return buildResponse(HttpStatus.UNAUTHORIZED, "AUTHENTICATION_FAILED", "Invalid email or password", request);

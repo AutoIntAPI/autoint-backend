@@ -43,6 +43,10 @@ public class GitHubApiClient {
         public record RepoInfo(String name, String fullName, String defaultBranch, String htmlUrl) {
         }
 
+        public record PullRequestInfo(String title, String baseBranch, String headBranch,
+                        String headSha, String statusesUrl, String diffUrl, String diffContent) {
+        }
+
         // ── Public API ────────────────────────────────────────────────────────────
 
         /**
@@ -134,6 +138,34 @@ public class GitHubApiClient {
                                 .body(new ParameterizedTypeReference<>() {
                                 });
                 return prs != null ? prs : List.of();
+        }
+
+        public PullRequestInfo fetchPullRequest(String fullName, int prNumber, String accessToken) {
+                Map<String, Object> body = githubRestClient.get()
+                                .uri("/repos/" + fullName + "/pulls/" + prNumber)
+                                .header("Authorization", "Bearer " + accessToken)
+                                .retrieve()
+                                .body(new ParameterizedTypeReference<>() {
+                                });
+                if (body == null) {
+                        throw new NotFoundException("Pull request not found on GitHub: " + fullName + "#" + prNumber);
+                }
+                Map<String, Object> base = (Map<String, Object>) body.get("base");
+                Map<String, Object> head = (Map<String, Object>) body.get("head");
+                String sha = (String) head.get("sha");
+                String diff = githubRestClient.get()
+                                .uri("/repos/" + fullName + "/pulls/" + prNumber)
+                                .header("Authorization", "Bearer " + accessToken)
+                                .header("Accept", "application/vnd.github.v3.diff")
+                                .retrieve().body(String.class);
+                return new PullRequestInfo(
+                                (String) body.get("title"),
+                                (String) base.get("ref"),
+                                (String) head.get("ref"),
+                                sha,
+                                "https://api.github.com/repos/" + fullName + "/statuses/" + sha,
+                                (String) body.get("diff_url"),
+                                diff);
         }
 
         /**

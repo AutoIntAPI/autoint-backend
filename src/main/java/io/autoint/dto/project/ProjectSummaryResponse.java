@@ -32,6 +32,13 @@ public class ProjectSummaryResponse {
     private String analysisInstructions;
     private String preferredReviewStyle;
     private boolean includeSecurityReview;
+    private int maxFixRetries;
+    private double minFixConfidenceScore;
+    private boolean allowFallbackConfidence;
+    private int maxFixAiCalls;
+    private boolean scoreFixConfidence;
+    private boolean semanticFixReviewEnabled;
+    private double semanticFixMinConfidence;
     private Instant createdAt;
     private Instant updatedAt;
 }

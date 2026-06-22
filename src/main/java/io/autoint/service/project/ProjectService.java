@@ -84,6 +84,13 @@ public class ProjectService {
                 .preferredReviewStyle(trimToNull(req.getPreferredReviewStyle()))
                 .includeSecurityReview(req.getIncludeSecurityReview() == null
                         || Boolean.TRUE.equals(req.getIncludeSecurityReview()))
+                .maxFixRetries(req.getMaxFixRetries() == null ? 3 : req.getMaxFixRetries())
+                .minFixConfidenceScore(req.getMinFixConfidenceScore() == null ? 0.6 : req.getMinFixConfidenceScore())
+                .allowFallbackConfidence(Boolean.TRUE.equals(req.getAllowFallbackConfidence()))
+                .maxFixAiCalls(req.getMaxFixAiCalls() == null ? 3 : req.getMaxFixAiCalls())
+                .scoreFixConfidence(Boolean.TRUE.equals(req.getScoreFixConfidence()))
+                .semanticFixReviewEnabled(Boolean.TRUE.equals(req.getSemanticFixReviewEnabled()))
+                .semanticFixMinConfidence(req.getSemanticFixMinConfidence() == null ? 0.7 : req.getSemanticFixMinConfidence())
                 .build();
 
         Project saved = projectRepository.save(project);
@@ -154,6 +161,13 @@ public class ProjectService {
         if (req.getIncludeSecurityReview() != null) {
             project.setIncludeSecurityReview(req.getIncludeSecurityReview());
         }
+        if (req.getMaxFixRetries() != null) project.setMaxFixRetries(req.getMaxFixRetries());
+        if (req.getMinFixConfidenceScore() != null) project.setMinFixConfidenceScore(req.getMinFixConfidenceScore());
+        if (req.getAllowFallbackConfidence() != null) project.setAllowFallbackConfidence(req.getAllowFallbackConfidence());
+        if (req.getMaxFixAiCalls() != null) project.setMaxFixAiCalls(req.getMaxFixAiCalls());
+        if (req.getScoreFixConfidence() != null) project.setScoreFixConfidence(req.getScoreFixConfidence());
+        if (req.getSemanticFixReviewEnabled() != null) project.setSemanticFixReviewEnabled(req.getSemanticFixReviewEnabled());
+        if (req.getSemanticFixMinConfidence() != null) project.setSemanticFixMinConfidence(req.getSemanticFixMinConfidence());
 
         Project updated = projectRepository.save(project);
         // ⚠️ REVIEW LATER: listeners are not implemented yet; event is published for future integrations.
@@ -219,6 +233,13 @@ public class ProjectService {
                 .analysisInstructions(project.getAnalysisInstructions())
                 .preferredReviewStyle(project.getPreferredReviewStyle())
                 .includeSecurityReview(project.isIncludeSecurityReview())
+                .maxFixRetries(project.getMaxFixRetries())
+                .minFixConfidenceScore(project.getMinFixConfidenceScore())
+                .allowFallbackConfidence(project.isAllowFallbackConfidence())
+                .maxFixAiCalls(project.getMaxFixAiCalls())
+                .scoreFixConfidence(project.isScoreFixConfidence())
+                .semanticFixReviewEnabled(project.isSemanticFixReviewEnabled())
+                .semanticFixMinConfidence(project.getSemanticFixMinConfidence())
                 .createdAt(project.getCreatedAt())
                 .updatedAt(project.getUpdatedAt())
                 .build();
@@ -248,6 +269,13 @@ public class ProjectService {
                 .analysisInstructions(project.getAnalysisInstructions())
                 .preferredReviewStyle(project.getPreferredReviewStyle())
                 .includeSecurityReview(project.isIncludeSecurityReview())
+                .maxFixRetries(project.getMaxFixRetries())
+                .minFixConfidenceScore(project.getMinFixConfidenceScore())
+                .allowFallbackConfidence(project.isAllowFallbackConfidence())
+                .maxFixAiCalls(project.getMaxFixAiCalls())
+                .scoreFixConfidence(project.isScoreFixConfidence())
+                .semanticFixReviewEnabled(project.isSemanticFixReviewEnabled())
+                .semanticFixMinConfidence(project.getSemanticFixMinConfidence())
                 .createdAt(project.getCreatedAt())
                 .updatedAt(project.getUpdatedAt())
                 .build();
