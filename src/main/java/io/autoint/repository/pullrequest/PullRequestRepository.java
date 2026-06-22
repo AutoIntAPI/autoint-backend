@@ -1,6 +1,7 @@
 package io.autoint.repository.pullrequest;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -37,6 +38,8 @@ public interface PullRequestRepository extends JpaRepository<PullRequest, UUID> 
         long countByRepoIdAndAnalysisStatusCompleted(@Param("repoId") UUID repoId);
 
         boolean existsByRepoIdAndPrNumber(UUID repoId, int prNumber);
+
+        Optional<PullRequest> findByRepoIdAndPrNumber(UUID repoId, int prNumber);
 
         @Query("SELECT a.project.id FROM ProjectRepoAttachment a JOIN PullRequest pr ON pr.repo.id = a.repo.id WHERE pr.id = :prId")
         List<UUID> findProjectIdsByPrId(@Param("prId") UUID prId);
