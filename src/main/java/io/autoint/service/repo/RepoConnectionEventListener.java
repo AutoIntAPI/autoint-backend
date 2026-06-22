@@ -74,6 +74,8 @@ public class RepoConnectionEventListener {
             for (Map<String, Object> pr : prs) {
                 int prNumber = (Integer) pr.get("number");
                 if (pullRequestRepository.existsByRepoIdAndPrNumber(repo.getId(), prNumber)) {
+                    log.info("[RepoConnectionEventListener] PR #{} already exists for repo {}, skipping",
+                            prNumber, repo.getFullName());
                     continue;
                 }
 
