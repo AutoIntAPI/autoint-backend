@@ -1,6 +1,7 @@
 package io.autoint.repository.pullrequest;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -13,31 +14,41 @@ import io.autoint.enums.PRStatus;
 
 public interface PullRequestRepository extends JpaRepository<PullRequest, UUID> {
 
-        List<PullRequest> findByRepoId(UUID repoId);
+	List<PullRequest> findByRepoId(UUID repoId);
 
-        List<PullRequest> findByRepoIdAndStatus(UUID repoId, PRStatus status);
+	List<PullRequest> findByRepoIdAndStatus(UUID repoId, PRStatus status);
 
-        List<PullRequest> findByRepoIdAndAnalysisStatus(UUID repoId, AnalysisStatus status);
+	@Query("SELECT pr FROM PullRequest pr WHERE pr.repo.id = :repoId AND pr.analysis.status = :status")
+	List<PullRequest> findByRepoIdAndAnalysisStatus(
+			@Param("repoId") UUID repoId,
+			@Param("status") AnalysisStatus status);
 
-        @Query("""
-                        SELECT pr
-                        FROM PullRequest pr
-                        JOIN ProjectRepoAttachment a ON a.repo.id = pr.repo.id
-                        WHERE a.project.id = :projectId
-                          AND pr.repo.id = :repositoryId
-                        """)
-        List<PullRequest> findByProjectIdAndRepositoryId(
-                        @Param("projectId") UUID projectId,
-                        @Param("repositoryId") UUID repositoryId);
+	@Query("""
+			SELECT pr
+			FROM PullRequest pr
+			JOIN ProjectRepoAttachment a ON a.repo.id = pr.repo.id
+			WHERE a.project.id = :projectId
+			  AND pr.repo.id = :repositoryId
+			""")
+	List<PullRequest> findByProjectIdAndRepositoryId(
+			@Param("projectId") UUID projectId,
+			@Param("repositoryId") UUID repositoryId);
 
-        @Query("SELECT pr FROM PullRequest pr JOIN ProjectRepoAttachment a ON a.repo.id = pr.repo.id WHERE a.project.id = :projectId")
-        List<PullRequest> findByProjectId(@Param("projectId") UUID projectId);
+	@Query("SELECT pr FROM PullRequest pr JOIN ProjectRepoAttachment a ON a.repo.id = pr.repo.id WHERE a.project.id = :projectId")
+	List<PullRequest> findByProjectId(@Param("projectId") UUID projectId);
 
-        @Query("SELECT COUNT(pr) FROM PullRequest pr WHERE pr.repo.id = :repoId AND pr.analysisStatus = 'COMPLETED'")
-        long countByRepoIdAndAnalysisStatusCompleted(@Param("repoId") UUID repoId);
+	@Query("""
+			SELECT COUNT(pr)
+			FROM PullRequest pr
+			WHERE pr.repo.id = :repoId
+			  AND pr.analysis.status = io.autoint.enums.AnalysisStatus.COMPLETED
+			""")
+	long countByRepoIdAndAnalysisStatusCompleted(@Param("repoId") UUID repoId);
 
-        boolean existsByRepoIdAndPrNumber(UUID repoId, int prNumber);
+	boolean existsByRepoIdAndPrNumber(UUID repoId, int prNumber);
 
-        @Query("SELECT a.project.id FROM ProjectRepoAttachment a JOIN PullRequest pr ON pr.repo.id = a.repo.id WHERE pr.id = :prId")
-        List<UUID> findProjectIdsByPrId(@Param("prId") UUID prId);
+	Optional<PullRequest> findByRepoIdAndPrNumber(UUID repoId, int prNumber);
+
+	@Query("SELECT a.project.id FROM ProjectRepoAttachment a JOIN PullRequest pr ON pr.repo.id = a.repo.id WHERE pr.id = :prId")
+	List<UUID> findProjectIdsByPrId(@Param("prId") UUID prId);
 }

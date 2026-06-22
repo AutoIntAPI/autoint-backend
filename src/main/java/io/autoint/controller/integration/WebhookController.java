@@ -8,7 +8,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import io.autoint.dto.shared.MessageResponse;
-import io.autoint.service.integration.WebhookService;
+import io.autoint.service.integration.github.webhook.WebhookService;
 import lombok.RequiredArgsConstructor;
 
 @RestController
@@ -25,14 +25,5 @@ public class WebhookController {
             @RequestBody String rawBody) {
         webhookService.handleGitHubWebhook(eventType, signatureHeader, rawBody);
         return ResponseEntity.ok(MessageResponse.builder().message("GitHub webhook received.").build());
-    }
-
-    @PostMapping("/gitlab")
-    public ResponseEntity<MessageResponse> handleGitLabWebhook(
-            @RequestHeader(value = "X-Gitlab-Event", required = false) String eventType,
-            @RequestHeader(value = "X-Gitlab-Token", required = false) String tokenHeader,
-            @RequestBody String rawBody) {
-        webhookService.handleGitLabWebhook(eventType, tokenHeader, rawBody);
-        return ResponseEntity.ok(MessageResponse.builder().message("GitLab webhook received.").build());
     }
 }
