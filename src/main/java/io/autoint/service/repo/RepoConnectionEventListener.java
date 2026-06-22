@@ -29,20 +29,21 @@ public class RepoConnectionEventListener {
 
     @org.springframework.transaction.event.TransactionalEventListener(phase = org.springframework.transaction.event.TransactionPhase.AFTER_COMMIT)
     public void onRepoInstalled(RepoInstalledEvent event) {
+        
         Repo repo = repoRepository.findById(event.getRepoId()).orElse(null);
-        if (repo == null) {
-            log.warn("RepoConnectionEventListener: repo {} not found, skipping installation setup", event.getRepoId());
-            return;
-        }
+
+        log.info("[RepoConnectionEventListener] Processing installation for repo {}", repo.getFullName());
 
         if (repo.getProvider() != RepoProvider.GITHUB) {
-            log.info("RepoConnectionEventListener: provider {} is not supported yet for repo {}",
+            log.info("[RepoConnectionEventListener] provider {} is not supported yet for repo {}",
                     repo.getProvider(), repo.getId());
             return;
         }
 
         installGitHubWebhook(repo);
         syncOpenPullRequests(repo);
+        
+        log.info("[RepoConnectionEventListener] Finished processing installation for repo {}", repo.getFullName());
     }
 
     private void installGitHubWebhook(Repo repo) {
@@ -94,9 +95,10 @@ public class RepoConnectionEventListener {
                         .status(PRStatus.OPEN)
                         .analysisStatus(AnalysisStatus.PENDING)
                         .build());
+                log.info("[RepoConnectionEventListener] Synced open PR #{} for repo {}", prNumber, repo.getFullName());
             }
         } catch (Exception ex) {
-            log.warn("Initial PR sync failed for repo {}: {}", repo.getFullName(), ex.getMessage());
+            log.warn("[RepoConnectionEventListener] Initial PR sync failed for repo {}: {}", repo.getFullName(), ex.getMessage());
         }
     }
 }
