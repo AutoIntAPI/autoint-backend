@@ -165,7 +165,7 @@ public class GitHubAppRepoService {
 				? "main"
 				: grantedRepo.defaultBranch().trim();
 
-		return repoRepository.save(Repo.builder()
+		Repo repo = repoRepository.save(Repo.builder()
 				.name(grantedRepo.name())
 				.fullName(grantedRepo.fullName())
 				.repositoryUrl(grantedRepo.htmlUrl())
@@ -178,6 +178,10 @@ public class GitHubAppRepoService {
 				.defaultBranch(defaultBranch)
 				.connectedBy(callerId)
 				.build());
+
+		log.info("Created new repo {} for GitHub App installation {}", repo.getFullName(),
+				installation.getInstallationId());
+		return repo;
 	}
 
 	private void publishInstalledEvent(

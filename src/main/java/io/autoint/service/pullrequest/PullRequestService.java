@@ -29,6 +29,8 @@ import io.autoint.dto.pullrequest.PullRequestSummaryResponse;
 import io.autoint.entity.BreakingChange;
 import io.autoint.entity.PRComment;
 import io.autoint.entity.PullRequest;
+import io.autoint.entity.PullRequestAnalysis;
+import io.autoint.entity.PullRequestReview;
 import io.autoint.entity.User;
 import io.autoint.enums.AnalysisStatus;
 import io.autoint.enums.PullRequestWorkflowAction;
@@ -51,323 +53,335 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class PullRequestService {
 
-    private final PullRequestRepository pullRequestRepository;
-    private final BreakingChangeRepository breakingChangeRepository;
-    private final PRCommentRepository prCommentRepository;
-    private final UserRepository userRepository;
-    private final ApplicationEventPublisher eventPublisher;
-    private final PullRequestWorkflowService pullRequestWorkflowService;
+	private final PullRequestRepository pullRequestRepository;
+	private final BreakingChangeRepository breakingChangeRepository;
+	private final PRCommentRepository prCommentRepository;
+	private final UserRepository userRepository;
+	private final ApplicationEventPublisher eventPublisher;
+	private final PullRequestWorkflowService pullRequestWorkflowService;
 
-    @Transactional(readOnly = true)
-    public List<PullRequestSummaryResponse> listPullRequests(
-            UUID projectId,
-            UUID callerId,
-            PRListParams params) {
-        List<PullRequest> prs;
+	@Transactional(readOnly = true)
+	public List<PullRequestSummaryResponse> listPullRequests(
+			UUID projectId,
+			UUID callerId,
+			PRListParams params) {
+		List<PullRequest> prs;
 
-        if (params.getRepositoryId() != null) {
-            prs = pullRequestRepository.findByProjectIdAndRepositoryId(
-                    projectId,
-                    params.getRepositoryId());
-        } else {
-            prs = pullRequestRepository.findByProjectId(projectId);
-        }
+		if (params.getRepositoryId() != null) {
+			prs = pullRequestRepository.findByProjectIdAndRepositoryId(
+					projectId,
+					params.getRepositoryId());
+		} else {
+			prs = pullRequestRepository.findByProjectId(projectId);
+		}
 
-        return filterAndMapPullRequests(prs, params);
-    }
+		return filterAndMapPullRequests(prs, params);
+	}
 
-    private List<PullRequestSummaryResponse> filterAndMapPullRequests(List<PullRequest> prs, PRListParams params) {
-        return prs.stream()
-                .filter(pr -> params == null || params.getStatus() == null || pr.getStatus() == params.getStatus())
-                .filter(pr -> params == null || params.getAnalysisStatus() == null
-                        || pr.getAnalysisStatus() == params.getAnalysisStatus())
-                .filter(pr -> {
-                    if (params == null || params.getHasBreakingChanges() == null)
-                        return true;
-                    boolean hasBreaking = !breakingChangeRepository.findByPullRequestId(pr.getId()).isEmpty();
-                    return hasBreaking == params.getHasBreakingChanges();
-                })
-                .filter(pr -> {
-                    if (params == null || params.getSeverity() == null)
-                        return true;
-                    return breakingChangeRepository.findByPullRequestId(pr.getId()).stream()
-                            .anyMatch(bc -> bc.getSeverity() == params.getSeverity());
-                })
-                .filter(pr -> params == null || params.getAuthor() == null || params.getAuthor().isBlank()
-                        || pr.getAuthor().equalsIgnoreCase(params.getAuthor().trim()))
-                .filter(pr -> params == null || params.getDateFrom() == null
-                        || !pr.getCreatedAt().isBefore(params.getDateFrom()))
-                .filter(pr -> params == null || params.getDateTo() == null
-                        || !pr.getCreatedAt().isAfter(params.getDateTo()))
-                .sorted(buildComparator(params))
-                .map(this::toSummaryResponse)
-                .toList();
-    }
+	private List<PullRequestSummaryResponse> filterAndMapPullRequests(List<PullRequest> prs, PRListParams params) {
+		return prs.stream()
+				.filter(pr -> params == null || params.getStatus() == null || pr.getStatus() == params.getStatus())
+				.filter(pr -> params == null || params.getAnalysisStatus() == null
+						|| pr.getAnalysis().getStatus() == params.getAnalysisStatus())
+				.filter(pr -> {
+					if (params == null || params.getHasBreakingChanges() == null)
+						return true;
+					boolean hasBreaking = !breakingChangeRepository.findByPullRequestId(pr.getId()).isEmpty();
+					return hasBreaking == params.getHasBreakingChanges();
+				})
+				.filter(pr -> {
+					if (params == null || params.getSeverity() == null)
+						return true;
+					return breakingChangeRepository.findByPullRequestId(pr.getId()).stream()
+							.anyMatch(bc -> bc.getSeverity() == params.getSeverity());
+				})
+				.filter(pr -> params == null || params.getAuthor() == null || params.getAuthor().isBlank()
+						|| pr.getAuthor().equalsIgnoreCase(params.getAuthor().trim()))
+				.filter(pr -> params == null || params.getDateFrom() == null
+						|| !pr.getCreatedAt().isBefore(params.getDateFrom()))
+				.filter(pr -> params == null || params.getDateTo() == null
+						|| !pr.getCreatedAt().isAfter(params.getDateTo()))
+				.sorted(buildComparator(params))
+				.map(this::toSummaryResponse)
+				.toList();
+	}
 
-    @Transactional(readOnly = true)
-    public PullRequestDetailResponse getPullRequest(UUID prId, UUID callerId) {
-        PullRequest pr = findPullRequest(prId);
-        return toDetailResponse(pr);
-    }
+	@Transactional(readOnly = true)
+	public PullRequestDetailResponse getPullRequest(UUID prId, UUID callerId) {
+		PullRequest pr = findPullRequest(prId);
+		return toDetailResponse(pr);
+	}
 
-    @Transactional
-    public AnalyzeQueuedResponse analyzePullRequest(UUID prId, UUID callerId, AnalyzePRRequest req) {
-        PullRequest pr = findPullRequest(prId);
+	@Transactional
+	public AnalyzeQueuedResponse analyzePullRequest(UUID prId, UUID callerId, AnalyzePRRequest req) {
+		PullRequest pr = findPullRequest(prId);
+		PullRequestAnalysis analysis = pr.getAnalysis();
 
+		// TODO: remove this feature flag and if pr is in pipline then return conflict
+		// exception with message "Analysis is already in progress for this pull
+		// request."
+		boolean forceReanalyze = req != null && Boolean.TRUE.equals(req.getForceReanalyze());
 
-        //  TODO: remove this feature flag and if pr is in pipline then return conflict exception with message "Analysis is already in progress for this pull request."
-        boolean forceReanalyze = req != null && Boolean.TRUE.equals(req.getForceReanalyze());
+		if (analysis.getStatus() == AnalysisStatus.IN_PROGRESS && !forceReanalyze) {
+			throw new ConflictException(
+					"Analysis is already in progress for this pull request. Use forceReanalyze=true to override.");
+		}
 
-        if (pr.getAnalysisStatus() == AnalysisStatus.IN_PROGRESS && !forceReanalyze) {
-            throw new ConflictException(
-                    "Analysis is already in progress for this pull request. Use forceReanalyze=true to override.");
-        }
+		UUID jobId = UUID.randomUUID();
+		analysis.setStatus(AnalysisStatus.PENDING);
+		analysis.setJobId(jobId);
+		pullRequestRepository.save(pr);
 
-        UUID jobId = UUID.randomUUID();
-        pr.setAnalysisStatus(AnalysisStatus.PENDING);
-        pr.setAnalysisJobId(jobId);
-        pullRequestRepository.save(pr);
+		eventPublisher.publishEvent(new PRAnalysisQueuedEvent(prId, pr.getRepo().getId(), jobId, forceReanalyze));
+		pullRequestWorkflowService.dispatch(pr, callerId, jobId, PullRequestWorkflowAction.ANALYZE);
 
-        eventPublisher.publishEvent(new PRAnalysisQueuedEvent(prId, pr.getRepo().getId(), jobId, forceReanalyze));
-        pullRequestWorkflowService.dispatch(pr, callerId, jobId, PullRequestWorkflowAction.ANALYZE);
+		// TODO: THIS SHOULD BE ASYNC AND NOTIFY USER WHEN ANALYSIS IS COMPLETE.
+		// ⚠️ REVIEW LATER: estimatedCompletionTime — estimation logic not yet
+		// implemented — fixed 5-minute placeholder
+		Instant estimatedCompletion = Instant.now().plus(PRConstants.ANALYSIS_ESTIMATED_MINUTES, ChronoUnit.MINUTES);
 
-        // TODO: THIS SHOULD BE ASYNC AND NOTIFY USER WHEN ANALYSIS IS COMPLETE.
-        // ⚠️ REVIEW LATER: estimatedCompletionTime — estimation logic not yet
-        // implemented — fixed 5-minute placeholder
-        Instant estimatedCompletion = Instant.now().plus(PRConstants.ANALYSIS_ESTIMATED_MINUTES, ChronoUnit.MINUTES);
+		return AnalyzeQueuedResponse.builder()
+				.message("Pull request queued for analysis.")
+				.analysisJobId(jobId)
+				.estimatedCompletionTime(estimatedCompletion)
+				.build();
+	}
 
-        return AnalyzeQueuedResponse.builder()
-                .message("Pull request queued for analysis.")
-                .analysisJobId(jobId)
-                .estimatedCompletionTime(estimatedCompletion)
-                .build();
-    }
+	@Transactional
+	public FixQueuedResponse fixPullRequest(UUID prId, UUID callerId) {
+		PullRequest pr = findPullRequest(prId);
+		UUID jobId = UUID.randomUUID();
 
-    @Transactional
-    public FixQueuedResponse fixPullRequest(UUID prId, UUID callerId) {
-        PullRequest pr = findPullRequest(prId);
-        UUID jobId = UUID.randomUUID();
+		pullRequestWorkflowService.dispatch(pr, callerId, jobId, PullRequestWorkflowAction.FIX);
 
-        pullRequestWorkflowService.dispatch(pr, callerId, jobId, PullRequestWorkflowAction.FIX);
+		return FixQueuedResponse.builder()
+				.message("Pull request fix queued.")
+				.fixJobId(jobId)
+				.build();
+	}
 
-        return FixQueuedResponse.builder()
-                .message("Pull request fix queued.")
-                .fixJobId(jobId)
-                .build();
-    }
+	@Transactional(readOnly = true)
+	public AnalysisStatusResponse getAnalysisStatus(UUID prId, UUID callerId) {
+		PullRequest pr = findPullRequest(prId);
+		PullRequestAnalysis analysis = pr.getAnalysis();
 
-    @Transactional(readOnly = true)
-    public AnalysisStatusResponse getAnalysisStatus(UUID prId, UUID callerId) {
-        PullRequest pr = findPullRequest(prId);
+		// ⚠️ REVIEW LATER: real-time progress tracking not yet implemented — progress
+		// is a static mapping by status
+		int progress = switch (analysis.getStatus()) {
+			case PENDING -> 0;
+			case IN_PROGRESS -> 50;
+			case COMPLETED -> 100;
+			case FAILED -> 0;
+		};
 
-        // ⚠️ REVIEW LATER: real-time progress tracking not yet implemented — progress
-        // is a static mapping by status
-        int progress = switch (pr.getAnalysisStatus()) {
-            case PENDING -> 0;
-            case IN_PROGRESS -> 50;
-            case COMPLETED -> 100;
-            case FAILED -> 0;
-        };
+		return AnalysisStatusResponse.builder()
+				.status(analysis.getStatus().name())
+				.progress(progress)
+				.currentStep(null)
+				.startedAt(analysis.getStartedAt())
+				.estimatedCompletion(null)
+				.build();
+	}
 
-        return AnalysisStatusResponse.builder()
-                .status(pr.getAnalysisStatus().name())
-                .progress(progress)
-                .currentStep(null)
-                .startedAt(pr.getAnalysisStartedAt())
-                .estimatedCompletion(null)
-                .build();
-    }
+	@Transactional
+	public PRApprovalResponse approvePullRequest(UUID prId, UUID callerId, ApprovePRRequest req) {
+		User caller = findUser(callerId);
+		PullRequest pr = findPullRequest(prId);
+		PullRequestReview review = pr.getReview();
 
-    @Transactional
-    public PRApprovalResponse approvePullRequest(UUID prId, UUID callerId, ApprovePRRequest req) {
-        User caller = findUser(callerId);
-        PullRequest pr = findPullRequest(prId);
+		if (review.getApprovedBy() != null) {
+			throw new ConflictException("This pull request has already been approved.");
+		}
 
-        if (pr.getApprovedBy() != null) {
-            throw new ConflictException("This pull request has already been approved.");
-        }
+		boolean hasBreakingChanges = !breakingChangeRepository.findByPullRequestId(prId).isEmpty();
+		if (hasBreakingChanges && !Boolean.TRUE.equals(req.getAcknowledgeBreakingChanges())) {
+			throw new UnprocessableException(
+					"This PR has breaking changes. Set acknowledgeBreakingChanges=true to confirm approval.");
+		}
 
-        boolean hasBreakingChanges = !breakingChangeRepository.findByPullRequestId(prId).isEmpty();
-        if (hasBreakingChanges && !Boolean.TRUE.equals(req.getAcknowledgeBreakingChanges())) {
-            throw new UnprocessableException(
-                    "This PR has breaking changes. Set acknowledgeBreakingChanges=true to confirm approval.");
-        }
+		Instant now = Instant.now();
+		review.setApprovedBy(caller);
+		review.setApprovedAt(now);
+		review.setApprovalComment(req.getComment());
+		pullRequestRepository.save(pr);
 
-        Instant now = Instant.now();
-        pr.setApprovedBy(callerId);
-        pr.setApprovedAt(now);
-        pr.setApprovalComment(req.getComment());
-        pullRequestRepository.save(pr);
+		// ⚠️ REVIEW LATER: post_github_comment, update_pr_status,
+		// send_approval_notification not yet implemented
+		eventPublisher.publishEvent(new PRApprovedEvent(prId, pr.getRepo().getId(), callerId));
 
-        // ⚠️ REVIEW LATER: post_github_comment, update_pr_status,
-        // send_approval_notification not yet implemented
-        eventPublisher.publishEvent(new PRApprovedEvent(prId, pr.getRepo().getId(), callerId));
+		String approverName = caller.getDisplayName() != null && !caller.getDisplayName().isBlank()
+				? caller.getDisplayName().trim()
+				: caller.getEmail();
 
-        String approverName = caller.getDisplayName() != null && !caller.getDisplayName().isBlank()
-                ? caller.getDisplayName().trim()
-                : caller.getEmail();
+		return PRApprovalResponse.builder()
+				.message("Pull request approved successfully.")
+				.approvedBy(approverName.trim())
+				.approvedAt(now)
+				.build();
+	}
 
-        return PRApprovalResponse.builder()
-                .message("Pull request approved successfully.")
-                .approvedBy(approverName.trim())
-                .approvedAt(now)
-                .build();
-    }
+	@Transactional
+	public void blockPullRequest(UUID prId, UUID callerId, BlockPRRequest req) {
+		User caller = findUser(callerId);
+		PullRequest pr = findPullRequest(prId);
+		PullRequestReview review = pr.getReview();
 
-    @Transactional
-    public void blockPullRequest(UUID prId, UUID callerId, BlockPRRequest req) {
-        PullRequest pr = findPullRequest(prId);
+		Instant now = Instant.now();
+		review.setBlockedBy(caller);
+		review.setBlockedAt(now);
+		review.setBlockReason(req.getReason());
+		pullRequestRepository.save(pr);
 
-        Instant now = Instant.now();
-        pr.setBlockedBy(callerId);
-        pr.setBlockedAt(now);
-        pr.setBlockReason(req.getReason());
-        pullRequestRepository.save(pr);
+		// ⚠️ REVIEW LATER: post_github_comment and update_pr_status not yet implemented
+		eventPublisher.publishEvent(new PRBlockedEvent(prId, pr.getRepo().getId(), callerId, req.getReason()));
+	}
 
-        // ⚠️ REVIEW LATER: post_github_comment and update_pr_status not yet implemented
-        eventPublisher.publishEvent(new PRBlockedEvent(prId, pr.getRepo().getId(), callerId, req.getReason()));
-    }
+	@Transactional
+	public PRCommentResponse addComment(UUID prId, UUID callerId, AddPRCommentRequest req) {
+		PullRequest pr = findPullRequest(prId);
 
-    @Transactional
-    public PRCommentResponse addComment(UUID prId, UUID callerId, AddPRCommentRequest req) {
-        PullRequest pr = findPullRequest(prId);
+		PRComment comment = PRComment.builder()
+				.pullRequest(pr)
+				.authorId(callerId)
+				.content(req.getContent())
+				.mentions(req.getMentions() != null ? req.getMentions() : List.of())
+				.build();
 
-        PRComment comment = PRComment.builder()
-                .pullRequest(pr)
-                .authorId(callerId)
-                .content(req.getContent())
-                .mentions(req.getMentions() != null ? req.getMentions() : List.of())
-                .build();
+		PRComment saved = prCommentRepository.save(comment);
 
-        PRComment saved = prCommentRepository.save(comment);
+		// ⚠️ REVIEW LATER: notify_mentioned_users not yet implemented
+		eventPublisher.publishEvent(new PRCommentAddedEvent(saved.getId(), prId, callerId, saved.getMentions()));
 
-        // ⚠️ REVIEW LATER: notify_mentioned_users not yet implemented
-        eventPublisher.publishEvent(new PRCommentAddedEvent(saved.getId(), prId, callerId, saved.getMentions()));
+		return toCommentResponse(saved);
+	}
 
-        return toCommentResponse(saved);
-    }
+	@Transactional(readOnly = true)
+	public List<PRCommentResponse> listComments(UUID prId, UUID callerId) {
+		PullRequest pr = findPullRequest(prId);
 
-    @Transactional(readOnly = true)
-    public List<PRCommentResponse> listComments(UUID prId, UUID callerId) {
-        PullRequest pr = findPullRequest(prId);
+		return prCommentRepository.findByPullRequestIdOrderByCreatedAtAsc(prId)
+				.stream()
+				.map(this::toCommentResponse)
+				.toList();
+	}
 
-        return prCommentRepository.findByPullRequestIdOrderByCreatedAtAsc(prId)
-                .stream()
-                .map(this::toCommentResponse)
-                .toList();
-    }
+	// ── private helpers ───────────────────────────────────────────────────────
 
-    // ── private helpers ───────────────────────────────────────────────────────
+	private PullRequest findPullRequest(UUID prId) {
+		return pullRequestRepository.findById(prId)
+				.orElseThrow(() -> new NotFoundException("Pull request not found: " + prId));
+	}
 
-    private PullRequest findPullRequest(UUID prId) {
-        return pullRequestRepository.findById(prId)
-                .orElseThrow(() -> new NotFoundException("Pull request not found: " + prId));
-    }
+	private User findUser(UUID userId) {
+		return userRepository.findById(userId)
+				.orElseThrow(() -> new NotFoundException("User not found: " + userId));
+	}
 
-    private User findUser(UUID userId) {
-        return userRepository.findById(userId)
-                .orElseThrow(() -> new NotFoundException("User not found: " + userId));
-    }
+	private Comparator<PullRequest> buildComparator(PRListParams params) {
+		String sortBy = (params == null || params.getSortBy() == null || params.getSortBy().isBlank())
+				? "createdAt"
+				: params.getSortBy().trim();
+		boolean desc = params == null || params.getSortOrder() == null
+				|| !params.getSortOrder().equalsIgnoreCase("asc");
 
-    private Comparator<PullRequest> buildComparator(PRListParams params) {
-        String sortBy = (params == null || params.getSortBy() == null || params.getSortBy().isBlank())
-                ? "createdAt"
-                : params.getSortBy().trim();
-        boolean desc = params == null || params.getSortOrder() == null
-                || !params.getSortOrder().equalsIgnoreCase("asc");
+		Comparator<PullRequest> comparator = switch (sortBy) {
+			case "updatedAt" ->
+				Comparator.comparing(PullRequest::getUpdatedAt, Comparator.nullsLast(Comparator.naturalOrder()));
+			case "prNumber" ->
+				Comparator.comparing(PullRequest::getPrNumber, Comparator.nullsLast(Comparator.naturalOrder()));
+			default -> Comparator.comparing(PullRequest::getCreatedAt, Comparator.nullsLast(Comparator.naturalOrder()));
+		};
 
-        Comparator<PullRequest> comparator = switch (sortBy) {
-            case "updatedAt" ->
-                Comparator.comparing(PullRequest::getUpdatedAt, Comparator.nullsLast(Comparator.naturalOrder()));
-            case "prNumber" ->
-                Comparator.comparing(PullRequest::getPrNumber, Comparator.nullsLast(Comparator.naturalOrder()));
-            default -> Comparator.comparing(PullRequest::getCreatedAt, Comparator.nullsLast(Comparator.naturalOrder()));
-        };
+		return desc ? comparator.reversed() : comparator;
+	}
 
-        return desc ? comparator.reversed() : comparator;
-    }
+	private PullRequestSummaryResponse toSummaryResponse(PullRequest pr) {
+		List<BreakingChange> bcs = breakingChangeRepository.findByPullRequestId(pr.getId());
+		String highestSeverity = bcs.stream()
+				.map(BreakingChange::getSeverity)
+				.max(Comparator.comparingInt(Severity::ordinal))
+				.map(Severity::name)
+				.orElse(null);
 
-    private PullRequestSummaryResponse toSummaryResponse(PullRequest pr) {
-        List<BreakingChange> bcs = breakingChangeRepository.findByPullRequestId(pr.getId());
-        String highestSeverity = bcs.stream()
-                .map(BreakingChange::getSeverity)
-                .max(Comparator.comparingInt(Severity::ordinal))
-                .map(Severity::name)
-                .orElse(null);
+		return PullRequestSummaryResponse.builder()
+				.id(pr.getId())
+				.repositoryId(pr.getRepo().getId())
+				.repositoryName(pr.getRepo().getName())
+				.repositoryFullName(pr.getRepo().getFullName())
+				.prNumber(pr.getPrNumber())
+				.title(pr.getTitle())
+				.author(pr.getAuthor())
+				.status(pr.getStatus().name())
+				.analysisStatus(pr.getAnalysis().getStatus().name())
+				.breakingChangesCount(bcs.size())
+				.highestSeverity(highestSeverity)
+				.createdAt(pr.getCreatedAt())
+				.analyzedAt(pr.getAnalysis().getCompletedAt())
+				.build();
+	}
 
-        return PullRequestSummaryResponse.builder()
-                .id(pr.getId())
-                .repositoryId(pr.getRepo().getId())
-                .repositoryName(pr.getRepo().getName())
-                .repositoryFullName(pr.getRepo().getFullName())
-                .prNumber(pr.getPrNumber())
-                .title(pr.getTitle())
-                .author(pr.getAuthor())
-                .status(pr.getStatus().name())
-                .analysisStatus(pr.getAnalysisStatus().name())
-                .breakingChangesCount(bcs.size())
-                .highestSeverity(highestSeverity)
-                .createdAt(pr.getCreatedAt())
-                .analyzedAt(pr.getAnalysisCompletedAt())
-                .build();
-    }
+	private PullRequestDetailResponse toDetailResponse(PullRequest pr) {
+		List<BreakingChange> bcs = breakingChangeRepository.findByPullRequestId(pr.getId());
 
-    private PullRequestDetailResponse toDetailResponse(PullRequest pr) {
-        List<BreakingChange> bcs = breakingChangeRepository.findByPullRequestId(pr.getId());
+		List<BreakingChangeResponse> bcResponses = bcs.stream()
+				.map(bc -> BreakingChangeResponse.builder()
+						.id(bc.getId())
+						.type(bc.getType().name())
+						.severity(bc.getSeverity().name())
+						.apiEndpoint(bc.getApiEndpoint())
+						.description(bc.getDescription())
+						.recommendation(bc.getRecommendation())
+						.affectedServices(bc.getAffectedServices())
+						.diffSnippet(bc.getDiffSnippet())
+						.build())
+				.toList();
 
-        List<BreakingChangeResponse> bcResponses = bcs.stream()
-                .map(bc -> BreakingChangeResponse.builder()
-                        .id(bc.getId())
-                        .type(bc.getType().name())
-                        .severity(bc.getSeverity().name())
-                        .apiEndpoint(bc.getApiEndpoint())
-                        .description(bc.getDescription())
-                        .recommendation(bc.getRecommendation())
-                        .affectedServices(bc.getAffectedServices())
-                        .diffSnippet(bc.getDiffSnippet())
-                        .build())
-                .toList();
+		// ⚠️ REVIEW LATER: criticalServices sourced from dependency mapper — returns
+		// empty list for now
+		DependencyImpactResponse dependencyImpact = DependencyImpactResponse.builder()
+				.totalAffectedServices(pr.getAnalysis().getTotalAffectedServices() != null
+						? pr.getAnalysis().getTotalAffectedServices()
+						: 0)
+				.criticalServices(List.of())
+				.estimatedBlastRadius(pr.getAnalysis().getEstimatedBlastRadius() != null
+						? pr.getAnalysis().getEstimatedBlastRadius().name()
+						: null)
+				.build();
 
-        // ⚠️ REVIEW LATER: criticalServices sourced from dependency mapper — returns
-        // empty list for now
-        DependencyImpactResponse dependencyImpact = DependencyImpactResponse.builder()
-                .totalAffectedServices(pr.getTotalAffectedServices() != null ? pr.getTotalAffectedServices() : 0)
-                .criticalServices(List.of())
-                .estimatedBlastRadius(pr.getEstimatedBlastRadius() != null ? pr.getEstimatedBlastRadius().name() : null)
-                .build();
+		LLMAnalysisResponse llmAnalysis = LLMAnalysisResponse.builder()
+				.summary(pr.getAnalysis().getLlmSummary())
+				.confidence(pr.getAnalysis().getLlmConfidence())
+				.suggestedActions(pr.getAnalysis().getLlmSuggestedActions() != null
+						? pr.getAnalysis().getLlmSuggestedActions()
+						: List.of())
+				.build();
 
-        LLMAnalysisResponse llmAnalysis = LLMAnalysisResponse.builder()
-                .summary(pr.getLlmSummary())
-                .confidence(pr.getLlmConfidence())
-                .suggestedActions(pr.getLlmSuggestedActions() != null ? pr.getLlmSuggestedActions() : List.of())
-                .build();
+		return PullRequestDetailResponse.builder()
+				.id(pr.getId())
+				.repositoryId(pr.getRepo().getId())
+				.repositoryName(pr.getRepo().getName())
+				.prNumber(pr.getPrNumber())
+				.title(pr.getTitle())
+				.description(pr.getDescription())
+				.author(pr.getAuthor())
+				.sourceBranch(pr.getSourceBranch())
+				.targetBranch(pr.getTargetBranch())
+				.status(pr.getStatus().name())
+				.analysisStatus(pr.getAnalysis().getStatus().name())
+				.analysisStartedAt(pr.getAnalysis().getStartedAt())
+				.analysisCompletedAt(pr.getAnalysis().getCompletedAt())
+				.breakingChanges(bcResponses)
+				.dependencyImpact(dependencyImpact)
+				.llmAnalysis(llmAnalysis)
+				.build();
+	}
 
-        return PullRequestDetailResponse.builder()
-                .id(pr.getId())
-                .repositoryId(pr.getRepo().getId())
-                .repositoryName(pr.getRepo().getName())
-                .prNumber(pr.getPrNumber())
-                .title(pr.getTitle())
-                .description(pr.getDescription())
-                .author(pr.getAuthor())
-                .sourceBranch(pr.getSourceBranch())
-                .targetBranch(pr.getTargetBranch())
-                .status(pr.getStatus().name())
-                .analysisStatus(pr.getAnalysisStatus().name())
-                .analysisStartedAt(pr.getAnalysisStartedAt())
-                .analysisCompletedAt(pr.getAnalysisCompletedAt())
-                .breakingChanges(bcResponses)
-                .dependencyImpact(dependencyImpact)
-                .llmAnalysis(llmAnalysis)
-                .build();
-    }
-
-    private PRCommentResponse toCommentResponse(PRComment comment) {
-        return PRCommentResponse.builder()
-                .commentId(comment.getId())
-                .content(comment.getContent())
-                .authorId(comment.getAuthorId())
-                .createdAt(comment.getCreatedAt())
-                .build();
-    }
+	private PRCommentResponse toCommentResponse(PRComment comment) {
+		return PRCommentResponse.builder()
+				.commentId(comment.getId())
+				.content(comment.getContent())
+				.authorId(comment.getAuthorId())
+				.createdAt(comment.getCreatedAt())
+				.build();
+	}
 }
