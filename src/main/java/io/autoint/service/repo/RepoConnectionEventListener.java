@@ -3,6 +3,7 @@ package io.autoint.service.repo;
 import java.util.List;
 import java.util.Map;
 
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 
 import io.autoint.entity.PullRequest;
@@ -27,7 +28,7 @@ public class RepoConnectionEventListener {
     private final PullRequestRepository pullRequestRepository;
     private final GitHubApiClient gitHubApiClient;
 
-    @org.springframework.transaction.event.TransactionalEventListener(phase = org.springframework.transaction.event.TransactionPhase.AFTER_COMMIT)
+    @EventListener
     public void onRepoInstalled(RepoInstalledEvent event) {
         
         Repo repo = repoRepository.findById(event.getRepoId()).orElse(null);
