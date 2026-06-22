@@ -4,7 +4,6 @@ import org.springframework.stereotype.Service;
 
 import io.autoint.entity.PullRequest;
 import io.autoint.entity.Repo;
-import io.autoint.enums.AnalysisStatus;
 import io.autoint.enums.PRStatus;
 import io.autoint.event.PullRequestReceivedEvent;
 import io.autoint.exception.NotFoundException;
@@ -45,7 +44,6 @@ public class GitHubPullRequestPersistenceService {
 		return PullRequest.builder()
 				.repo(repo)
 				.prNumber(event.getPrNumber())
-				.analysisStatus(AnalysisStatus.PENDING)
 				.build();
 	}
 }
