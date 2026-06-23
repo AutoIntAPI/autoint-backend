@@ -49,6 +49,10 @@ public class ApiEnvelopeAdvice implements ResponseBodyAdvice<Object> {
         }
 
         HttpServletRequest httpServletRequest = servletRequest.getServletRequest();
+        if (isSpringdocRequest(httpServletRequest)) {
+            return body;
+        }
+
         if (body instanceof MessageResponse messageResponse) {
             return apiResponseFactory.successMessage(httpServletRequest, messageResponse.message());
         }
@@ -58,6 +62,14 @@ public class ApiEnvelopeAdvice implements ResponseBodyAdvice<Object> {
         }
 
         return apiResponseFactory.success(httpServletRequest, body, null);
+    }
+
+    private boolean isSpringdocRequest(HttpServletRequest request) {
+        String path = request.getRequestURI();
+        return path.startsWith("/api-docs")
+                || path.startsWith("/v3/api-docs")
+                || path.startsWith("/swagger-ui")
+                || path.equals("/swagger-ui.html");
     }
 
     private boolean isJsonLike(MediaType mediaType) {
