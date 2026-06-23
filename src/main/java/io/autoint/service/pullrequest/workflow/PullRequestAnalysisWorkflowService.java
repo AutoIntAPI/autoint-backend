@@ -1,7 +1,16 @@
 package io.autoint.service.pullrequest.workflow;
 
+import java.util.List;
+import java.util.UUID;
+
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.stereotype.Service;
+
 import io.autoint.dto.pullrequest.AnalysisRunResponse;
-import io.autoint.entity.*;
+import io.autoint.entity.Project;
+import io.autoint.entity.PullRequest;
+import io.autoint.entity.PullRequestAnalysisRun;
+import io.autoint.entity.Repo;
 import io.autoint.enums.AnalysisTrigger;
 import io.autoint.enums.RepoStatus;
 import io.autoint.event.PRAnalysisQueuedEvent;
@@ -10,69 +19,75 @@ import io.autoint.repository.project.ProjectRepoAttachmentRepository;
 import io.autoint.service.gateway.GatewayDiffAnalysisClient;
 import io.autoint.service.gateway.WorkflowCapabilityService;
 import io.autoint.service.integration.GitHubApiClient;
-import java.util.List;
-import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.context.ApplicationEventPublisher;
-import org.springframework.stereotype.Service;
 
 @Service
 @RequiredArgsConstructor
 @Slf4j
 public class PullRequestAnalysisWorkflowService {
-    private final AnalysisRunPersistenceService persistenceService;
-    private final GatewayDiffAnalysisClient gatewayClient;
-    private final WorkflowCapabilityService capabilityService;
-    private final ProjectRepoAttachmentRepository attachmentRepository;
-    private final GitHubRepoAccessTokenProvider tokenProvider;
-    private final GitHubApiClient gitHubApiClient;
-    private final ApplicationEventPublisher eventPublisher;
+	private final AnalysisRunPersistenceService persistenceService;
+	private final GatewayDiffAnalysisClient gatewayClient;
+	private final WorkflowCapabilityService capabilityService;
+	private final ProjectRepoAttachmentRepository attachmentRepository;
+	private final GitHubRepoAccessTokenProvider tokenProvider;
+	private final GitHubApiClient gitHubApiClient;
+	private final ApplicationEventPublisher eventPublisher;
 
-    public AnalysisRunResponse start(UUID projectId, PullRequest pr, UUID callerId, AnalysisTrigger trigger) {
-        capabilityService.requireAnalysis();
-        PullRequestAnalysisRun run = persistenceService.create(projectId, pr.getId(), callerId, trigger);
-        log.info("Starting PR analysis workflow. runId={}, projectId={}, prId={}, repoId={}, prNumber={}, trigger={}",
-                run.getId(), projectId, pr.getId(), pr.getRepo().getId(), pr.getPrNumber(), trigger);
-        try {
-            run = persistenceService.requireDetailed(run.getId());
-            Project project = run.getProject();
-            Repo repo = run.getPullRequest().getRepo();
-            String token = tokenProvider.resolveAccessToken(repo).accessToken();
-            GitHubApiClient.PullRequestInfo info = gitHubApiClient.fetchPullRequestMetadata(
-                    repo.getFullName(), pr.getPrNumber(), token);
-            List<String> relatedRepoIds = attachmentRepository.findReposByProjectId(projectId).stream()
-                    .filter(related -> !related.getId().equals(repo.getId()))
-                    .filter(related -> related.getStatus() == RepoStatus.CONNECTED || related.getStatus() == RepoStatus.SCANNING)
-                    .map(related -> related.getId().toString()).toList();
-            log.info("Resolved PR analysis payload. runId={}, repoFullName={}, baseBranch={}, headBranch={}, relatedRepoCount={}",
-                    run.getId(), repo.getFullName(), info.baseBranch(), info.headBranch(), relatedRepoIds.size());
-            GatewayDiffAnalysisClient.DiffAnalyzeRequest request = new GatewayDiffAnalysisClient.DiffAnalyzeRequest(
-                    info.diffUrl(),
-                    token,
-                    new GatewayDiffAnalysisClient.PullRequestMetadata(
-                            String.valueOf(pr.getPrNumber()), info.title(), repo.getFullName(), repo.getRepositoryUrl(),
-                            info.baseBranch(), info.headBranch(), info.headSha(), info.statusesUrl()),
-                    relatedRepoIds, run.getId(), project.getAnalysisInstructions(), project.getPreferredReviewStyle(),
-                    project.isIncludeSecurityReview());
-            GatewayDiffAnalysisClient.DiffAnalyzeResponse response = gatewayClient.submit(request);
-            if (response == null || response.taskId() == null || response.taskId().isBlank()) {
-                throw new IllegalStateException("Gateway analysis response did not include a task id.");
-            }
-            persistenceService.markDispatched(run.getId(), response.taskId());
-            log.info("PR analysis dispatched to gateway. runId={}, prId={}, taskId={}",
-                    run.getId(), pr.getId(), response.taskId());
-            eventPublisher.publishEvent(new PRAnalysisQueuedEvent(pr.getId(), repo.getId(), run.getId(), false));
-            return persistenceService.toResponse(persistenceService.require(run.getId()));
-        } catch (RuntimeException ex) {
-            persistenceService.markFailed(run.getId(), "DISPATCH_FAILED", ex.getMessage());
-            log.warn("PR analysis dispatch failed. runId={}, prId={}, repoFullName={}, exceptionType={}, reason={}",
-                    run.getId(), pr.getId(), pr.getRepo().getFullName(), ex.getClass().getSimpleName(), ex.getMessage(), ex);
-            if (ex instanceof GatewayServiceException gatewayException) {
-                throw new GatewayServiceException(gatewayException.getStatus(),
-                        gatewayException.getMessage() + " Analysis run: " + run.getId());
-            }
-            throw ex;
-        }
-    }
+	public AnalysisRunResponse start(UUID projectId, PullRequest pr, UUID callerId, AnalysisTrigger trigger) {
+		capabilityService.requireAnalysis();
+		PullRequestAnalysisRun run = persistenceService.create(projectId, pr.getId(), callerId, trigger);
+		log.info("Starting PR analysis workflow. runId={}, projectId={}, prId={}, repoId={}, prNumber={}, trigger={}",
+				run.getId(), projectId, pr.getId(), pr.getRepo().getId(), pr.getPrNumber(), trigger);
+		try {
+			run = persistenceService.requireDetailed(run.getId());
+			Project project = run.getProject();
+			Repo repo = run.getPullRequest().getRepo();
+			String token = tokenProvider.resolveAccessToken(repo).accessToken();
+			log.info("Resolved access token for PR analysis workflow. runId={}, repoFullName={} accessToken={}", run.getId(),
+					repo.getFullName(), token);
+			GitHubApiClient.PullRequestInfo info = gitHubApiClient.fetchPullRequestMetadata(
+					repo.getFullName(), pr.getPrNumber(), token);
+			List<String> relatedRepoIds = attachmentRepository.findReposByProjectId(projectId).stream()
+					.filter(related -> !related.getId().equals(repo.getId()))
+					.filter(related -> related.getStatus() == RepoStatus.CONNECTED
+							|| related.getStatus() == RepoStatus.SCANNING)
+					.map(related -> related.getId().toString()).toList();
+			log.info(
+					"Resolved PR analysis payload. runId={}, repoFullName={}, baseBranch={}, headBranch={}, relatedRepoCount={}",
+					run.getId(), repo.getFullName(), info.baseBranch(), info.headBranch(),
+					relatedRepoIds.size());
+			GatewayDiffAnalysisClient.DiffAnalyzeRequest request = new GatewayDiffAnalysisClient.DiffAnalyzeRequest(
+					info.diffUrl(),
+					token,
+					new GatewayDiffAnalysisClient.PullRequestMetadata(
+							String.valueOf(pr.getPrNumber()), info.title(),
+							repo.getFullName(), repo.getRepositoryUrl(),
+							info.baseBranch(), info.headBranch(), info.headSha(),
+							info.statusesUrl()),
+					relatedRepoIds, run.getId(), project.getAnalysisInstructions(),
+					project.getPreferredReviewStyle(),
+					project.isIncludeSecurityReview());
+			GatewayDiffAnalysisClient.DiffAnalyzeResponse response = gatewayClient.submit(request);
+			if (response == null || response.taskId() == null || response.taskId().isBlank()) {
+				throw new IllegalStateException("Gateway analysis response did not include a task id.");
+			}
+			persistenceService.markDispatched(run.getId(), response.taskId());
+			log.info("PR analysis dispatched to gateway. runId={}, prId={}, taskId={}",
+					run.getId(), pr.getId(), response.taskId());
+			eventPublisher.publishEvent(
+					new PRAnalysisQueuedEvent(pr.getId(), repo.getId(), run.getId(), false));
+			return persistenceService.toResponse(persistenceService.require(run.getId()));
+		} catch (RuntimeException ex) {
+			persistenceService.markFailed(run.getId(), "DISPATCH_FAILED", ex.getMessage());
+			log.warn("PR analysis dispatch failed. runId={}, prId={}, repoFullName={}, exceptionType={}, reason={}",
+					run.getId(), pr.getId(), pr.getRepo().getFullName(),
+					ex.getClass().getSimpleName(), ex.getMessage(), ex);
+			if (ex instanceof GatewayServiceException gatewayException) {
+				throw new GatewayServiceException(gatewayException.getStatus(),
+						gatewayException.getMessage() + " Analysis run: " + run.getId());
+			}
+			throw ex;
+		}
+	}
 }
