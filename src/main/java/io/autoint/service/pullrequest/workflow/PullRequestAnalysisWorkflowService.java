@@ -66,8 +66,8 @@ public class PullRequestAnalysisWorkflowService {
             return persistenceService.toResponse(persistenceService.require(run.getId()));
         } catch (RuntimeException ex) {
             persistenceService.markFailed(run.getId(), "DISPATCH_FAILED", ex.getMessage());
-            log.info("PR analysis dispatch failed. runId={}, prId={}, reason={}",
-                    run.getId(), pr.getId(), ex.getMessage());
+            log.warn("PR analysis dispatch failed. runId={}, prId={}, repoFullName={}, exceptionType={}, reason={}",
+                    run.getId(), pr.getId(), pr.getRepo().getFullName(), ex.getClass().getSimpleName(), ex.getMessage(), ex);
             if (ex instanceof GatewayServiceException gatewayException) {
                 throw new GatewayServiceException(gatewayException.getStatus(),
                         gatewayException.getMessage() + " Analysis run: " + run.getId());

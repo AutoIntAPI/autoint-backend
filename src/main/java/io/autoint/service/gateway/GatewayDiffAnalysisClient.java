@@ -5,12 +5,14 @@ import com.fasterxml.jackson.databind.JsonNode;
 import io.autoint.config.GatewayProperties;
 import java.util.List;
 import java.util.UUID;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 
 @Service
+@Slf4j
 public class GatewayDiffAnalysisClient {
     private final RestClient client;
 
@@ -21,6 +23,12 @@ public class GatewayDiffAnalysisClient {
 
     public DiffAnalyzeResponse submit(DiffAnalyzeRequest request) {
         try {
+            log.info("Submitting diff analysis to gateway. analysisRunId={}, repo={}, prNumber={}, diffUrl={}, relatedRepoCount={}",
+                    request.analysisRunId(),
+                    request.prMetadata() == null ? null : request.prMetadata().repoName(),
+                    request.prMetadata() == null ? null : request.prMetadata().prNumber(),
+                    request.diffUrl(),
+                    request.relatedRepositoryIds() == null ? 0 : request.relatedRepositoryIds().size());
             return client.post().uri("/api/v1/diff-engine/diff-analyze").body(request)
                     .retrieve().body(DiffAnalyzeResponse.class);
         } catch (RestClientException ex) {
