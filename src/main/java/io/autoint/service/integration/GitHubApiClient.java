@@ -115,9 +115,9 @@ public class GitHubApiClient {
          * best-effort.
          */
 
-        public List<Map<String, Object>> listOpenPullRequests(String fullName, String accessToken) {
+        public List<Map<String, Object>> listPullRequests(String fullName, String accessToken) {
                 List<Map<String, Object>> prs = githubRestClient.get()
-                                .uri("/repos/" + fullName + "/pulls?state=open&per_page=100")
+                                .uri("/repos/" + fullName + "/pulls")
                                 .header("Authorization", "Bearer " + accessToken)
                                 .retrieve()
                                 .onStatus(

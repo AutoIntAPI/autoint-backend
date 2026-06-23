@@ -65,10 +65,13 @@ public class RepoConnectionEventListener {
     }
 
     private void syncOpenPullRequests(Repo repo) {
+        log.info("Starting initial PR sync for repo {}", repo.getFullName());
         try {
-            List<Map<String, Object>> prs = gitHubApiClient.listOpenPullRequests(
+            List<Map<String, Object>> prs = gitHubApiClient.listPullRequests(
                     repo.getFullName(),
                     gitHubApiClient.resolveToken(repo));
+
+            log.info("Found {} open PR(s) for repo {}", prs == null ? 0 : prs.size(), repo.getFullName());
 
             for (Map<String, Object> pr : prs) {
                 int prNumber = (Integer) pr.get("number");
@@ -95,6 +98,7 @@ public class RepoConnectionEventListener {
                         .analysisStatus(AnalysisStatus.PENDING)
                         .build());
             }
+            log.info("Completed initial PR sync for repo {}", repo.getFullName());
         } catch (Exception ex) {
             log.warn("Initial PR sync failed for repo {}: {}", repo.getFullName(), ex.getMessage());
         }
