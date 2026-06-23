@@ -36,6 +36,7 @@ public class PullRequestFixWorkflowService {
     @Transactional(readOnly = true)
     public List<FixTargetResponse> targets(UUID projectId, UUID prId) {
         capabilityService.requireFix();
+        requireActiveProject(projectId);
         PullRequest pr = requireProjectPullRequest(projectId, prId);
         PullRequestAnalysisRun analysis = analysisRunRepository
                 .findFirstByPullRequestIdAndCurrentTrueOrderByCreatedAtDesc(prId)
@@ -62,6 +63,7 @@ public class PullRequestFixWorkflowService {
 
     public FixRunResponse start(UUID projectId, UUID prId, UUID callerId, StartFixRequest request) {
         capabilityService.requireFix();
+        requireActiveProject(projectId);
         PullRequest pr = requirePullRequest(prId);
         PullRequestAnalysisRun analysis = analysisRunRepository
                 .findFirstByPullRequestIdAndCurrentTrueOrderByCreatedAtDesc(prId)
@@ -109,6 +111,7 @@ public class PullRequestFixWorkflowService {
 
     public FixRunResponse resume(UUID projectId, UUID prId, UUID runId, ResumeFixRequest request) {
         capabilityService.requireFix();
+        requireActiveProject(projectId);
         requireProjectPullRequest(projectId, prId);
         PullRequestFixRun run = fixRunRepository.findByIdAndAnalysisRunPullRequestId(runId, prId)
                 .orElseThrow(() -> new NotFoundException("Fix run not found: " + runId));
@@ -148,6 +151,13 @@ public class PullRequestFixWorkflowService {
             throw new NotFoundException("Pull request does not belong to project: " + projectId);
         }
         return pr;
+    }
+    private void requireActiveProject(UUID projectId) {
+        Project project = projectRepository.findById(projectId)
+                .orElseThrow(() -> new NotFoundException("Project not found: " + projectId));
+        if (!project.isActive()) {
+            throw new ConflictException("Manual workflows are unavailable for archived projects.");
+        }
     }
     private static String normalize(String value) {
         return switch (value.toLowerCase(Locale.ROOT)) {

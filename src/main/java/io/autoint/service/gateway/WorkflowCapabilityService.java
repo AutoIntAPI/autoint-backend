@@ -23,9 +23,6 @@ public class WorkflowCapabilityService {
     }
 
     public WorkflowCapabilitiesResponse getCapabilities() {
-        if (!properties.isManualWorkflowsEnabled()) {
-            return new WorkflowCapabilitiesResponse(false, false, "Manual workflows are disabled by configuration.");
-        }
         CachedCapabilities current = cached;
         if (current != null && current.checkedAt().plus(CACHE_TTL).isAfter(Instant.now())) return current.value();
         WorkflowCapabilitiesResponse checked = checkGateway();

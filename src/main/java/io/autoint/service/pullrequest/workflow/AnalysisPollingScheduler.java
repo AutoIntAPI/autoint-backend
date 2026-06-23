@@ -1,6 +1,5 @@
 package io.autoint.service.pullrequest.workflow;
 
-import io.autoint.config.GatewayProperties;
 import io.autoint.entity.PullRequestAnalysisRun;
 import io.autoint.enums.AnalysisStatus;
 import io.autoint.repository.pullrequest.PullRequestAnalysisRunRepository;
@@ -16,7 +15,6 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 @Slf4j
 public class AnalysisPollingScheduler {
-    private final GatewayProperties properties;
     private final PullRequestAnalysisRunRepository runRepository;
     private final GatewayDiffAnalysisClient gatewayClient;
     private final AnalysisResultService resultService;
@@ -24,7 +22,6 @@ public class AnalysisPollingScheduler {
 
     @Scheduled(fixedDelay = 60_000)
     public void pollOverdueRuns() {
-        if (!properties.isManualWorkflowsEnabled()) return;
         for (PullRequestAnalysisRun run : runRepository.findByStatusAndNextPollAtLessThanEqual(
                 AnalysisStatus.IN_PROGRESS, Instant.now())) poll(run);
     }
