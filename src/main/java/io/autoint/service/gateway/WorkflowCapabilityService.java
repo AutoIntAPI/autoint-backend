@@ -1,15 +1,17 @@
 package io.autoint.service.gateway;
 
-import com.fasterxml.jackson.databind.JsonNode;
 import io.autoint.config.GatewayProperties;
 import io.autoint.dto.pullrequest.WorkflowCapabilitiesResponse;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 
 @Service
+@Slf4j
 public class WorkflowCapabilityService {
     private static final Duration CACHE_TTL = Duration.ofMinutes(1);
     private final GatewayProperties properties;
@@ -24,9 +26,15 @@ public class WorkflowCapabilityService {
 
     public WorkflowCapabilitiesResponse getCapabilities() {
         CachedCapabilities current = cached;
-        if (current != null && current.checkedAt().plus(CACHE_TTL).isAfter(Instant.now())) return current.value();
+        if (current != null && current.checkedAt().plus(CACHE_TTL).isAfter(Instant.now())) {
+            log.debug("Returning cached workflow capabilities. checkedAt={}, analysisAvailable={}, fixAvailable={}",
+                    current.checkedAt(), current.value().analysisAvailable(), current.value().fixAvailable());
+            return current.value();
+        }
         WorkflowCapabilitiesResponse checked = checkGateway();
         cached = new CachedCapabilities(checked, Instant.now());
+        log.info("Workflow capabilities refreshed. analysisAvailable={}, fixAvailable={}, reason={}",
+                checked.analysisAvailable(), checked.fixAvailable(), checked.reason());
         return checked;
     }
 
@@ -44,33 +52,38 @@ public class WorkflowCapabilityService {
 
     private WorkflowCapabilitiesResponse checkGateway() {
         try {
-            JsonNode paths = client.get().uri("/openapi.json").retrieve().body(JsonNode.class).path("paths");
-            boolean analysisPaths = paths.has("/api/v1/diff-engine/diff-analyze")
-                    && paths.has("/api/v1/diff-engine/tasks/{task_id}")
-                    && paths.has("/api/v1/diff-engine/analyses/{analysis_run_id}/callback");
-            boolean fixPaths = paths.has("/api/v1/fix-generation/fixes/run")
-                    && paths.has("/api/v1/fix-generation/fixes/{run_id}")
-                    && paths.has("/api/v1/fix-generation/fixes/{run_id}/resume");
-            if (!analysisPaths && !fixPaths) {
-                return new WorkflowCapabilitiesResponse(false, false,
-                        "The gateway has not deployed the required workflow contracts.");
-            }
-            boolean analysisHealthy = analysisPaths && healthy("/api/v1/diff-engine/health")
+            log.debug("Checking gateway workflow capabilities via health endpoints.");
+            boolean analysisHealthy = healthy("/api/v1/diff-engine/health")
                     && healthy("/api/v1/dependency-mapper/health");
-            boolean fixHealthy = fixPaths && healthy("/api/v1/fix-generation");
+            boolean fixHealthy = healthyAny(List.of(
+                    "/api/v1/fix-generation/health",
+                    "/api/v1/fix-generation"));
             String reason = analysisHealthy || fixHealthy ? null : "Gateway downstream services are unavailable.";
             return new WorkflowCapabilitiesResponse(analysisHealthy, fixHealthy, reason);
-        } catch (RestClientException | NullPointerException ex) {
+        } catch (RestClientException ex) {
+            log.warn("Gateway capability check failed: {}", ex.getMessage());
             return new WorkflowCapabilitiesResponse(false, false, "The gateway is unavailable.");
         }
     }
 
     private boolean healthy(String path) {
         try {
-            return client.get().uri(path).retrieve().toBodilessEntity().getStatusCode().is2xxSuccessful();
+            boolean healthy = client.get().uri(path).retrieve().toBodilessEntity().getStatusCode().is2xxSuccessful();
+            log.debug("Gateway health check completed. path={}, healthy={}", path, healthy);
+            return healthy;
         } catch (RestClientException ex) {
+            log.debug("Gateway health check failed. path={}, reason={}", path, ex.getMessage());
             return false;
         }
+    }
+
+    private boolean healthyAny(List<String> paths) {
+        for (String path : paths) {
+            if (healthy(path)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private record CachedCapabilities(WorkflowCapabilitiesResponse value, Instant checkedAt) {}
