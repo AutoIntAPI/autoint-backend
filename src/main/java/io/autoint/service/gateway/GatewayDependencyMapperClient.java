@@ -23,21 +23,21 @@ public class GatewayDependencyMapperClient {
         return getList("/api/v1/dependency-mapper/services", new ParameterizedTypeReference<>() {});
     }
 
-    public ServiceDetails getService(long id) {
+    public ServiceDetails getService(String id) {
         return get("/api/v1/dependency-mapper/services/" + id, ServiceDetails.class);
     }
 
-    public List<ServiceDependency> getDependencies(long id) {
+    public List<ServiceDependency> getDependencies(String id) {
         return getList("/api/v1/dependency-mapper/services/" + id + "/dependencies",
                 new ParameterizedTypeReference<>() {});
     }
 
-    public List<ServiceApi> getApis(long id) {
+    public List<ServiceApi> getApis(String id) {
         return getList("/api/v1/dependency-mapper/services/" + id + "/apis",
                 new ParameterizedTypeReference<>() {});
     }
 
-    public List<ApiCall> getApiCalls(long id) {
+    public List<ApiCall> getApiCalls(String id) {
         return getList("/api/v1/dependency-mapper/apis/" + id + "/calls",
                 new ParameterizedTypeReference<>() {});
     }
@@ -60,22 +60,22 @@ public class GatewayDependencyMapperClient {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
-    public record ServiceSummary(long id, String name,
+    public record ServiceSummary(String id, String name,
             @JsonProperty("repository_id") @JsonAlias("repo_id") String repositoryId,
             @JsonProperty("repository_url") @JsonAlias({"repo_url", "repository"}) String repositoryUrl) {}
 
     @JsonIgnoreProperties(ignoreUnknown = true)
-    public record ServiceDetails(long id, String name,
+    public record ServiceDetails(String id, String name,
             @JsonProperty("repository_id") @JsonAlias("repo_id") String repositoryId,
             @JsonProperty("repository_url") @JsonAlias({"repo_url", "repository"}) String repositoryUrl) {}
 
     @JsonIgnoreProperties(ignoreUnknown = true)
-    public record ServiceDependency(@JsonProperty("service_id") long serviceId,
-            @JsonProperty("depends_on_service_id") @JsonAlias("target_service_id") long dependsOnServiceId) {}
+    public record ServiceDependency(@JsonProperty("service_id") String serviceId,
+            @JsonProperty("depends_on_service_id") @JsonAlias("target_service_id") String dependsOnServiceId) {}
 
     @JsonIgnoreProperties(ignoreUnknown = true)
-    public record ServiceApi(long id, String method, @JsonAlias({"path", "endpoint_url"}) String endpoint) {}
+    public record ServiceApi(String id, String method, @JsonAlias({"path", "endpoint_url"}) String endpoint) {}
 
     @JsonIgnoreProperties(ignoreUnknown = true)
-    public record ApiCall(long id, @JsonProperty("file_path") @JsonAlias("foundIn") String filePath) {}
+    public record ApiCall(String id, @JsonProperty("file_path") @JsonAlias("foundIn") String filePath) {}
 }

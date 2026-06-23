@@ -39,7 +39,7 @@ public class PullRequestAnalysisWorkflowService {
             Project project = run.getProject();
             Repo repo = run.getPullRequest().getRepo();
             String token = tokenProvider.resolveAccessToken(repo).accessToken();
-            GitHubApiClient.PullRequestInfo info = gitHubApiClient.fetchPullRequest(
+            GitHubApiClient.PullRequestInfo info = gitHubApiClient.fetchPullRequestMetadata(
                     repo.getFullName(), pr.getPrNumber(), token);
             List<String> relatedRepoIds = attachmentRepository.findReposByProjectId(projectId).stream()
                     .filter(related -> !related.getId().equals(repo.getId()))
@@ -48,7 +48,8 @@ public class PullRequestAnalysisWorkflowService {
             log.info("Resolved PR analysis payload. runId={}, repoFullName={}, baseBranch={}, headBranch={}, relatedRepoCount={}",
                     run.getId(), repo.getFullName(), info.baseBranch(), info.headBranch(), relatedRepoIds.size());
             GatewayDiffAnalysisClient.DiffAnalyzeRequest request = new GatewayDiffAnalysisClient.DiffAnalyzeRequest(
-                    info.diffContent(),
+                    info.diffUrl(),
+                    token,
                     new GatewayDiffAnalysisClient.PullRequestMetadata(
                             String.valueOf(pr.getPrNumber()), info.title(), repo.getFullName(), repo.getRepositoryUrl(),
                             info.baseBranch(), info.headBranch(), info.headSha(), info.statusesUrl()),

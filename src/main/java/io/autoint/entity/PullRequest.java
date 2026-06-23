@@ -3,7 +3,6 @@ package io.autoint.entity;
 import io.autoint.enums.AnalysisStatus;
 import io.autoint.enums.PRStatus;
 import io.autoint.enums.Severity;
-import jakarta.persistence.CascadeType;
 import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
 import jakarta.persistence.ElementCollection;
@@ -129,10 +128,6 @@ public class PullRequest {
     private Instant updatedAt;
 
     @Builder.Default
-    @OneToMany(mappedBy = "pullRequest", cascade = CascadeType.ALL, orphanRemoval = true)
-    private List<BreakingChange> breakingChanges = new ArrayList<>();
-
-    @Builder.Default
-    @OneToMany(mappedBy = "pullRequest", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OneToMany(mappedBy = "pullRequest", orphanRemoval = true)
     private List<PRComment> comments = new ArrayList<>();
 }

@@ -46,6 +46,7 @@ public class PullRequestAnalysisRun {
     private boolean current = true;
 
     private String gatewayTaskId;
+    private String gatewayPrId;
 
     @Column(length = 5000)
     private String summary;
@@ -74,7 +75,4 @@ public class PullRequestAnalysisRun {
     @Column(nullable = false)
     private Instant updatedAt;
 
-    @Builder.Default
-    @OneToMany(mappedBy = "analysisRun", cascade = CascadeType.ALL, orphanRemoval = true)
-    private List<BreakingChange> breakingChanges = new ArrayList<>();
 }

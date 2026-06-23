@@ -22,11 +22,11 @@ public class PullRequestFixWorkflowService {
             FixRunStatus.PENDING, FixRunStatus.RUNNING, FixRunStatus.AWAITING_INPUT);
     private final WorkflowCapabilityService capabilityService;
     private final GatewayDependencyMapperClient dependencyClient;
+    private final GatewayDiffAnalysisClient gatewayDiffClient;
     private final GatewayFixGenerationClient fixClient;
     private final PullRequestRepository pullRequestRepository;
     private final PullRequestAnalysisRunRepository analysisRunRepository;
     private final PullRequestFixRunRepository fixRunRepository;
-    private final BreakingChangeRepository breakingChangeRepository;
     private final ProjectRepository projectRepository;
     private final ProjectRepoAttachmentRepository attachmentRepository;
     private final UserRepository userRepository;
@@ -41,7 +41,9 @@ public class PullRequestFixWorkflowService {
                 .findFirstByPullRequestIdAndCurrentTrueOrderByCreatedAtDesc(prId)
                 .filter(run -> run.getStatus() == AnalysisStatus.COMPLETED)
                 .orElseThrow(() -> new ConflictException("A completed analysis is required before loading fix targets."));
-        if (breakingChangeRepository.findByAnalysisRunId(analysis.getId()).isEmpty()) return List.of();
+        List<GatewayDiffAnalysisClient.ApiChangeRecord> apiChanges =
+                gatewayDiffClient.getApiChangesByPr(analysis.getGatewayPrId());
+        if (apiChanges.isEmpty()) return List.of();
         List<Repo> attachedRepos = attachmentRepository.findReposByProjectId(projectId);
         List<GatewayDependencyMapperClient.ServiceSummary> services = dependencyClient.listServices();
         GatewayDependencyMapperClient.ServiceSummary sourceService = services.stream()
@@ -50,7 +52,7 @@ public class PullRequestFixWorkflowService {
                         "The pull request repository was not resolved by the dependency mapper."));
         return services.stream()
                 .filter(service -> dependencyClient.getDependencies(service.id()).stream()
-                        .anyMatch(dependency -> dependency.dependsOnServiceId() == sourceService.id()))
+                        .anyMatch(dependency -> sourceService.id().equals(dependency.dependsOnServiceId())))
                 .map(service -> Map.entry(service, matchingRepo(service, attachedRepos)))
                 .filter(entry -> entry.getValue() != null && !entry.getValue().getId().equals(pr.getRepo().getId()))
                 .map(entry -> new FixTargetResponse(String.valueOf(entry.getKey().id()), entry.getKey().name(),
@@ -85,10 +87,12 @@ public class PullRequestFixWorkflowService {
                 .downstreamServiceId(request.downstreamServiceId()).build());
         try {
             String token = tokenProvider.resolveAccessToken(repo).accessToken();
-            Map<String, Object> apiChanges = Map.of("changes", breakingChangeRepository
-                    .findByAnalysisRunId(analysis.getId()).stream().map(change -> Map.of(
-                            "type", change.getType().name(), "endpoint", change.getApiEndpoint(),
-                            "description", Objects.toString(change.getDescription(), ""))).toList());
+            List<GatewayDiffAnalysisClient.ApiChangeRecord> changes =
+                    gatewayDiffClient.getApiChangesByPr(analysis.getGatewayPrId());
+            Map<String, Object> apiChanges = Map.of("changes", changes.stream().map(change -> Map.of(
+                    "type", change.changeDegree() != null ? change.changeDegree().toUpperCase(Locale.ROOT) : "MINOR",
+                    "endpoint", change.endpointUrl(),
+                    "description", Objects.toString(change.description(), ""))).toList());
             var gatewayRequest = new GatewayFixGenerationClient.FixRunRequest(
                     pr.getRepo().getFullName() + "#" + pr.getPrNumber(), request.downstreamServiceId(), apiChanges,
                     List.of(), target.affectedFiles(), repo.getRepositoryUrl(), token, repo.getDefaultBranch(),
@@ -166,7 +170,7 @@ public class PullRequestFixWorkflowService {
                 || repo.getFullName().equalsIgnoreCase(Objects.toString(service.repositoryId(), "")))
                 .findFirst().orElse(null);
     }
-    private List<String> affectedFiles(long serviceId) {
+    private List<String> affectedFiles(String serviceId) {
         Set<String> files = new LinkedHashSet<>();
         for (GatewayDependencyMapperClient.ServiceApi api : dependencyClient.getApis(serviceId)) {
             for (GatewayDependencyMapperClient.ApiCall call : dependencyClient.getApiCalls(api.id())) {

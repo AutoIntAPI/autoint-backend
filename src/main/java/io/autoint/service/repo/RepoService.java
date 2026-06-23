@@ -13,6 +13,7 @@ import io.autoint.dto.repo.RepoSummaryResponse;
 import io.autoint.dto.repo.UpdateRepoRequest;
 import io.autoint.entity.Project;
 import io.autoint.entity.Repo;
+import io.autoint.enums.AnalysisStatus;
 import io.autoint.enums.ProjectRole;
 import io.autoint.enums.RepoStatus;
 import io.autoint.event.RepoReconnectedEvent;
@@ -21,7 +22,7 @@ import io.autoint.event.WebhookRefreshedEvent;
 import io.autoint.exception.BadRequestException;
 import io.autoint.exception.NotFoundException;
 import io.autoint.repository.project.ProjectRepoAttachmentRepository;
-import io.autoint.repository.pullrequest.BreakingChangeRepository;
+import io.autoint.repository.pullrequest.PullRequestAnalysisRunRepository;
 import io.autoint.repository.pullrequest.PullRequestRepository;
 import io.autoint.repository.repo.RepoRepository;
 import io.autoint.security.context.AuthorizationService;
@@ -36,7 +37,7 @@ public class RepoService {
     private final AuthorizationService authorizationService;
     private final RepoRepository repoRepository;
     private final PullRequestRepository pullRequestRepository;
-    private final BreakingChangeRepository breakingChangeRepository;
+    private final PullRequestAnalysisRunRepository analysisRunRepository;
     private final ProjectService projectService;
     private final ProjectRepoAttachmentRepository projectRepoAttachmentRepository;
     private final ProjectRepoAttachmentService projectRepoAttachmentService;
@@ -158,10 +159,8 @@ public class RepoService {
 
     private RepoSummaryResponse toSummaryResponse(Repo repo) {
         long totalPRsAnalyzed = pullRequestRepository.countByRepoIdAndAnalysisStatusCompleted(repo.getId());
-        long breakingChangesDetected = pullRequestRepository.findByRepoId(repo.getId())
-                .stream()
-                .mapToLong(pr -> breakingChangeRepository.countByPullRequestId(pr.getId()))
-                .sum();
+        long breakingChangesDetected = analysisRunRepository
+                .countByPullRequest_RepoIdAndStatusAndGatewayPrIdIsNotNull(repo.getId(), AnalysisStatus.COMPLETED);
         return RepoSummaryResponse.builder()
                 .id(repo.getId())
                 .name(repo.getName())

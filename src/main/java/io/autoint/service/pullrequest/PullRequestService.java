@@ -26,7 +26,6 @@ import io.autoint.dto.pullrequest.PRCommentResponse;
 import io.autoint.dto.pullrequest.PRListParams;
 import io.autoint.dto.pullrequest.PullRequestDetailResponse;
 import io.autoint.dto.pullrequest.PullRequestSummaryResponse;
-import io.autoint.entity.BreakingChange;
 import io.autoint.entity.PRComment;
 import io.autoint.entity.PullRequest;
 import io.autoint.entity.User;
@@ -39,10 +38,10 @@ import io.autoint.event.PRCommentAddedEvent;
 import io.autoint.exception.ConflictException;
 import io.autoint.exception.NotFoundException;
 import io.autoint.exception.UnprocessableException;
-import io.autoint.repository.pullrequest.BreakingChangeRepository;
 import io.autoint.repository.pullrequest.PRCommentRepository;
 import io.autoint.repository.pullrequest.PullRequestRepository;
 import io.autoint.repository.user.UserRepository;
+import io.autoint.service.gateway.GatewayDiffAnalysisClient;
 import io.autoint.service.pullrequest.workflow.PullRequestAnalysisWorkflowService;
 import io.autoint.service.pullrequest.workflow.AnalysisRunPersistenceService;
 import io.autoint.repository.pullrequest.PullRequestAnalysisRunRepository;
@@ -56,7 +55,6 @@ import lombok.RequiredArgsConstructor;
 public class PullRequestService {
 
     private final PullRequestRepository pullRequestRepository;
-    private final BreakingChangeRepository breakingChangeRepository;
     private final PRCommentRepository prCommentRepository;
     private final UserRepository userRepository;
     private final ApplicationEventPublisher eventPublisher;
@@ -64,6 +62,7 @@ public class PullRequestService {
     private final PullRequestAnalysisRunRepository analysisRunRepository;
     private final AnalysisRunPersistenceService analysisRunPersistenceService;
     private final ProjectRepoAttachmentRepository attachmentRepository;
+    private final GatewayDiffAnalysisClient gatewayDiffClient;
 
     @Transactional(readOnly = true)
     public List<PullRequestSummaryResponse> listPullRequests(
@@ -98,7 +97,7 @@ public class PullRequestService {
                     if (params == null || params.getSeverity() == null)
                         return true;
                     return currentBreakingChanges(pr.getId()).stream()
-                            .anyMatch(bc -> bc.getSeverity() == params.getSeverity());
+                            .anyMatch(change -> toSeverity(change.changeDegree()) == params.getSeverity());
                 })
                 .filter(pr -> params == null || params.getAuthor() == null || params.getAuthor().isBlank()
                         || pr.getAuthor().equalsIgnoreCase(params.getAuthor().trim()))
@@ -284,9 +283,9 @@ public class PullRequestService {
     }
 
     private PullRequestSummaryResponse toSummaryResponse(PullRequest pr) {
-        List<BreakingChange> bcs = currentBreakingChanges(pr.getId());
+        List<GatewayDiffAnalysisClient.ApiChangeRecord> bcs = currentBreakingChanges(pr.getId());
         String highestSeverity = bcs.stream()
-                .map(BreakingChange::getSeverity)
+                .map(change -> toSeverity(change.changeDegree()))
                 .max(Comparator.comparingInt(Severity::ordinal))
                 .map(Severity::name)
                 .orElse(null);
@@ -309,18 +308,18 @@ public class PullRequestService {
     }
 
     private PullRequestDetailResponse toDetailResponse(PullRequest pr) {
-        List<BreakingChange> bcs = currentBreakingChanges(pr.getId());
+        List<GatewayDiffAnalysisClient.ApiChangeRecord> bcs = currentBreakingChanges(pr.getId());
 
         List<BreakingChangeResponse> bcResponses = bcs.stream()
-                .map(bc -> BreakingChangeResponse.builder()
-                        .id(bc.getId())
-                        .type(bc.getType().name())
-                        .severity(bc.getSeverity().name())
-                        .apiEndpoint(bc.getApiEndpoint())
-                        .description(bc.getDescription())
-                        .recommendation(bc.getRecommendation())
-                        .affectedServices(bc.getAffectedServices())
-                        .diffSnippet(bc.getDiffSnippet())
+                .map(change -> BreakingChangeResponse.builder()
+                        .id(parseUuid(change.id()))
+                        .type(change.changeType())
+                        .severity(toSeverity(change.changeDegree()).name())
+                        .apiEndpoint(change.endpointUrl())
+                        .description(change.description())
+                        .recommendation(null)
+                        .affectedServices(change.serviceName() == null ? List.of() : List.of(change.serviceName()))
+                        .diffSnippet(change.filePath())
                         .build())
                 .toList();
 
@@ -367,9 +366,33 @@ public class PullRequestService {
                 .build();
     }
 
-    private List<BreakingChange> currentBreakingChanges(UUID prId) {
+    private List<GatewayDiffAnalysisClient.ApiChangeRecord> currentBreakingChanges(UUID prId) {
         return analysisRunRepository.findFirstByPullRequestIdAndCurrentTrueOrderByCreatedAtDesc(prId)
-                .map(run -> breakingChangeRepository.findByAnalysisRunId(run.getId()))
-                .orElseGet(() -> breakingChangeRepository.findByPullRequestId(prId));
+                .filter(run -> run.getStatus() == AnalysisStatus.COMPLETED)
+                .map(run -> gatewayDiffClient.getApiChangesByPr(run.getGatewayPrId()).stream()
+                        .filter(change -> "major".equalsIgnoreCase(change.changeDegree()))
+                        .toList())
+                .orElse(List.of());
+    }
+
+    private static Severity toSeverity(String changeDegree) {
+        if ("major".equalsIgnoreCase(changeDegree)) {
+            return Severity.HIGH;
+        }
+        if ("minor".equalsIgnoreCase(changeDegree)) {
+            return Severity.LOW;
+        }
+        return Severity.MEDIUM;
+    }
+
+    private static UUID parseUuid(String value) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        try {
+            return UUID.fromString(value);
+        } catch (IllegalArgumentException ex) {
+            return null;
+        }
     }
 }

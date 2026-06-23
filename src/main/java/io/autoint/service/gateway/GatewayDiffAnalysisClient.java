@@ -1,10 +1,11 @@
 package io.autoint.service.gateway;
 
-import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.fasterxml.jackson.databind.JsonNode;
 import io.autoint.config.GatewayProperties;
 import java.util.List;
 import java.util.UUID;
+import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
@@ -36,13 +37,29 @@ public class GatewayDiffAnalysisClient {
         }
     }
 
+    public List<ApiChangeRecord> getApiChangesByPr(String gatewayPrId) {
+        if (gatewayPrId == null || gatewayPrId.isBlank()) {
+            return List.of();
+        }
+        try {
+            List<ApiChangeRecord> result = client.get()
+                    .uri("/api/v1/diff-engine/prs/{prId}/changes", gatewayPrId)
+                    .retrieve()
+                    .body(new ParameterizedTypeReference<>() {});
+            return result == null ? List.of() : result;
+        } catch (RestClientException ex) {
+            throw GatewayClientSupport.translate("API changes lookup", ex);
+        }
+    }
+
     public record PullRequestMetadata(@JsonProperty("pr_number") String prNumber,
             @JsonProperty("pr_title") String prTitle, @JsonProperty("repo_name") String repoName,
             @JsonProperty("repo_url") String repoUrl, @JsonProperty("base_branch") String baseBranch,
             @JsonProperty("head_branch") String headBranch, @JsonProperty("commit_sha") String commitSha,
             @JsonProperty("statuses_url") String statusesUrl) {}
 
-    public record DiffAnalyzeRequest(@JsonProperty("diff_content") String diffContent,
+    public record DiffAnalyzeRequest(@JsonProperty("diff_url") String diffUrl,
+            @JsonProperty("github_token") String githubToken,
             @JsonProperty("pr_metadata") PullRequestMetadata prMetadata,
             @JsonProperty("related_repository_ids") List<String> relatedRepositoryIds,
             @JsonProperty("analysis_run_id") UUID analysisRunId,
@@ -54,4 +71,19 @@ public class GatewayDiffAnalysisClient {
 
     public record AnalysisTaskResponse(String status, @JsonProperty("task_id") String taskId,
             JsonNode report, JsonNode error) {}
+
+    public record ApiChangeRecord(
+            String id,
+            @JsonProperty("change_type") String changeType,
+            @JsonProperty("change_degree") String changeDegree,
+            @JsonProperty("method") String method,
+            @JsonProperty("endpoint_url") String endpointUrl,
+            @JsonProperty("description") String description,
+            @JsonProperty("file_path") String filePath,
+            @JsonProperty("line_number") Integer lineNumber,
+            @JsonProperty("service_name") String serviceName,
+            @JsonProperty("old_request_schema") Object oldRequestSchema,
+            @JsonProperty("new_request_schema") Object newRequestSchema,
+            @JsonProperty("old_response_schema") Object oldResponseSchema,
+            @JsonProperty("new_response_schema") Object newResponseSchema) {}
 }
