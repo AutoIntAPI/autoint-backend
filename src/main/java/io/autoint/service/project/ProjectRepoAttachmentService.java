@@ -7,6 +7,7 @@ import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -25,6 +26,7 @@ import io.autoint.enums.RepoAttachFailureReason;
 import io.autoint.enums.RepoAttachStatus;
 import io.autoint.enums.RepoProvider;
 import io.autoint.exception.BadRequestException;
+import io.autoint.event.ReposAsyncAnalysisRequestedEvent;
 import io.autoint.repository.project.ProjectRepoAttachmentRepository;
 import io.autoint.repository.repo.RepoRepository;
 import io.autoint.security.context.AuthorizationService;
@@ -45,6 +47,7 @@ public class ProjectRepoAttachmentService {
     private final ProjectRepoAttachmentRepository attachmentRepository;
     private final RepoAvailabilityPolicy availabilityPolicy;
     private final GitHubRepoGrantService gitHubRepoGrantService;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Transactional(readOnly = true)
     public AvailableRepoPageResponse listAvailableRepos(UUID projectId, UUID callerId, AvailableRepoListParams params) {
@@ -120,11 +123,21 @@ public class ProjectRepoAttachmentService {
             }
         }
 
-        return BatchAttachReposResponse.builder()
+        BatchAttachReposResponse response = BatchAttachReposResponse.builder()
                 .attached(attached)
                 .skipped(skipped)
                 .failed(failed)
                 .build();
+
+        if (!attached.isEmpty()) {
+            List<Repo> attachedRepos = attached.stream()
+                    .map(r -> repoRepository.findById(r.getRepoId()).orElse(null))
+                    .filter(java.util.Objects::nonNull)
+                    .toList();
+            eventPublisher.publishEvent(new ReposAsyncAnalysisRequestedEvent(projectId, attachedRepos));
+        }
+
+        return response;
     }
 
     public ProjectRepoAttachment attachRepoToProject(Project project, Repo repo, UUID callerId) {
