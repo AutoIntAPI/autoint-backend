@@ -48,26 +48,35 @@ public class PullRequestAnalysisWorkflowService {
 					repo.getFullName(), token);
 			GitHubApiClient.PullRequestInfo info = gitHubApiClient.fetchPullRequestMetadata(
 					repo.getFullName(), pr.getPrNumber(), token);
-			List<String> relatedRepoIds = attachmentRepository.findReposByProjectId(projectId).stream()
-					.filter(related -> !related.getId().equals(repo.getId()))
-					.filter(related -> related.getStatus() == RepoStatus.CONNECTED
-							|| related.getStatus() == RepoStatus.SCANNING)
-					.map(related -> related.getId().toString()).toList();
-			log.info(
-					"Resolved PR analysis payload. runId={}, repoFullName={}, baseBranch={}, headBranch={}, relatedRepoCount={}",
-					run.getId(), repo.getFullName(), info.baseBranch(), info.headBranch(),
-					relatedRepoIds.size());
-			GatewayDiffAnalysisClient.DiffAnalyzeRequest request = new GatewayDiffAnalysisClient.DiffAnalyzeRequest(
-					info.diffUrl(),
-					token,
+            List<GatewayDiffAnalysisClient.RelatedRepository> relatedRepositories =
+                    attachmentRepository.findReposByProjectId(projectId).stream()
+                    .filter(related -> !related.getId().equals(repo.getId()))
+                    .filter(related -> related.getStatus() == RepoStatus.CONNECTED
+                            || related.getStatus() == RepoStatus.SCANNING)
+                    .map(related -> {
+                        String relatedToken = tokenProvider.resolveAccessToken(related).accessToken();
+                        return new GatewayDiffAnalysisClient.RelatedRepository(
+                                related.getId().toString(),
+                                related.getFullName(),
+                                related.getRepositoryUrl(),
+                                relatedToken,
+                                related.getDefaultBranch());
+                    }).toList();
+            log.info(
+                    "Resolved PR analysis payload. runId={}, repoFullName={}, baseBranch={}, headBranch={}, relatedRepoCount={}",
+                    run.getId(), repo.getFullName(), info.baseBranch(), info.headBranch(),
+                    relatedRepositories.size());
+            GatewayDiffAnalysisClient.DiffAnalyzeRequest request = new GatewayDiffAnalysisClient.DiffAnalyzeRequest(
+                    info.diffUrl(),
+                    token,
 					new GatewayDiffAnalysisClient.PullRequestMetadata(
-							String.valueOf(pr.getPrNumber()), info.title(),
-							repo.getFullName(), repo.getRepositoryUrl(),
-							info.baseBranch(), info.headBranch(), info.headSha(),
-							info.statusesUrl()),
-					relatedRepoIds, run.getId(), project.getAnalysisInstructions(),
-					project.getPreferredReviewStyle(),
-					project.isIncludeSecurityReview());
+                            String.valueOf(pr.getPrNumber()), info.title(),
+                            repo.getFullName(), repo.getRepositoryUrl(),
+                            info.baseBranch(), info.headBranch(), info.headSha(),
+                            info.statusesUrl()),
+                    relatedRepositories, run.getId(), project.getAnalysisInstructions(),
+                    project.getPreferredReviewStyle(),
+                    project.isIncludeSecurityReview());
 			GatewayDiffAnalysisClient.DiffAnalyzeResponse response = gatewayClient.submit(request);
 			if (response == null || response.taskId() == null || response.taskId().isBlank()) {
 				throw new IllegalStateException("Gateway analysis response did not include a task id.");

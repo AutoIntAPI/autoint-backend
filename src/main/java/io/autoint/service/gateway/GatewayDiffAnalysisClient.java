@@ -28,7 +28,7 @@ public class GatewayDiffAnalysisClient {
                     request.prMetadata() == null ? null : request.prMetadata().repoName(),
                     request.prMetadata() == null ? null : request.prMetadata().prNumber(),
                     request.diffUrl(),
-                    request.relatedRepositoryIds() == null ? 0 : request.relatedRepositoryIds().size());
+                    request.relatedRepositories() == null ? 0 : request.relatedRepositories().size());
             return client.post().uri("/api/v1/diff-engine/diff-analyze").body(request)
                     .retrieve().body(DiffAnalyzeResponse.class);
         } catch (RestClientException ex) {
@@ -66,10 +66,16 @@ public class GatewayDiffAnalysisClient {
             @JsonProperty("head_branch") String headBranch, @JsonProperty("commit_sha") String commitSha,
             @JsonProperty("statuses_url") String statusesUrl) {}
 
+    public record RelatedRepository(@JsonProperty("repo_id") String repoId,
+            @JsonProperty("repo_name") String repoName,
+            @JsonProperty("repo_url") String repoUrl,
+            @JsonProperty("github_token") String githubToken,
+            @JsonProperty("base_branch") String baseBranch) {}
+
     public record DiffAnalyzeRequest(@JsonProperty("diff_url") String diffUrl,
             @JsonProperty("github_token") String githubToken,
             @JsonProperty("pr_metadata") PullRequestMetadata prMetadata,
-            @JsonProperty("related_repository_ids") List<String> relatedRepositoryIds,
+            @JsonProperty("related_repositories") List<RelatedRepository> relatedRepositories,
             @JsonProperty("analysis_run_id") UUID analysisRunId,
             @JsonProperty("analysis_instructions") String analysisInstructions,
             @JsonProperty("preferred_review_style") String preferredReviewStyle,
