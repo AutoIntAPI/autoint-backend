@@ -10,5 +10,6 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class ReposAsyncAnalysisRequestedEvent {
     private final UUID projectId;
+    private final UUID callerId;
     private final List<Repo> repos;
 }

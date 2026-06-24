@@ -28,6 +28,7 @@ public class RepoAsyncAnalysisEventListener {
 
     private final GatewayAnalyzeAsyncClient gatewayAnalyzeAsyncClient;
     private final GitHubRepoAccessTokenProvider tokenProvider;
+    private final ProjectDependencyAnalysisRunService analysisRunService;
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     @Async
@@ -58,10 +59,21 @@ public class RepoAsyncAnalysisEventListener {
             return;
         }
 
-        gatewayAnalyzeAsyncClient.submitAsyncAnalysis(
-                new GatewayAnalyzeAsyncClient.AsyncAnalyzeRequest(
-                        asyncRepos,
-                        event.getProjectId().toString()));
+        var analysisRun = analysisRunService.create(event.getProjectId());
+        try {
+            gatewayAnalyzeAsyncClient.submitAsyncAnalysis(
+                    new GatewayAnalyzeAsyncClient.AsyncAnalyzeRequest(
+                            analysisRun.getAnalysisRunId(),
+                            asyncRepos,
+                            event.getProjectId().toString()));
+        } catch (RuntimeException ex) {
+            log.warn(
+                    "Failed to dispatch async dependency analysis. analysisRunId={}, projectId={}, repoCount={}, reason={}",
+                    analysisRun.getAnalysisRunId(),
+                    event.getProjectId(),
+                    asyncRepos.size(),
+                    ex.getMessage());
+        }
     }
 
     /**

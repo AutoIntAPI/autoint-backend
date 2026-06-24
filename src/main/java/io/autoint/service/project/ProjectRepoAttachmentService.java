@@ -134,7 +134,7 @@ public class ProjectRepoAttachmentService {
                     .map(r -> repoRepository.findById(r.getRepoId()).orElse(null))
                     .filter(java.util.Objects::nonNull)
                     .toList();
-            eventPublisher.publishEvent(new ReposAsyncAnalysisRequestedEvent(projectId, attachedRepos));
+            eventPublisher.publishEvent(new ReposAsyncAnalysisRequestedEvent(projectId, callerId, attachedRepos));
         }
 
         return response;

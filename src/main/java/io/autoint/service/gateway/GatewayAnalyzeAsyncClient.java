@@ -3,18 +3,18 @@ package io.autoint.service.gateway;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import io.autoint.config.GatewayProperties;
 import java.util.List;
+import java.util.UUID;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
-import org.springframework.web.client.RestClientException;
 
 /**
  * Gateway client for triggering async dependency-mapper analysis on newly-attached repos.
  *
  * <p>POSTs an {@link AsyncAnalyzeRequest} to
- * {@code POST /api/v1/dependency-mapper/analyze-async} and swallows any errors
- * (fire-and-forget). The caller must ensure this is invoked only after the DB
- * transaction has committed (see {@code RepoAsyncAnalysisEventListener}).
+ * {@code POST /api/v1/dependency-mapper/analyze-async}. The caller must ensure
+ * this is invoked only after the DB transaction has committed (see
+ * {@code RepoAsyncAnalysisEventListener}).
  */
 @Service
 @Slf4j
@@ -31,23 +31,19 @@ public class GatewayAnalyzeAsyncClient {
                 properties.getAnalysisTimeout());
     }
 
-    /**
-     * Submits repositories for async dependency analysis. Errors are logged and swallowed.
-     */
     public void submitAsyncAnalysis(AsyncAnalyzeRequest request) {
         try {
-            log.info("Dispatching async analysis to gateway. projectId={}, repoCount={}",
-                    request.projectId(), request.repos().size());
+            log.info("Dispatching async analysis to gateway. analysisRunId={}, projectId={}, repoCount={}",
+                    request.analysisRunId(), request.projectId(), request.repos().size());
             client.post()
                     .uri(ANALYZE_ASYNC_PATH)
                     .body(request)
                     .retrieve()
                     .toBodilessEntity();
-            log.info("Async analysis dispatched. projectId={}, repoCount={}",
-                    request.projectId(), request.repos().size());
-        } catch (RestClientException ex) {
-            log.warn("Failed to dispatch async analysis to gateway. projectId={}, repoCount={}, reason={}",
-                    request.projectId(), request.repos().size(), ex.getMessage());
+            log.info("Async analysis dispatched. analysisRunId={}, projectId={}, repoCount={}",
+                    request.analysisRunId(), request.projectId(), request.repos().size());
+        } catch (org.springframework.web.client.RestClientException ex) {
+            throw GatewayClientSupport.translate("Dependency analysis dispatch", ex);
         }
     }
 
@@ -63,6 +59,7 @@ public class GatewayAnalyzeAsyncClient {
             @JsonProperty("base_branch")  String baseBranch) {}
 
     public record AsyncAnalyzeRequest(
+            @JsonProperty("analysis_run_id") UUID analysisRunId,
             List<AsyncRepo> repos,
             @JsonProperty("project_id") String projectId) {}
 }
