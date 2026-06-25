@@ -10,6 +10,7 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import io.autoint.AutointApplication;
 import io.autoint.constant.RepoConstants;
 import io.autoint.dto.integration.GitHubAppInstallResponse;
 import io.autoint.dto.integration.GitHubAppRepoOutcome;
@@ -23,6 +24,7 @@ import io.autoint.enums.ProjectRole;
 import io.autoint.enums.RepoProvider;
 import io.autoint.enums.RepoStatus;
 import io.autoint.enums.WebhookStatus;
+import io.autoint.event.ProjectReposUpdatedEvent;
 import io.autoint.event.RepoInstalledEvent;
 import io.autoint.repository.repo.GitHubInstallationRepository;
 import io.autoint.repository.repo.RepoRepository;
@@ -39,7 +41,8 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 public class GitHubAppRepoService {
 
-	private final AuthorizationService authorizationService;
+	private final AutointApplication autointApplication;
+    private final AuthorizationService authorizationService;
 	private final ProjectService projectService;
 	private final RepoRepository repoRepository;
 	private final GitHubInstallationRepository gitHubInstallationRepository;
@@ -79,6 +82,8 @@ public class GitHubAppRepoService {
 						.build());
 			}
 		}
+
+		eventPublisher.publishEvent(new ProjectReposUpdatedEvent(projectId, callerId));
 
 		return GitHubAppInstallResponse.builder()
 				.installationId(installation.getId())
