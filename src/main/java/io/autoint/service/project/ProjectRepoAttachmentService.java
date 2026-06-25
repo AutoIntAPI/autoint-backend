@@ -24,18 +24,19 @@ import io.autoint.enums.AvailableRepoSource;
 import io.autoint.enums.ProjectRole;
 import io.autoint.enums.RepoAttachFailureReason;
 import io.autoint.enums.RepoAttachStatus;
-import io.autoint.enums.RepoProvider;
-import io.autoint.exception.BadRequestException;
 import io.autoint.event.ReposAsyncAnalysisRequestedEvent;
+import io.autoint.exception.BadRequestException;
 import io.autoint.repository.project.ProjectRepoAttachmentRepository;
 import io.autoint.repository.repo.RepoRepository;
 import io.autoint.security.context.AuthorizationService;
 import io.autoint.service.integration.GitHubRepoGrantService;
 import io.autoint.service.repo.RepoAvailabilityPolicy;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class ProjectRepoAttachmentService {
 
     private static final int DEFAULT_PAGE_SIZE = 20;
@@ -54,27 +55,18 @@ public class ProjectRepoAttachmentService {
         projectService.findProject(projectId);
         authorizationService.requireRole(callerId, projectId, ProjectRole.OWNER, ProjectRole.ADMIN);
 
-        RepoProvider provider = params != null && params.getProvider() != null ? params.getProvider()
-                : RepoProvider.GITHUB;
-        int page = normalizePage(params != null ? params.getPage() : null);
-        int size = normalizeSize(params != null ? params.getSize() : null);
-        String query = params != null ? trimToNull(params.getQuery()) : null;
+        log.info("Listing available repos for projectId={}, callerId={}, params={}", projectId, callerId, params);
 
-        List<AvailableRepoResponse> all = repoRepository.findByProviderOrderByCreatedAtDesc(provider)
+        
+        List<AvailableRepoResponse> all = repoRepository.findAll()
                 .stream()
-                .filter(repo -> gitHubRepoGrantService.isGrantedByGitHubApp(repo))
                 .filter(repo -> availabilityPolicy.isRepoAvailableForProject(repo, projectId, callerId))
-                .filter(repo -> matchesQuery(repo, query))
                 .map(repo -> toAvailableRepoResponse(repo, callerId))
                 .toList();
 
-        int fromIndex = Math.min(page * size, all.size());
-        int toIndex = Math.min(fromIndex + size, all.size());
-
+        log.info("Found {} available repos for projectId={}, callerId={}", all.size(), projectId, callerId);
         return AvailableRepoPageResponse.builder()
-                .items(all.subList(fromIndex, toIndex))
-                .page(page)
-                .size(size)
+                .items(all)
                 .total(all.size())
                 .build();
     }
