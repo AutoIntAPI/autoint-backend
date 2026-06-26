@@ -81,9 +81,10 @@ public class GatewayDiffAnalysisClient {
             @JsonProperty("preferred_review_style") String preferredReviewStyle,
             @JsonProperty("include_security_review") boolean includeSecurityReview) {}
 
-    public record DiffAnalyzeResponse(String status, String message, @JsonProperty("task_id") String taskId) {}
+    public record DiffAnalyzeResponse(String status, String message, @JsonProperty("task_id") String taskId,
+            @JsonProperty("analysis_run_id") String analysisRunId) {}
 
-    public record AnalysisTaskResponse(String status, @JsonProperty("task_id") String taskId,
+    public record AnalysisTaskResponse(String status, @JsonProperty("analysis_run_id") String analysisRunId,
             JsonNode report, JsonNode error) {}
 
     public record ApiChangeRecord(

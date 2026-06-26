@@ -78,12 +78,12 @@ public class PullRequestAnalysisWorkflowService {
                     project.getPreferredReviewStyle(),
                     project.isIncludeSecurityReview());
 			GatewayDiffAnalysisClient.DiffAnalyzeResponse response = gatewayClient.submit(request);
-			if (response == null || response.taskId() == null || response.taskId().isBlank()) {
-				throw new IllegalStateException("Gateway analysis response did not include a task id.");
+			if (response == null || response.analysisRunId() == null || response.analysisRunId().isBlank()) {
+				throw new IllegalStateException("Gateway analysis response did not include an analysis run id.");
 			}
-			persistenceService.markDispatched(run.getId(), response.taskId());
+			persistenceService.markDispatched(run.getId(), response.analysisRunId());
 			log.info("PR analysis dispatched to gateway. runId={}, prId={}, taskId={}",
-					run.getId(), pr.getId(), response.taskId());
+					run.getId(), pr.getId(), response.analysisRunId());
 			eventPublisher.publishEvent(
 					new PRAnalysisQueuedEvent(pr.getId(), repo.getId(), run.getId(), false));
 			return persistenceService.toResponse(persistenceService.require(run.getId()));

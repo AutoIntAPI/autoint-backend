@@ -3,7 +3,6 @@ package io.autoint.service.pullrequest.workflow;
 import com.fasterxml.jackson.databind.JsonNode;
 import io.autoint.entity.PullRequestAnalysisRun;
 import io.autoint.enums.*;
-import io.autoint.exception.BadRequestException;
 import io.autoint.repository.pullrequest.PullRequestAnalysisRunRepository;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -34,8 +33,9 @@ public class AnalysisResultService {
                     runId, taskId, status, run.getStatus());
             return;
         }
-        if (run.getGatewayTaskId() == null || taskId == null || !run.getGatewayTaskId().equals(taskId)) {
-            throw new BadRequestException("Callback task id does not match analysis run: " + runId);
+        if (run.getGatewayTaskId() == null || !run.getGatewayTaskId().equals(runId.toString())) {
+            log.warn("Stored gateway task id does not match run id. runId={}, storedGatewayTaskId={}",
+                    runId, run.getGatewayTaskId());
         }
         log.info("Applying analysis result. runId={}, prId={}, taskId={}, status={}",
                 runId, run.getPullRequest().getId(), taskId, status);

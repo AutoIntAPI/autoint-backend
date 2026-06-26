@@ -37,8 +37,8 @@ public class AnalysisPollingScheduler {
             if (response != null && ("COMPLETED".equalsIgnoreCase(response.status())
                     || "FAILED".equalsIgnoreCase(response.status()))) {
                 log.info("Polling received terminal analysis result. runId={}, taskId={}, status={}",
-                        run.getId(), response.taskId(), response.status());
-                resultService.apply(run.getId(), response.taskId(), response.status(), response.report(), response.error());
+                        run.getId(), response.analysisRunId(), response.status());
+                resultService.apply(run.getId(), response.analysisRunId(), response.status(), response.report(), response.error());
             } else {
                 scheduleNextPoll(run.getId());
             }
