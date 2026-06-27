@@ -24,7 +24,7 @@ import io.autoint.enums.AvailableRepoSource;
 import io.autoint.enums.ProjectRole;
 import io.autoint.enums.RepoAttachFailureReason;
 import io.autoint.enums.RepoAttachStatus;
-import io.autoint.event.ReposAsyncAnalysisRequestedEvent;
+import io.autoint.event.ProjectReposUpdatedEvent;
 import io.autoint.exception.BadRequestException;
 import io.autoint.repository.project.ProjectRepoAttachmentRepository;
 import io.autoint.repository.repo.RepoRepository;
@@ -117,11 +117,7 @@ public class ProjectRepoAttachmentService {
                 .build();
 
         if (!attached.isEmpty()) {
-            List<Repo> attachedRepos = attached.stream()
-                    .map(r -> repoRepository.findById(r.getRepoId()).orElse(null))
-                    .filter(java.util.Objects::nonNull)
-                    .toList();
-            eventPublisher.publishEvent(new ReposAsyncAnalysisRequestedEvent(projectId, callerId, attachedRepos));
+            eventPublisher.publishEvent(new ProjectReposUpdatedEvent(projectId, callerId));
         }
 
         return response;
