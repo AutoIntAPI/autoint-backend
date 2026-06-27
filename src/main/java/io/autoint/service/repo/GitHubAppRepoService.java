@@ -54,7 +54,7 @@ public class GitHubAppRepoService {
 	@Value("${autoint.webhook.base-url}")
 	private String webhookBaseUrl;
 
-	@Value("${autoint.webhook.webhook-secret}")
+	@Value("${autoint.github.webhook-secret}")
 	private String webhookSecret;
 
 	@Transactional
