@@ -16,14 +16,17 @@ import lombok.extern.slf4j.Slf4j;
 @RequiredArgsConstructor
 public class ProjectReposUpdatedEventListener {
     private final ProjectDependencyAnalysisRunService projectDependencyAnalysisRunService;
-    
+
     @EventListener
     @Async
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void handleProjectReposUpdatedEvent(ProjectReposUpdatedEvent event) {
-        
-        log.info("Project Repos Updated Event received for projectId: " + event.projectId() + ", userId: " + event.userId());
-        ProjectDependencyAnalysisRun projectDependencyAnalysisRun = projectDependencyAnalysisRunService.create(event.projectId());
-        log.info("ProjectDependencyAnalysisRun created for projectId: " + projectDependencyAnalysisRun.getProject().getId() + ", analysisRunId: " + projectDependencyAnalysisRun.getAnalysisRunId());
+        log.info("Project repos updated event received. projectId={}, userId={}",
+                event.projectId(), event.userId());
+        ProjectDependencyAnalysisRun projectDependencyAnalysisRun =
+                projectDependencyAnalysisRunService.create(event.projectId());
+        log.info("Project dependency analysis run created. projectId={}, analysisRunId={}",
+                projectDependencyAnalysisRun.getProject().getId(),
+                projectDependencyAnalysisRun.getAnalysisRunId());
     }
 }

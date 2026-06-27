@@ -1,10 +1,7 @@
 package io.autoint.exception;
 
-import io.autoint.api.ApiResponseFactory;
-import io.autoint.dto.api.ApiResponse;
-import io.autoint.dto.api.FieldError;
-import jakarta.servlet.http.HttpServletRequest;
 import java.util.List;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.BadCredentialsException;
@@ -19,7 +16,15 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.multipart.support.MissingServletRequestPartException;
 
+import io.autoint.api.ApiRequestContext;
+import io.autoint.api.ApiResponseFactory;
+import io.autoint.dto.api.ApiResponse;
+import io.autoint.dto.api.FieldError;
+import jakarta.servlet.http.HttpServletRequest;
+import lombok.extern.slf4j.Slf4j;
+
 @RestControllerAdvice
+@Slf4j
 public class GlobalExceptionHandler {
 
     private final ApiResponseFactory apiResponseFactory;
@@ -137,6 +142,12 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ApiResponse<Void>> handleUnexpected(Exception ex, HttpServletRequest request) {
+        Object requestId = request.getAttribute(ApiRequestContext.REQUEST_ID_ATTRIBUTE);
+        log.error("Unhandled exception. requestId={}, method={}, path={}",
+                requestId,
+                request.getMethod(),
+                request.getRequestURI(),
+                ex);
         return buildResponse(HttpStatus.INTERNAL_SERVER_ERROR, "INTERNAL_ERROR", "Unexpected error", request);
     }
 

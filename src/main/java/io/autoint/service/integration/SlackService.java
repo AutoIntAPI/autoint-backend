@@ -35,7 +35,7 @@ public class SlackService {
             throw new SlackNotificationException(
                     "Slack returned an error: " + ex.getStatusCode() + " — " + ex.getResponseBodyAsString());
         } catch (Exception ex) {
-            log.warn("Failed to deliver Slack message to {}: {}", webhookUrl, ex.getMessage());
+            log.warn("Failed to deliver Slack message: {}", ex.getMessage());
             throw new SlackNotificationException("Failed to deliver Slack message: " + ex.getMessage(), ex);
         }
     }

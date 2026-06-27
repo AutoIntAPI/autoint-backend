@@ -66,17 +66,17 @@ public class GitHubAppController {
             @RequestParam(value = "setup_action", required = false) String setupAction,
             @RequestParam(value = "code", required = false) String code) {
 
-        log.info("[GitHubApp] Callback received — installation_id={} setup_action={}", installationId, setupAction);
+        log.info("Callback received — installation_id={} setup_action={}", installationId, setupAction);
 
         InstallationContext ctx = gitHubAppService.validateInstallationTokenAndExtractUserProject(state);
-        log.info("[GitHubApp] State resolved — userId={} projectId={}", ctx.user().getId(), ctx.project().getId());
+        log.info("State resolved — userId={} projectId={}", ctx.user().getId(), ctx.project().getId());
 
         GitHubAppInstallResponse response = gitHubAppRepoService.installRepos(
                 installationId,
                 ctx.project().getId(),
                 ctx.user().getId());
 
-        log.info("[GitHubApp] Connected {} repos for installation {}", response.getConnectedRepos().size(), installationId);
+        log.info("Connected {} repos for installation {}", response.getConnectedRepos().size(), installationId);
         return ResponseEntity.ok(response);
     }
 }

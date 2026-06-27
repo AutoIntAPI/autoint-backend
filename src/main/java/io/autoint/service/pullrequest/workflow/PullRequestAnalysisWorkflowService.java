@@ -44,8 +44,8 @@ public class PullRequestAnalysisWorkflowService {
 			Project project = run.getProject();
 			Repo repo = run.getPullRequest().getRepo();
 			String token = tokenProvider.resolveAccessToken(repo).accessToken();
-			log.info("Resolved access token for PR analysis workflow. runId={}, repoFullName={} accessToken={}", run.getId(),
-					repo.getFullName(), token);
+			log.info("Resolved access token for PR analysis workflow. runId={}, repoFullName={}",
+					run.getId(), repo.getFullName());
 			GitHubApiClient.PullRequestInfo info = gitHubApiClient.fetchPullRequestMetadata(
 					repo.getFullName(), pr.getPrNumber(), token);
             List<GatewayDiffAnalysisClient.RelatedRepository> relatedRepositories =

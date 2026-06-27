@@ -87,4 +87,4 @@ logging:
         org.apache.coyote.http11.Http11Processor: ${LOGGING_LEVEL_TOMCAT_HTTP11:WARN}
         org.springframework.boot.autoconfigure.web.servlet.WelcomePageHandlerMapping: ${LOGGING_LEVEL_WELCOME_PAGE:ERROR}
     pattern:
-        console: "%clr(%d{MM-dd HH:mm:ss.SSS}){faint} %clr(%-5level) %clr([%thread]){magenta} %clr(%class{0}){cyan} - %msg%n${LOGGING_EXCEPTION_CONVERSION_WORD:%wEx{5}}"
+        console: "%clr(%d{MM-dd HH:mm:ss.SSS}){faint} %clr(%-5level) %clr([%thread]){magenta} %clr([req:%X{requestId}]){yellow} %clr(%class{0}){cyan} - %msg%n${LOGGING_EXCEPTION_CONVERSION_WORD:%wEx{5}}"

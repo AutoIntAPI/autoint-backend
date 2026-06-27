@@ -47,7 +47,7 @@ public class RepoConnectionEventListener {
     }
 
     private void installGitHubWebhook(Repo repo) {
-        log.info("[Webhook] Installing GitHub webhook for repo: {} -> {}", repo.getFullName(), repo.getWebhookUrl());
+        log.info("Installing GitHub webhook for repo: {}", repo.getFullName());
         try {
             gitHubApiClient.installWebhook(
                     repo.getFullName(),
@@ -56,11 +56,11 @@ public class RepoConnectionEventListener {
                     repo.getWebhookSecret());
             repo.setWebhookStatus(WebhookStatus.ACTIVE);
             repoRepository.save(repo);
-            log.info("[Webhook] Successfully installed GitHub webhook for repo: {}", repo.getFullName());
+            log.info("Successfully installed GitHub webhook for repo: {}", repo.getFullName());
         } catch (Exception ex) {
             repo.setWebhookStatus(WebhookStatus.FAILED);
             repoRepository.save(repo);
-            log.error("[Webhook] GitHub webhook installation failed for repo: {} - {}",
+            log.error("GitHub webhook installation failed for repo: {} - {}",
                     repo.getFullName(), ex.getMessage(), ex);
         }
     }
