@@ -162,7 +162,7 @@ public class GitHubAppRepoService {
 		} else if (appAuthChanged) {
 			outcome = GitHubAppRepoOutcome.APP_AUTH_ADDED;
 		} else {
-			outcome = GitHubAppRepoOutcome.INSTALLED;
+			outcome = GitHubAppRepoOutcome.ALREADY_INSTALLED;
 		}
 
 		return new ProcessedRepo(repo, null, outcome);
