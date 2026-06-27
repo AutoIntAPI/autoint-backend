@@ -43,11 +43,16 @@ public class WebhookService {
             throw new IllegalArgumentException("X-GitHub-Event header is missing.");
         }
 
+        String fullName = extractGitHubFullName(rawBody);
+        if ("ping".equals(eventType)) {
+            log.info("GitHub webhook ping received. repoFullName={}", fullName);
+            return;
+        }
+
         // Resolve repo from payload before signature check requires knowing the repo
         // secret.
         // Strategy: extract fullName from payload, look up repo, then validate
         // signature.
-        String fullName = extractGitHubFullName(rawBody);
         Repo repo = repoRepository.findByProviderAndFullName(RepoProvider.GITHUB, fullName)
                 .orElseThrow(() -> new NotFoundException(
                         "No connected GitHub repository found for: " + fullName));

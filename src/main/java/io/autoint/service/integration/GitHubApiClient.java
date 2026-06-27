@@ -2,6 +2,7 @@ package io.autoint.service.integration;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.core.ParameterizedTypeReference;
@@ -47,6 +48,9 @@ public class GitHubApiClient {
                         String headSha, String statusesUrl, String diffUrl, String diffContent) {
         }
 
+        public record RepoWebhook(Long id, String url) {
+        }
+
         // ── Public API ────────────────────────────────────────────────────────────
 
         /**
@@ -87,24 +91,49 @@ public class GitHubApiClient {
          * Installs a webhook on a GitHub repository.
          */
         public void installWebhook(String fullName, String accessToken, String webhookUrl, String webhookSecret) {
-
-                Map<String, Object> config = Map.of(
-                                "url", webhookUrl,
-                                "content_type", "json",
-                                "secret", webhookSecret,
-                                "insecure_ssl", "0");
-
-                Map<String, Object> payload = Map.of(
-                                "name", "web",
-                                "active", true,
-                                "events", List.of("pull_request"),
-                                "config", config);
-
                 githubRestClient.post()
                                 .uri("/repos/" + fullName + "/hooks")
                                 .header("Authorization", "Bearer " + accessToken)
                                 .header("Content-Type", "application/json")
-                                .body(payload)
+                                .body(webhookPayload(webhookUrl, webhookSecret))
+                                .retrieve()
+                                .toBodilessEntity();
+        }
+
+        public List<RepoWebhook> listWebhooks(String fullName, String accessToken) {
+                List<Map<String, Object>> hooks = githubRestClient.get()
+                                .uri("/repos/" + fullName + "/hooks")
+                                .header("Authorization", "Bearer " + accessToken)
+                                .retrieve()
+                                .body(new ParameterizedTypeReference<>() {
+                                });
+                if (hooks == null) {
+                        return List.of();
+                }
+                return hooks.stream()
+                                .map(this::toRepoWebhook)
+                                .filter(Objects::nonNull)
+                                .toList();
+        }
+
+        public RepoWebhook findWebhookByUrl(String fullName, String accessToken, String webhookUrl) {
+                return listWebhooks(fullName, accessToken).stream()
+                                .filter(hook -> webhookUrl.equals(hook.url()))
+                                .findFirst()
+                                .orElse(null);
+        }
+
+        public void updateWebhook(
+                        String fullName,
+                        String accessToken,
+                        Long hookId,
+                        String webhookUrl,
+                        String webhookSecret) {
+                githubRestClient.patch()
+                                .uri("/repos/" + fullName + "/hooks/" + hookId)
+                                .header("Authorization", "Bearer " + accessToken)
+                                .header("Content-Type", "application/json")
+                                .body(webhookPayload(webhookUrl, webhookSecret))
                                 .retrieve()
                                 .toBodilessEntity();
         }
@@ -228,6 +257,36 @@ public class GitHubApiClient {
                 return new InstallationInfo(
                                 (String) account.get("login"),
                                 (String) account.get("type"));
+        }
+
+        private RepoWebhook toRepoWebhook(Map<String, Object> hook) {
+                if (hook == null) {
+                        return null;
+                }
+                Object id = hook.get("id");
+                Map<String, Object> config = (Map<String, Object>) hook.get("config");
+                if (!(id instanceof Number hookId) || config == null) {
+                        return null;
+                }
+                String url = (String) config.get("url");
+                if (url == null || url.isBlank()) {
+                        return null;
+                }
+                return new RepoWebhook(hookId.longValue(), url);
+        }
+
+        private Map<String, Object> webhookPayload(String webhookUrl, String webhookSecret) {
+                Map<String, Object> config = Map.of(
+                                "url", webhookUrl,
+                                "content_type", "json",
+                                "secret", webhookSecret,
+                                "insecure_ssl", "0");
+
+                return Map.of(
+                                "name", "web",
+                                "active", true,
+                                "events", List.of("pull_request"),
+                                "config", config);
         }
 
         public record InstallationInfo(String accountLogin, String accountType) {

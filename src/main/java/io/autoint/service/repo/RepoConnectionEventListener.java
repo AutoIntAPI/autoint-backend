@@ -47,20 +47,39 @@ public class RepoConnectionEventListener {
     }
 
     private void installGitHubWebhook(Repo repo) {
-        log.info("Installing GitHub webhook for repo: {}", repo.getFullName());
+        log.info("Reconciling GitHub webhook for repo: {}", repo.getFullName());
         try {
-            gitHubApiClient.installWebhook(
+            String accessToken = gitHubApiClient.resolveToken(repo);
+            GitHubApiClient.RepoWebhook existingWebhook = gitHubApiClient.findWebhookByUrl(
                     repo.getFullName(),
-                    gitHubApiClient.resolveToken(repo),
-                    repo.getWebhookUrl(),
-                    repo.getWebhookSecret());
+                    accessToken,
+                    repo.getWebhookUrl());
+
+            if (existingWebhook != null) {
+                log.info("Updating existing GitHub webhook for repo: {}", repo.getFullName());
+                gitHubApiClient.updateWebhook(
+                        repo.getFullName(),
+                        accessToken,
+                        existingWebhook.id(),
+                        repo.getWebhookUrl(),
+                        repo.getWebhookSecret());
+                log.info("Successfully updated GitHub webhook for repo: {}", repo.getFullName());
+            } else {
+                log.info("Installing GitHub webhook for repo: {}", repo.getFullName());
+                gitHubApiClient.installWebhook(
+                        repo.getFullName(),
+                        accessToken,
+                        repo.getWebhookUrl(),
+                        repo.getWebhookSecret());
+                log.info("Successfully installed GitHub webhook for repo: {}", repo.getFullName());
+            }
+
             repo.setWebhookStatus(WebhookStatus.ACTIVE);
             repoRepository.save(repo);
-            log.info("Successfully installed GitHub webhook for repo: {}", repo.getFullName());
         } catch (Exception ex) {
             repo.setWebhookStatus(WebhookStatus.FAILED);
             repoRepository.save(repo);
-            log.error("GitHub webhook installation failed for repo: {} - {}",
+            log.error("GitHub webhook reconciliation failed for repo: {} - {}",
                     repo.getFullName(), ex.getMessage(), ex);
         }
     }
