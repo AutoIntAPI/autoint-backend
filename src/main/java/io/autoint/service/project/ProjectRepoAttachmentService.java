@@ -93,11 +93,6 @@ public class ProjectRepoAttachmentService {
                             RepoAttachFailureReason.ALREADY_ATTACHED));
                     continue;
                 }
-                if (!gitHubRepoGrantService.isGrantedByGitHubApp(repo)) {
-                    failed.add(result(repoId, repo.getFullName(), RepoAttachStatus.FAILED,
-                            RepoAttachFailureReason.REPO_NOT_GRANTED_BY_GITHUB_APP));
-                    continue;
-                }
                 if (!availabilityPolicy.isRepoAvailableForProject(repo, projectId, callerId)) {
                     failed.add(result(repoId, repo.getFullName(), RepoAttachStatus.FAILED,
                             RepoAttachFailureReason.REPO_NOT_AVAILABLE_BY_VISIBILITY_OR_OWNERSHIP));
