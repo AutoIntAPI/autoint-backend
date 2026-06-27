@@ -16,6 +16,9 @@ spring:
         multipart:
             max-file-size: ${SPRING_SERVLET_MULTIPART_MAX_FILE_SIZE}
             max-request-size: ${SPRING_SERVLET_MULTIPART_MAX_REQUEST_SIZE}
+    output:
+        ansi:
+            enabled: ALWAYS
 
 autoint:
     mail:
