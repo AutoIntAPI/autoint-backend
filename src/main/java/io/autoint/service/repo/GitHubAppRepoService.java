@@ -86,8 +86,6 @@ public class GitHubAppRepoService {
 			}
 		}
 
-		eventPublisher.publishEvent(new ProjectReposUpdatedEvent(projectId, callerId));
-
 		return GitHubAppInstallResponse.builder()
 				.installationId(installation.getId())
 				.githubInstallationId(installationId)
@@ -134,12 +132,17 @@ public class GitHubAppRepoService {
 				.orElse(null);
 
 		if (repo == null) {
-			// create new repo and attach to project
+			// create new repo and DO NOT attach to project
 			Repo created = createRepo(grantedRepo, installation, callerId);
-			ProjectRepoAttachment attachment = projectRepoAttachmentService.attachRepoToProject(
-					project, created, callerId);
-			publishInstalledEvent(created, project, attachment, callerId);
-			return new ProcessedRepo(created, attachment, GitHubAppRepoOutcome.INSTALLED);
+			// Publish RepoInstalledEvent with null project context to install webhook and sync PRs
+			eventPublisher.publishEvent(new RepoInstalledEvent(
+					created.getId(),
+					null,
+					null,
+					null,
+					callerId,
+					created.getProvider()));
+			return new ProcessedRepo(created, null, GitHubAppRepoOutcome.INSTALLED);
 		}
 
 		boolean appAuthChanged = repo.getGithubInstallation() == null
@@ -152,17 +155,17 @@ public class GitHubAppRepoService {
 		}
 
 		boolean alreadyAttached = projectRepoAttachmentService.isRepoAttached(project.getId(), repo.getId());
-		ProjectRepoAttachment attachment = projectRepoAttachmentService.attachRepoToProject(project, repo,
-				callerId);
 
-		// REVIEW: can dublicate webhooks
-		// publishInstalledEvent(repo, project, attachment, callerId);
+		GitHubAppRepoOutcome outcome;
+		if (alreadyAttached) {
+			outcome = GitHubAppRepoOutcome.ALREADY_ATTACHED;
+		} else if (appAuthChanged) {
+			outcome = GitHubAppRepoOutcome.APP_AUTH_ADDED;
+		} else {
+			outcome = GitHubAppRepoOutcome.INSTALLED;
+		}
 
-		GitHubAppRepoOutcome outcome = appAuthChanged
-				? GitHubAppRepoOutcome.APP_AUTH_ADDED
-				: alreadyAttached ? GitHubAppRepoOutcome.ALREADY_ATTACHED
-						: GitHubAppRepoOutcome.ATTACHED;
-		return new ProcessedRepo(repo, attachment, outcome);
+		return new ProcessedRepo(repo, null, outcome);
 	}
 
 	private Repo createRepo(
@@ -205,7 +208,7 @@ public class GitHubAppRepoService {
 	private GitHubAppRepoResultResponse toResult(ProcessedRepo processed) {
 		return GitHubAppRepoResultResponse.builder()
 				.repoId(processed.repo().getId())
-				.projectRepoId(processed.attachment().getId())
+				.projectRepoId(processed.attachment() != null ? processed.attachment().getId() : null)
 				.fullName(processed.repo().getFullName())
 				.outcome(processed.outcome())
 				.build();
