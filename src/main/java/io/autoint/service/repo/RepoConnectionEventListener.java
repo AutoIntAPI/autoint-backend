@@ -43,7 +43,7 @@ public class RepoConnectionEventListener {
         }
 
         installGitHubWebhook(repo);
-        syncOpenPullRequests(repo);
+        syncPullRequests(repo);
     }
 
     private void installGitHubWebhook(Repo repo) {
@@ -84,20 +84,25 @@ public class RepoConnectionEventListener {
         }
     }
 
-    private void syncOpenPullRequests(Repo repo) {
+    private void syncPullRequests(Repo repo) {
         log.info("Starting initial PR sync for repo {}", repo.getFullName());
         try {
             List<Map<String, Object>> prs = gitHubApiClient.listPullRequests(
                     repo.getFullName(),
                     gitHubApiClient.resolveToken(repo));
 
-            log.info("Found {} open PR(s) for repo {}", prs == null ? 0 : prs.size(), repo.getFullName());
+            log.info("Found {} pull request(s) for repo {}", prs == null ? 0 : prs.size(), repo.getFullName());
 
             for (Map<String, Object> pr : prs) {
                 int prNumber = (Integer) pr.get("number");
-                if (pullRequestRepository.existsByRepoIdAndPrNumber(repo.getId(), prNumber)) {
-                    continue;
-                }
+                PullRequest entity = pullRequestRepository.findByRepoId(repo.getId()).stream()
+                        .filter(existing -> existing.getPrNumber() == prNumber)
+                        .findFirst()
+                        .orElseGet(() -> PullRequest.builder()
+                                .repo(repo)
+                                .prNumber(prNumber)
+                                .analysisStatus(AnalysisStatus.PENDING)
+                                .build());
 
                 String title = (String) pr.get("title");
                 Map<String, Object> user = (Map<String, Object>) pr.get("user");
@@ -107,20 +112,24 @@ public class RepoConnectionEventListener {
                 String sourceBranch = head != null ? (String) head.get("ref") : "";
                 String targetBranch = base != null ? (String) base.get("ref") : "";
 
-                pullRequestRepository.save(PullRequest.builder()
-                        .repo(repo)
-                        .prNumber(prNumber)
-                        .title(title != null ? title : "")
-                        .author(author)
-                        .sourceBranch(sourceBranch != null ? sourceBranch : "")
-                        .targetBranch(targetBranch != null ? targetBranch : "")
-                        .status(PRStatus.OPEN)
-                        .analysisStatus(AnalysisStatus.PENDING)
-                        .build());
+                entity.setTitle(title != null ? title : "");
+                entity.setAuthor(author);
+                entity.setSourceBranch(sourceBranch != null ? sourceBranch : "");
+                entity.setTargetBranch(targetBranch != null ? targetBranch : "");
+                entity.setStatus(resolveGitHubPrStatus(pr));
+                pullRequestRepository.save(entity);
             }
             log.info("Completed initial PR sync for repo {}", repo.getFullName());
         } catch (Exception ex) {
             log.warn("Initial PR sync failed for repo {}: {}", repo.getFullName(), ex.getMessage());
         }
+    }
+
+    private PRStatus resolveGitHubPrStatus(Map<String, Object> pr) {
+        String state = (String) pr.get("state");
+        if ("closed".equalsIgnoreCase(state)) {
+            return pr.get("merged_at") != null ? PRStatus.MERGED : PRStatus.CLOSED;
+        }
+        return PRStatus.OPEN;
     }
 }

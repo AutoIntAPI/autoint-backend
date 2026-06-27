@@ -139,14 +139,14 @@ public class GitHubApiClient {
         }
 
         /**
-         * Lists open pull requests for the given repository (up to 100).
+         * Lists all pull requests for the given repository (up to 100).
          * Returns an empty list on any error so callers can treat PR sync as
          * best-effort.
          */
 
         public List<Map<String, Object>> listPullRequests(String fullName, String accessToken) {
                 List<Map<String, Object>> prs = githubRestClient.get()
-                                .uri("/repos/" + fullName + "/pulls")
+                                .uri("/repos/" + fullName + "/pulls?state=all")
                                 .header("Authorization", "Bearer " + accessToken)
                                 .retrieve()
                                 .onStatus(
