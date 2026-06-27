@@ -54,6 +54,9 @@ public class GitHubAppRepoService {
 	@Value("${autoint.webhook.base-url}")
 	private String webhookBaseUrl;
 
+	@Value("${autoint.webhook.webhook-secret}")
+	private String webhookSecret;
+
 	@Transactional
 	public GitHubAppInstallResponse installRepos(Long installationId, UUID projectId, UUID callerId) {
 		authorizationService.requireRole(callerId, projectId, ProjectRole.OWNER, ProjectRole.ADMIN);
@@ -176,7 +179,7 @@ public class GitHubAppRepoService {
 				.repositoryUrl(grantedRepo.htmlUrl())
 				.provider(RepoProvider.GITHUB)
 				.githubInstallation(installation)
-				.webhookSecret(UUID.randomUUID().toString())
+				.webhookSecret(webhookSecret)
 				.webhookUrl(webhookBaseUrl + RepoConstants.WEBHOOK_BASE_PATH_GITHUB)
 				.webhookStatus(WebhookStatus.PENDING)
 				.status(RepoStatus.CONNECTED)
