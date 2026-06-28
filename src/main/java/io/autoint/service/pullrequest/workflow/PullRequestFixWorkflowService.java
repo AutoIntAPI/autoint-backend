@@ -30,7 +30,7 @@ public class PullRequestFixWorkflowService {
     private final ProjectRepository projectRepository;
     private final ProjectRepoAttachmentRepository attachmentRepository;
     private final UserRepository userRepository;
-    private final GitHubRepoAccessTokenProvider tokenProvider;
+    private final GitHubRepoTokenResolver tokenResolver;
     private final FixRunPersistenceService persistenceService;
 
     @Transactional(readOnly = true)
@@ -88,7 +88,7 @@ public class PullRequestFixWorkflowService {
                 .analysisRun(analysis).targetRepo(repo).requestedBy(user)
                 .downstreamServiceId(request.downstreamServiceId()).build());
         try {
-            String token = tokenProvider.resolveAccessToken(repo).accessToken();
+            String token = tokenResolver.resolveAccessToken(repo);
             List<GatewayDiffAnalysisClient.ApiChangeRecord> changes =
                     gatewayDiffClient.getApiChangesByPr(analysis.getGatewayPrId());
             Map<String, Object> apiChanges = Map.of("changes", changes.stream().map(change -> Map.of(
@@ -118,7 +118,7 @@ public class PullRequestFixWorkflowService {
         if (run.getStatus() != FixRunStatus.AWAITING_INPUT) throw new ConflictException("Fix run is not awaiting review.");
         String decision = normalize(request.decision());
         try {
-            String token = tokenProvider.resolveAccessToken(run.getTargetRepo()).accessToken();
+            String token = tokenResolver.resolveAccessToken(run.getTargetRepo());
             run.setReviewedAt(Instant.now());
             return persistenceService.toResponse(persistenceService.apply(runId,
                     fixClient.resume(run.getGatewayRunId(),

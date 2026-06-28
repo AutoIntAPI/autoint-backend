@@ -13,7 +13,7 @@ import io.autoint.repository.project.ProjectDependencyAnalysisRunRepository;
 import io.autoint.repository.project.ProjectRepoAttachmentRepository;
 import io.autoint.repository.project.ProjectRepository;
 import io.autoint.service.gateway.GatewayAnalyzeAsyncClient;
-import io.autoint.service.pullrequest.workflow.GitHubRepoAccessTokenProvider;
+import io.autoint.service.pullrequest.workflow.GitHubRepoTokenResolver;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
@@ -25,7 +25,7 @@ public class ProjectDependencyAnalysisRunService {
     private final ProjectRepository projectRepository;
     private final ProjectRepoAttachmentRepository projectAttachmentRepository;
     private final GatewayAnalyzeAsyncClient gatewayAnalyzeAsyncClient;
-    private final GitHubRepoAccessTokenProvider tokenProvider;
+    private final GitHubRepoTokenResolver tokenResolver;
 
     @Transactional
     public ProjectDependencyAnalysisRun create(UUID projectId) {
@@ -40,7 +40,7 @@ public class ProjectDependencyAnalysisRunService {
         List<GatewayAnalyzeAsyncClient.AsyncRepo> repos = projectAttachmentRepository.findReposByProjectId(projectId).stream()
                 .map(repo -> {
                     try {
-                        String token = tokenProvider.resolveAccessToken(repo).accessToken();
+                        String token = tokenResolver.resolveAccessToken(repo);
                         return new GatewayAnalyzeAsyncClient.AsyncRepo(
                                 repo.getId().toString(),
                                 repo.getFullName(),

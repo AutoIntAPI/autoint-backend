@@ -103,7 +103,7 @@ public class NotificationService {
     @Transactional
     public UserPreferencesResponse configureSlack(UUID userId, ConfigureSlackRequest request) {
         UserPreferences prefs = getOrCreatePreferences(userId);
-        prefs.setSlackWebhookUrl(request.getWebhookUrl().trim());
+        prefs.setSlackWebhookUrl(slackService.normalizeAndValidateWebhookUrl(request.getWebhookUrl()));
         prefs.setSlackNotifications(true);
         return toPreferencesResponse(userPreferencesRepository.save(prefs));
     }

@@ -4,7 +4,7 @@ import io.autoint.entity.Repo;
 import io.autoint.enums.RepoProvider;
 import io.autoint.event.ReposAsyncAnalysisRequestedEvent;
 import io.autoint.service.gateway.GatewayAnalyzeAsyncClient;
-import io.autoint.service.pullrequest.workflow.GitHubRepoAccessTokenProvider;
+import io.autoint.service.pullrequest.workflow.GitHubRepoTokenResolver;
 import java.util.List;
 import java.util.Objects;
 import lombok.RequiredArgsConstructor;
@@ -27,7 +27,7 @@ import org.springframework.transaction.event.TransactionalEventListener;
 public class RepoAsyncAnalysisEventListener {
 
     private final GatewayAnalyzeAsyncClient gatewayAnalyzeAsyncClient;
-    private final GitHubRepoAccessTokenProvider tokenProvider;
+    private final GitHubRepoTokenResolver tokenResolver;
     private final ProjectDependencyAnalysisRunService analysisRunService;
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
@@ -37,7 +37,7 @@ public class RepoAsyncAnalysisEventListener {
                 .filter(this::isGitHubAppRepo)
                 .map(repo -> {
                     try {
-                        String token = tokenProvider.resolveAccessToken(repo).accessToken();
+                        String token = tokenResolver.resolveAccessToken(repo);
                         return new GatewayAnalyzeAsyncClient.AsyncRepo(
                                 repo.getId().toString(),
                                 repo.getFullName(),

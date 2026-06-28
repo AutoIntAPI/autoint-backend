@@ -9,7 +9,6 @@ import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 
-import io.autoint.entity.Repo;
 import io.autoint.exception.NotFoundException;
 import io.autoint.exception.UnauthorizedException;
 
@@ -17,26 +16,9 @@ import io.autoint.exception.UnauthorizedException;
 public class GitHubApiClient {
 
         private final RestClient githubRestClient;
-        private final GitHubAppService gitHubAppService;
-
         public GitHubApiClient(
-                        @Qualifier("githubRestClient") RestClient githubRestClient,
-                        GitHubAppService gitHubAppService) {
+                        @Qualifier("githubRestClient") RestClient githubRestClient) {
                 this.githubRestClient = githubRestClient;
-                this.gitHubAppService = gitHubAppService;
-        }
-
-        /**
-         * Resolves the correct access token for a repo — uses GitHub App installation
-         * token when the repo was connected via GitHub App, falls back to stored PAT
-         * otherwise.
-         */
-        public String resolveToken(Repo repo) {
-                if (repo.getGithubInstallation() != null) {
-                        return gitHubAppService.getInstallationToken(
-                                        repo.getGithubInstallation().getInstallationId());
-                }
-                return repo.getAccessToken();
         }
 
         // ── Records ───────────────────────────────────────────────────────────────

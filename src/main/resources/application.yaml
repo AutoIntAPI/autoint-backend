@@ -30,6 +30,10 @@ autoint:
     http:
         connect-timeout: ${AUTOINT_HTTP_CONNECT_TIMEOUT:5s}
         read-timeout: ${AUTOINT_HTTP_READ_TIMEOUT:30s}
+    slack:
+        allowed-hosts:
+            - ${AUTOINT_SLACK_ALLOWED_HOST_1:hooks.slack.com}
+            - ${AUTOINT_SLACK_ALLOWED_HOST_2:hooks.slack-gov.com}
     mail:
         provider: ${AUTOINT_MAIL_PROVIDER:resend}
         from-email: ${AUTOINT_MAIL_FROM_EMAIL}

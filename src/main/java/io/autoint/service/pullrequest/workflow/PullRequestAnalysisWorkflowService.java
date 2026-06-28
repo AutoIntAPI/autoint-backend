@@ -30,7 +30,7 @@ public class PullRequestAnalysisWorkflowService {
 	private final GatewayDiffAnalysisClient gatewayClient;
 	private final WorkflowCapabilityService capabilityService;
 	private final ProjectRepoAttachmentRepository attachmentRepository;
-	private final GitHubRepoAccessTokenProvider tokenProvider;
+	private final GitHubRepoTokenResolver tokenResolver;
 	private final GitHubApiClient gitHubApiClient;
 	private final ApplicationEventPublisher eventPublisher;
 
@@ -43,7 +43,7 @@ public class PullRequestAnalysisWorkflowService {
 			run = persistenceService.requireDetailed(run.getId());
 			Project project = run.getProject();
 			Repo repo = run.getPullRequest().getRepo();
-			String token = tokenProvider.resolveAccessToken(repo).accessToken();
+			String token = tokenResolver.resolveAccessToken(repo);
 			log.info("Resolved access token for PR analysis workflow. runId={}, repoFullName={}",
 					run.getId(), repo.getFullName());
 			GitHubApiClient.PullRequestInfo info = gitHubApiClient.fetchPullRequestMetadata(
@@ -54,7 +54,7 @@ public class PullRequestAnalysisWorkflowService {
                     .filter(related -> related.getStatus() == RepoStatus.CONNECTED
                             || related.getStatus() == RepoStatus.SCANNING)
                     .map(related -> {
-                        String relatedToken = tokenProvider.resolveAccessToken(related).accessToken();
+                        String relatedToken = tokenResolver.resolveAccessToken(related);
                         return new GatewayDiffAnalysisClient.RelatedRepository(
                                 related.getId().toString(),
                                 related.getFullName(),

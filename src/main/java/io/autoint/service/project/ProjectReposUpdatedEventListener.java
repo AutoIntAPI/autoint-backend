@@ -1,6 +1,5 @@
 package io.autoint.service.project;
 
-import org.springframework.context.event.EventListener;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.event.TransactionPhase;
@@ -17,9 +16,8 @@ import lombok.extern.slf4j.Slf4j;
 public class ProjectReposUpdatedEventListener {
     private final ProjectDependencyAnalysisRunService projectDependencyAnalysisRunService;
 
-    @EventListener
     @Async
-    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     public void handleProjectReposUpdatedEvent(ProjectReposUpdatedEvent event) {
         log.info("Project repos updated event received. projectId={}, userId={}",
                 event.projectId(), event.userId());

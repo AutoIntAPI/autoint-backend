@@ -3,8 +3,9 @@ package io.autoint.service.repo;
 import java.util.List;
 import java.util.Map;
 
-import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.event.TransactionPhase;
+import org.springframework.transaction.event.TransactionalEventListener;
 
 import io.autoint.entity.PullRequest;
 import io.autoint.entity.Repo;
@@ -16,6 +17,7 @@ import io.autoint.event.RepoInstalledEvent;
 import io.autoint.repository.pullrequest.PullRequestRepository;
 import io.autoint.repository.repo.RepoRepository;
 import io.autoint.service.integration.GitHubApiClient;
+import io.autoint.service.pullrequest.workflow.GitHubRepoTokenResolver;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
@@ -27,8 +29,9 @@ public class RepoConnectionEventListener {
     private final RepoRepository repoRepository;
     private final PullRequestRepository pullRequestRepository;
     private final GitHubApiClient gitHubApiClient;
+    private final GitHubRepoTokenResolver tokenResolver;
 
-    @EventListener
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     public void onRepoInstalled(RepoInstalledEvent event) {
         Repo repo = repoRepository.findById(event.getRepoId()).orElse(null);
         if (repo == null) {
@@ -49,7 +52,7 @@ public class RepoConnectionEventListener {
     private void installGitHubWebhook(Repo repo) {
         log.info("Reconciling GitHub webhook for repo: {}", repo.getFullName());
         try {
-            String accessToken = gitHubApiClient.resolveToken(repo);
+            String accessToken = tokenResolver.resolveAccessToken(repo);
             GitHubApiClient.RepoWebhook existingWebhook = gitHubApiClient.findWebhookByUrl(
                     repo.getFullName(),
                     accessToken,
@@ -89,7 +92,7 @@ public class RepoConnectionEventListener {
         try {
             List<Map<String, Object>> prs = gitHubApiClient.listPullRequests(
                     repo.getFullName(),
-                    gitHubApiClient.resolveToken(repo));
+                    tokenResolver.resolveAccessToken(repo));
 
             log.info("Found {} pull request(s) for repo {}", prs == null ? 0 : prs.size(), repo.getFullName());
 

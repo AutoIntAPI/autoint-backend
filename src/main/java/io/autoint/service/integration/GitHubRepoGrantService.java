@@ -9,6 +9,7 @@ import org.springframework.stereotype.Service;
 
 import io.autoint.entity.Repo;
 import io.autoint.enums.RepoProvider;
+import io.autoint.service.pullrequest.workflow.GitHubRepoTokenResolver;
 import lombok.RequiredArgsConstructor;
 
 @Service
@@ -16,12 +17,13 @@ import lombok.RequiredArgsConstructor;
 public class GitHubRepoGrantService {
 
     private final GitHubApiClient gitHubApiClient;
+    private final GitHubRepoTokenResolver tokenResolver;
 
     public boolean isGrantedByGitHubApp(Repo repo) {
         if (repo.getProvider() != RepoProvider.GITHUB || repo.getGithubInstallation() == null) {
             return false;
         }
-        String token = gitHubApiClient.resolveToken(repo);
+        String token = tokenResolver.resolveAccessToken(repo);
         Set<String> grantedFullNames = listGrantedFullNames(token);
         return grantedFullNames.contains(normalize(repo.getFullName()));
     }

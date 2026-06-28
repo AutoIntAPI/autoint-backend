@@ -6,9 +6,10 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
-import org.springframework.context.event.EventListener;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.event.TransactionPhase;
+import org.springframework.transaction.event.TransactionalEventListener;
 
 import io.autoint.entity.PRComment;
 import io.autoint.entity.PullRequest;
@@ -64,7 +65,7 @@ public class NotificationEventListener {
     // ── PR approved ───────────────────────────────────────────────────────────
 
     @Async
-    @EventListener
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     public void onPRApproved(PRApprovedEvent event) {
         PullRequest pr = findPR(event.getPrId());
         if (pr == null)
@@ -84,7 +85,7 @@ public class NotificationEventListener {
     // ── PR blocked ────────────────────────────────────────────────────────────
 
     @Async
-    @EventListener
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     public void onPRBlocked(PRBlockedEvent event) {
         PullRequest pr = findPR(event.getPrId());
         if (pr == null)
@@ -106,7 +107,7 @@ public class NotificationEventListener {
     // ── PR analysis queued ────────────────────────────────────────────────────
 
     @Async
-    @EventListener
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     public void onPRAnalysisQueued(PRAnalysisQueuedEvent event) {
         PullRequest pr = findPR(event.getPrId());
         if (pr == null)
@@ -127,7 +128,7 @@ public class NotificationEventListener {
     // ── PR comment with mentions ──────────────────────────────────────────────
 
     @Async
-    @EventListener
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     public void onPRCommentAdded(PRCommentAddedEvent event) {
         List<UUID> mentions = event.getMentions();
         if (mentions == null || mentions.isEmpty())

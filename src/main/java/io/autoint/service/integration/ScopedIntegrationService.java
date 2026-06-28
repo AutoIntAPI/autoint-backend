@@ -57,7 +57,8 @@ public class ScopedIntegrationService {
         authorize(scopeType, scopeId, callerId);
         ScopedIntegrationConfig config = getOrCreate(scopeType, scopeId, IntegrationType.SLACK);
         config.setEnabled(Boolean.TRUE.equals(request.enabled()));
-        config.setEncryptedSecret(integrationSecretCipher.encrypt(request.webhookUrl().trim()));
+        String webhookUrl = slackService.normalizeAndValidateWebhookUrl(request.webhookUrl());
+        config.setEncryptedSecret(integrationSecretCipher.encrypt(webhookUrl));
         config.getRecipients().clear();
         return toResponse(scopedIntegrationConfigRepository.save(config));
     }

@@ -3,6 +3,7 @@ package io.autoint.service.project;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
 
@@ -23,6 +24,7 @@ import io.autoint.enums.AvailableRepoSource;
 import io.autoint.enums.ProjectRole;
 import io.autoint.enums.RepoAttachFailureReason;
 import io.autoint.enums.RepoAttachStatus;
+import io.autoint.enums.RepoProvider;
 import io.autoint.event.ProjectReposUpdatedEvent;
 import io.autoint.exception.BadRequestException;
 import io.autoint.repository.project.ProjectRepoAttachmentRepository;
@@ -51,16 +53,18 @@ public class ProjectRepoAttachmentService {
 
         log.info("Listing available repos for projectId={}, callerId={}, params={}", projectId, callerId, params);
 
-        
-        List<AvailableRepoResponse> all = repoRepository.findAll()
+        RepoProvider provider = params != null ? params.getProvider() : null;
+        String query = trimToNull(params != null ? params.getQuery() : null);
+
+        List<AvailableRepoResponse> all = loadRepos(provider)
                 .stream()
                 .filter(repo -> availabilityPolicy.isRepoAvailableForProject(repo, projectId, callerId))
+                .filter(repo -> matchesQuery(repo, query))
                 .map(repo -> toAvailableRepoResponse(repo, callerId))
                 .toList();
 
         log.info("Found {} available repos for projectId={}, callerId={}", all.size(), projectId, callerId);
         return AvailableRepoPageResponse.builder()
-                .items(all)
                 .total(all.size())
                 .build();
     }
@@ -169,6 +173,29 @@ public class ProjectRepoAttachmentService {
                 .status(status)
                 .reason(reason)
                 .build();
+    }
+
+    private List<Repo> loadRepos(RepoProvider provider) {
+        if (provider == null) {
+            return repoRepository.findAll();
+        }
+        return repoRepository.findByProviderOrderByCreatedAtDesc(provider);
+    }
+
+    private boolean matchesQuery(Repo repo, String query) {
+        if (query == null) {
+            return true;
+        }
+        String haystack = (repo.getName() + " " + repo.getFullName()).toLowerCase(Locale.ROOT);
+        return haystack.contains(query.toLowerCase(Locale.ROOT));
+    }
+
+    private String trimToNull(String value) {
+        if (value == null) {
+            return null;
+        }
+        String trimmed = value.trim();
+        return trimmed.isEmpty() ? null : trimmed;
     }
 
     public void validateRepoNotAlreadyConnected(UUID projectId, String repoFullName) {
