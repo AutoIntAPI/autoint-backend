@@ -20,7 +20,6 @@ import io.autoint.dto.pullrequest.AnalyzePRRequest;
 import io.autoint.dto.pullrequest.AnalyzeQueuedResponse;
 import io.autoint.dto.pullrequest.ApprovePRRequest;
 import io.autoint.dto.pullrequest.BlockPRRequest;
-import io.autoint.dto.pullrequest.FixQueuedResponse;
 import io.autoint.dto.pullrequest.PRApprovalResponse;
 import io.autoint.dto.pullrequest.PRCommentResponse;
 import io.autoint.dto.pullrequest.PRListParams;

@@ -8,8 +8,8 @@ import org.springframework.web.client.RestClient;
 public class GitHubClientConfig {
 
     @Bean("githubRestClient")
-    public RestClient githubRestClient() {
-        return RestClient.builder()
+    public RestClient githubRestClient(OutboundHttpClientFactory httpClientFactory) {
+        return httpClientFactory.restClientBuilder()
                 .baseUrl("https://api.github.com")
                 .defaultHeader("Accept", "application/vnd.github+json")
                 .defaultHeader("X-GitHub-Api-Version", "2022-11-28")

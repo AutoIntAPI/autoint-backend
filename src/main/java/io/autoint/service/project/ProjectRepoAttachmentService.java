@@ -3,7 +3,6 @@ package io.autoint.service.project;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
 
@@ -29,7 +28,6 @@ import io.autoint.exception.BadRequestException;
 import io.autoint.repository.project.ProjectRepoAttachmentRepository;
 import io.autoint.repository.repo.RepoRepository;
 import io.autoint.security.context.AuthorizationService;
-import io.autoint.service.integration.GitHubRepoGrantService;
 import io.autoint.service.repo.RepoAvailabilityPolicy;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -39,15 +37,11 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 public class ProjectRepoAttachmentService {
 
-    private static final int DEFAULT_PAGE_SIZE = 20;
-    private static final int MAX_PAGE_SIZE = 100;
-
     private final AuthorizationService authorizationService;
     private final ProjectService projectService;
     private final RepoRepository repoRepository;
     private final ProjectRepoAttachmentRepository attachmentRepository;
     private final RepoAvailabilityPolicy availabilityPolicy;
-    private final GitHubRepoGrantService gitHubRepoGrantService;
     private final ApplicationEventPublisher eventPublisher;
 
     @Transactional(readOnly = true)
@@ -175,33 +169,6 @@ public class ProjectRepoAttachmentService {
                 .status(status)
                 .reason(reason)
                 .build();
-    }
-
-    private boolean matchesQuery(Repo repo, String query) {
-        if (query == null) {
-            return true;
-        }
-        String haystack = (repo.getName() + " " + repo.getFullName()).toLowerCase(Locale.ROOT);
-        return haystack.contains(query.toLowerCase(Locale.ROOT));
-    }
-
-    private int normalizePage(Integer page) {
-        return page == null || page < 0 ? 0 : page;
-    }
-
-    private int normalizeSize(Integer size) {
-        if (size == null || size <= 0) {
-            return DEFAULT_PAGE_SIZE;
-        }
-        return Math.min(size, MAX_PAGE_SIZE);
-    }
-
-    private String trimToNull(String value) {
-        if (value == null) {
-            return null;
-        }
-        String trimmed = value.trim();
-        return trimmed.isEmpty() ? null : trimmed;
     }
 
     public void validateRepoNotAlreadyConnected(UUID projectId, String repoFullName) {

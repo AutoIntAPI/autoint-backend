@@ -2,11 +2,14 @@ package io.autoint.service.email;
 
 import java.util.List;
 
+import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientResponseException;
 
 import io.autoint.config.MailProperties;
+import io.autoint.config.OutboundHttpClientFactory;
 import lombok.extern.slf4j.Slf4j;
 
 @Service
@@ -16,9 +19,9 @@ public class ResendEmailClient {
     private final MailProperties mailProperties;
     private final RestClient restClient;
 
-    public ResendEmailClient(MailProperties mailProperties) {
+    public ResendEmailClient(MailProperties mailProperties, OutboundHttpClientFactory httpClientFactory) {
         this.mailProperties = mailProperties;
-        this.restClient = RestClient.builder()
+        this.restClient = httpClientFactory.restClientBuilder()
                 .baseUrl(mailProperties.getResendBaseUrl())
                 .build();
     }
@@ -41,8 +44,11 @@ public class ResendEmailClient {
             if (response != null && response.id() != null && !response.id().isBlank()) {
                 log.debug("Resend accepted email for {} with id {}", email.to(), response.id());
             }
+        } catch (RestClientResponseException ex) {
+            HttpStatusCode statusCode = ex.getStatusCode();
+            log.warn("Resend email send failed for {} with status {}", email.to(), statusCode.value());
         } catch (Exception ex) {
-            log.warn("Resend email send failed for {}: {}", email.to(), ex.getMessage());
+            log.warn("Resend email send failed for {}. exceptionType={}", email.to(), ex.getClass().getSimpleName());
         }
     }
 

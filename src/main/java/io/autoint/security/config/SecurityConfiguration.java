@@ -26,25 +26,20 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 import io.autoint.api.ApiRequestContext;
 import io.autoint.api.ApiSecurityErrorHandler;
+import io.autoint.config.CorsProperties;
 import io.autoint.security.jwt.JwtAuthenticationFilter;
+import lombok.RequiredArgsConstructor;
 
 @Configuration
 @EnableWebSecurity
 @EnableMethodSecurity
+@RequiredArgsConstructor
 public class SecurityConfiguration {
 
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
     private final UserDetailsService userDetailsService;
     private final ApiSecurityErrorHandler apiSecurityErrorHandler;
-
-    SecurityConfiguration(
-            JwtAuthenticationFilter jwtAuthenticationFilter,
-            UserDetailsService userDetailsService,
-            ApiSecurityErrorHandler apiSecurityErrorHandler) {
-        this.jwtAuthenticationFilter = jwtAuthenticationFilter;
-        this.userDetailsService = userDetailsService;
-        this.apiSecurityErrorHandler = apiSecurityErrorHandler;
-    }
+    private final CorsProperties corsProperties;
 
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
@@ -95,11 +90,7 @@ public class SecurityConfiguration {
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration configuration = new CorsConfiguration();
-        configuration.setAllowedOrigins(List.of(
-                "http://localhost:5173",
-                "http://127.0.0.1:5173",
-                "https://autoint.dev",
-                "https://www.autoint.dev"));
+        configuration.setAllowedOrigins(corsProperties.getAllowedOrigins());
         configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         configuration.setAllowedHeaders(List.of("Authorization", "Content-Type", "Accept", "Origin", ApiRequestContext.REQUEST_ID_HEADER));
         configuration.setExposedHeaders(List.of("Authorization", "Location", ApiRequestContext.REQUEST_ID_HEADER));

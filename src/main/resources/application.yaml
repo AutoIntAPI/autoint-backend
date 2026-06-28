@@ -21,6 +21,15 @@ spring:
             enabled: ALWAYS
 
 autoint:
+    cors:
+        allowed-origins:
+            - ${AUTOINT_CORS_ALLOWED_ORIGIN_1:http://localhost:5173}
+            - ${AUTOINT_CORS_ALLOWED_ORIGIN_2:http://127.0.0.1:5173}
+            - ${AUTOINT_CORS_ALLOWED_ORIGIN_3:https://autoint.dev}
+            - ${AUTOINT_CORS_ALLOWED_ORIGIN_4:https://www.autoint.dev}
+    http:
+        connect-timeout: ${AUTOINT_HTTP_CONNECT_TIMEOUT:5s}
+        read-timeout: ${AUTOINT_HTTP_READ_TIMEOUT:30s}
     mail:
         provider: ${AUTOINT_MAIL_PROVIDER:resend}
         from-email: ${AUTOINT_MAIL_FROM_EMAIL}
