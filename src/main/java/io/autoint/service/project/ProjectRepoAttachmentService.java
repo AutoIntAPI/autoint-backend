@@ -65,6 +65,7 @@ public class ProjectRepoAttachmentService {
 
         log.info("Found {} available repos for projectId={}, callerId={}", all.size(), projectId, callerId);
         return AvailableRepoPageResponse.builder()
+                .items(all)
                 .total(all.size())
                 .build();
     }
@@ -204,4 +205,5 @@ public class ProjectRepoAttachmentService {
                     "A repository with this full name is already connected in this project: " + repoFullName);
         }
     }
+    
 }
