@@ -2,6 +2,7 @@ package io.autoint.service.repo;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.UUID;
 
@@ -123,14 +124,15 @@ public class GitHubAppRepoService {
 			Project project,
 			GitHubInstallation installation,
 			UUID callerId) {
+		String normalizedFullName = normalizeFullName(grantedRepo.fullName());
 
 		// check if repo already exists in our system based on provider and full name
-		Repo repo = repoRepository.findByProviderAndFullName(RepoProvider.GITHUB, grantedRepo.fullName())
+		Repo repo = repoRepository.findByProviderAndFullName(RepoProvider.GITHUB, normalizedFullName)
 				.orElse(null);
 
 		if (repo == null) {
 			// create new repo and DO NOT attach to project
-			Repo created = createRepo(grantedRepo, installation, callerId);
+			Repo created = createRepo(grantedRepo, normalizedFullName, installation, callerId);
 			// Publish RepoInstalledEvent with null project context to install webhook and sync PRs
 			eventPublisher.publishEvent(new RepoInstalledEvent(
 					created.getId(),
@@ -167,6 +169,7 @@ public class GitHubAppRepoService {
 
 	private Repo createRepo(
 			GitHubApiClient.RepoInfo grantedRepo,
+			String normalizedFullName,
 			GitHubInstallation installation,
 			UUID callerId) {
 		String defaultBranch = grantedRepo.defaultBranch() == null || grantedRepo.defaultBranch().isBlank()
@@ -175,7 +178,7 @@ public class GitHubAppRepoService {
 
 		return repoRepository.save(Repo.builder()
 				.name(grantedRepo.name())
-				.fullName(grantedRepo.fullName())
+				.fullName(normalizedFullName)
 				.repositoryUrl(grantedRepo.htmlUrl())
 				.provider(RepoProvider.GITHUB)
 				.githubInstallation(installation)
@@ -186,6 +189,10 @@ public class GitHubAppRepoService {
 				.defaultBranch(defaultBranch)
 				.connectedBy(callerId)
 				.build());
+	}
+
+	private String normalizeFullName(String fullName) {
+		return fullName == null ? null : fullName.trim().toLowerCase(Locale.ROOT);
 	}
 
 	private GitHubAppRepoResultResponse toResult(ProcessedRepo processed) {

@@ -241,6 +241,6 @@ public class WebhookService {
     }
 
     private String normalizeRepoFullName(String value) {
-        return value == null ? null : value.toLowerCase(Locale.ROOT);
+        return value == null ? null : value.trim().toLowerCase(Locale.ROOT);
     }
 }
