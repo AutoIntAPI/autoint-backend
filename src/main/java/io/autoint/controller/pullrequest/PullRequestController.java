@@ -92,7 +92,7 @@ public class PullRequestController {
             @PathVariable UUID prId) {
         UUID userId = authenticatedUserContextService.getCurrentUserId();
         authorizationService.requirePRAccess(prId, userId);
-        return ResponseEntity.ok(pullRequestService.getPullRequest(prId, userId));
+        return ResponseEntity.ok(pullRequestService.getPullRequest(projectId, prId, userId));
     }
 
     @PostMapping("/{prId}/analyze")

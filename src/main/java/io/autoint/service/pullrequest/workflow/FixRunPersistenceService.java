@@ -34,7 +34,6 @@ public class FixRunPersistenceService {
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public PullRequestFixRun apply(UUID id, io.autoint.service.gateway.GatewayFixGenerationClient.FixRunResponse response) {
         PullRequestFixRun run = require(id);
-        run.setGatewayRunId(response.runId());
         run.setStatus(switch (response.status() == null ? "" : response.status().toLowerCase()) {
             case "awaiting_input", "paused", "interrupted" -> FixRunStatus.AWAITING_INPUT;
             case "completed", "accepted", "success" -> FixRunStatus.COMPLETED;
@@ -67,7 +66,7 @@ public class FixRunPersistenceService {
     }
 
     public FixRunResponse toResponse(PullRequestFixRun run) {
-        return FixRunResponse.builder().id(run.getId()).gatewayRunId(run.getGatewayRunId())
+        return FixRunResponse.builder().id(run.getId())
                 .downstreamServiceId(run.getDownstreamServiceId()).status(run.getStatus().name())
                 .interruptPayload(run.getInterruptPayload()).generatedPatch(run.getGeneratedPatch())
                 .formattedPatch(run.getFormattedPatch()).patchExplanation(run.getPatchExplanation())

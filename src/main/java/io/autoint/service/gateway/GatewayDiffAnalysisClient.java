@@ -23,8 +23,9 @@ public class GatewayDiffAnalysisClient {
 
     public DiffAnalyzeResponse submit(DiffAnalyzeRequest request) {
         try {
-            log.info("Submitting diff analysis to gateway. analysisRunId={}, repo={}, prNumber={}, diffUrl={}, relatedRepoCount={}",
-                    request.analysisRunId(),
+            log.info("Submitting diff analysis to gateway. projectId={}, analysisId={}, repo={}, prNumber={}, diffUrl={}, relatedRepoCount={}",
+                    request.projectId(),
+                    request.analysisId(),
                     request.prMetadata() == null ? null : request.prMetadata().repoName(),
                     request.prMetadata() == null ? null : request.prMetadata().prNumber(),
                     request.diffUrl(),
@@ -45,13 +46,13 @@ public class GatewayDiffAnalysisClient {
         }
     }
 
-    public List<ApiChangeRecord> getApiChangesByPr(String gatewayPrId) {
-        if (gatewayPrId == null || gatewayPrId.isBlank()) {
+    public List<ApiChangeRecord> getApiChangesByAnalysis(UUID analysisId) {
+        if (analysisId == null) {
             return List.of();
         }
         try {
             List<ApiChangeRecord> result = client.get()
-                    .uri("/api/v1/diff-engine/prs/{prId}/changes", gatewayPrId)
+                    .uri("/api/v1/diff-engine/analyses/{analysisId}/changes", analysisId)
                     .retrieve()
                     .body(new ParameterizedTypeReference<>() {});
             return result == null ? List.of() : result;
@@ -76,15 +77,16 @@ public class GatewayDiffAnalysisClient {
             @JsonProperty("github_token") String githubToken,
             @JsonProperty("pr_metadata") PullRequestMetadata prMetadata,
             @JsonProperty("related_repositories") List<RelatedRepository> relatedRepositories,
-            @JsonProperty("analysis_run_id") UUID analysisRunId,
+            @JsonProperty("project_id") UUID projectId,
+            @JsonProperty("analysis_id") UUID analysisId,
             @JsonProperty("analysis_instructions") String analysisInstructions,
             @JsonProperty("preferred_review_style") String preferredReviewStyle,
             @JsonProperty("include_security_review") boolean includeSecurityReview) {}
 
     public record DiffAnalyzeResponse(String status, String message, @JsonProperty("task_id") String taskId,
-            @JsonProperty("analysis_run_id") String analysisRunId) {}
+            @JsonProperty("analysis_id") String analysisId) {}
 
-    public record AnalysisTaskResponse(String status, @JsonProperty("analysis_run_id") String analysisRunId,
+    public record AnalysisTaskResponse(String status, @JsonProperty("analysis_id") String analysisId,
             JsonNode report, JsonNode error) {}
 
     public record ApiChangeRecord(

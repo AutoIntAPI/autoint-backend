@@ -8,7 +8,6 @@ import lombok.Getter;
 @Getter @Builder
 public class FixRunResponse {
     private UUID id;
-    private String gatewayRunId;
     private String downstreamServiceId;
     private String status;
     private String interruptPayload;

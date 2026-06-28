@@ -51,7 +51,6 @@ public class AnalysisResultService {
         run.setSummary(nullableText(report, "summary"));
         if (report != null && report.path("confidence").isNumber()) run.setConfidence(report.path("confidence").asDouble());
         run.setSuggestedActions(strings(report == null ? null : report.path("suggested_actions")));
-        run.setGatewayPrId(nullableText(report, "gateway_pr_id"));
         JsonNode changes = report == null ? null : report.path("endpoint_changes");
         Set<String> affectedServices = new LinkedHashSet<>();
         Severity blastRadius = null;

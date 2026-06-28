@@ -27,25 +27,28 @@ public class GatewayFixGenerationClient {
         }
     }
 
-    public FixRunResponse get(String runId) {
+    public FixRunResponse get(String fixId) {
         try {
-            return client.get().uri("/api/v1/fix-generation/fixes/{runId}", runId)
+            return client.get().uri("/api/v1/fix-generation/fixes/{fixId}", fixId)
                     .retrieve().body(FixRunResponse.class);
         } catch (RestClientException ex) {
             throw GatewayClientSupport.translate("Fix run lookup", ex);
         }
     }
 
-    public FixRunResponse resume(String runId, FixResumeRequest request) {
+    public FixRunResponse resume(String fixId, FixResumeRequest request) {
         try {
-            return client.post().uri("/api/v1/fix-generation/fixes/{runId}/resume", runId).body(request)
+            return client.post().uri("/api/v1/fix-generation/fixes/{fixId}/resume", fixId).body(request)
                     .retrieve().body(FixRunResponse.class);
         } catch (RestClientException ex) {
             throw GatewayClientSupport.translate("Fix workflow resume", ex);
         }
     }
 
-    public record FixRunRequest(@JsonProperty("pr_id") String prId,
+    public record FixRunRequest(@JsonProperty("project_id") String projectId,
+            @JsonProperty("analysis_id") String analysisId,
+            @JsonProperty("fix_id") String fixId,
+            @JsonProperty("pr_id") String prId,
             @JsonProperty("downstream_service_id") String downstreamServiceId,
             @JsonProperty("api_changes") Map<String, Object> apiChanges,
             List<String> dependencies, @JsonProperty("affected_files") List<String> affectedFiles,
@@ -58,11 +61,10 @@ public class GatewayFixGenerationClient {
             @JsonProperty("score_confidence") boolean scoreConfidence,
             @JsonProperty("interactive_review_enabled") boolean interactiveReviewEnabled,
             @JsonProperty("semantic_review_enabled") boolean semanticReviewEnabled,
-            @JsonProperty("semantic_min_confidence_score") double semanticMinConfidenceScore,
-            @JsonProperty("run_id") String runId) {}
+            @JsonProperty("semantic_min_confidence_score") double semanticMinConfidenceScore) {}
 
     public record FixResumeRequest(String decision, String notes,
             @JsonProperty("github_access_token") String githubAccessToken) {}
-    public record FixRunResponse(@JsonProperty("run_id") String runId, String status,
+    public record FixRunResponse(@JsonProperty("fix_id") String fixId, String status,
             JsonNode interrupt, JsonNode state) {}
 }

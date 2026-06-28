@@ -74,16 +74,16 @@ public class PullRequestAnalysisWorkflowService {
                             repo.getFullName(), repo.getRepositoryUrl(),
                             info.baseBranch(), info.headBranch(), info.headSha(),
                             info.statusesUrl()),
-                    relatedRepositories, run.getId(), project.getAnalysisInstructions(),
+                    relatedRepositories, projectId, run.getId(), project.getAnalysisInstructions(),
                     project.getPreferredReviewStyle(),
                     project.isIncludeSecurityReview());
 			GatewayDiffAnalysisClient.DiffAnalyzeResponse response = gatewayClient.submit(request);
-			if (response == null || response.analysisRunId() == null || response.analysisRunId().isBlank()) {
-				throw new IllegalStateException("Gateway analysis response did not include an analysis run id.");
+			if (response == null || response.analysisId() == null || response.analysisId().isBlank()) {
+				throw new IllegalStateException("Gateway analysis response did not include an analysis id.");
 			}
-			persistenceService.markDispatched(run.getId(), response.analysisRunId());
-			log.info("PR analysis dispatched to gateway. runId={}, prId={}, taskId={}",
-					run.getId(), pr.getId(), response.analysisRunId());
+			persistenceService.markDispatched(run.getId(), response.analysisId());
+			log.info("PR analysis dispatched to gateway. runId={}, prId={}, analysisId={}",
+					run.getId(), pr.getId(), response.analysisId());
 			eventPublisher.publishEvent(
 					new PRAnalysisQueuedEvent(pr.getId(), repo.getId(), run.getId(), false));
 			return persistenceService.toResponse(persistenceService.require(run.getId()));

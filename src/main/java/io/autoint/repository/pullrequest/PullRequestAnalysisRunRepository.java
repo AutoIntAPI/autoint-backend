@@ -15,7 +15,13 @@ public interface PullRequestAnalysisRunRepository extends JpaRepository<PullRequ
     Optional<PullRequestAnalysisRun> findByIdAndPullRequestId(UUID id, UUID pullRequestId);
     Optional<PullRequestAnalysisRun> findFirstByPullRequestIdAndCurrentTrueOrderByCreatedAtDesc(UUID pullRequestId);
     boolean existsByPullRequestIdAndStatusIn(UUID pullRequestId, List<AnalysisStatus> statuses);
-    long countByPullRequest_RepoIdAndStatusAndGatewayPrIdIsNotNull(UUID repoId, AnalysisStatus status);
+    List<PullRequestAnalysisRun> findByProjectIdAndPullRequestIdOrderByCreatedAtDesc(UUID projectId, UUID pullRequestId);
+    Optional<PullRequestAnalysisRun> findByIdAndProjectIdAndPullRequestId(UUID id, UUID projectId, UUID pullRequestId);
+    Optional<PullRequestAnalysisRun> findFirstByProjectIdAndPullRequestIdAndCurrentTrueOrderByCreatedAtDesc(
+            UUID projectId, UUID pullRequestId);
+    boolean existsByProjectIdAndPullRequestIdAndStatusIn(
+            UUID projectId, UUID pullRequestId, List<AnalysisStatus> statuses);
+    long countByPullRequest_RepoIdAndStatus(UUID repoId, AnalysisStatus status);
     List<PullRequestAnalysisRun> findByStatusAndNextPollAtLessThanEqual(AnalysisStatus status, Instant now);
 
     @EntityGraph(attributePaths = {"pullRequest", "pullRequest.repo", "project", "requestedBy"})

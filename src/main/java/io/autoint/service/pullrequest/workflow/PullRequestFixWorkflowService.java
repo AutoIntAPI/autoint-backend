@@ -39,11 +39,11 @@ public class PullRequestFixWorkflowService {
         requireActiveProject(projectId);
         PullRequest pr = requireProjectPullRequest(projectId, prId);
         PullRequestAnalysisRun analysis = analysisRunRepository
-                .findFirstByPullRequestIdAndCurrentTrueOrderByCreatedAtDesc(prId)
+                .findFirstByProjectIdAndPullRequestIdAndCurrentTrueOrderByCreatedAtDesc(projectId, prId)
                 .filter(run -> run.getStatus() == AnalysisStatus.COMPLETED)
                 .orElseThrow(() -> new ConflictException("A completed analysis is required before loading fix targets."));
         List<GatewayDiffAnalysisClient.ApiChangeRecord> apiChanges =
-                gatewayDiffClient.getApiChangesByPr(analysis.getGatewayPrId());
+                gatewayDiffClient.getApiChangesByAnalysis(analysis.getId());
         if (apiChanges.isEmpty()) return List.of();
         List<Repo> attachedRepos = attachmentRepository.findReposByProjectId(projectId);
         List<GatewayDependencyMapperClient.ServiceSummary> services = dependencyClient.listServices();
@@ -66,7 +66,7 @@ public class PullRequestFixWorkflowService {
         requireActiveProject(projectId);
         PullRequest pr = requirePullRequest(prId);
         PullRequestAnalysisRun analysis = analysisRunRepository
-                .findFirstByPullRequestIdAndCurrentTrueOrderByCreatedAtDesc(prId)
+                .findFirstByProjectIdAndPullRequestIdAndCurrentTrueOrderByCreatedAtDesc(projectId, prId)
                 .filter(run -> run.getStatus() == AnalysisStatus.COMPLETED)
                 .orElseThrow(() -> new ConflictException("A completed analysis is required before generating a fix."));
         FixTargetResponse target = targets(projectId, prId).stream()
@@ -90,17 +90,18 @@ public class PullRequestFixWorkflowService {
         try {
             String token = tokenResolver.resolveAccessToken(repo);
             List<GatewayDiffAnalysisClient.ApiChangeRecord> changes =
-                    gatewayDiffClient.getApiChangesByPr(analysis.getGatewayPrId());
+                    gatewayDiffClient.getApiChangesByAnalysis(analysis.getId());
             Map<String, Object> apiChanges = Map.of("changes", changes.stream().map(change -> Map.of(
                     "type", change.changeDegree() != null ? change.changeDegree().toUpperCase(Locale.ROOT) : "MINOR",
                     "endpoint", change.endpointUrl(),
                     "description", Objects.toString(change.description(), ""))).toList());
             var gatewayRequest = new GatewayFixGenerationClient.FixRunRequest(
+                    projectId.toString(), analysis.getId().toString(), run.getId().toString(),
                     pr.getRepo().getFullName() + "#" + pr.getPrNumber(), request.downstreamServiceId(), apiChanges,
                     List.of(), target.affectedFiles(), repo.getRepositoryUrl(), token, repo.getDefaultBranch(),
                     project.getMaxFixRetries(), project.getMinFixConfidenceScore(), project.isAllowFallbackConfidence(),
                     project.getMaxFixAiCalls(), project.isScoreFixConfidence(), true,
-                    project.isSemanticFixReviewEnabled(), project.getSemanticFixMinConfidence(), run.getId().toString());
+                    project.isSemanticFixReviewEnabled(), project.getSemanticFixMinConfidence());
             run.setStatus(FixRunStatus.RUNNING); run.setStartedAt(Instant.now()); persistenceService.save(run);
             return persistenceService.toResponse(persistenceService.apply(run.getId(), fixClient.start(gatewayRequest)));
         } catch (RuntimeException ex) {
@@ -121,7 +122,7 @@ public class PullRequestFixWorkflowService {
             String token = tokenResolver.resolveAccessToken(run.getTargetRepo());
             run.setReviewedAt(Instant.now());
             return persistenceService.toResponse(persistenceService.apply(runId,
-                    fixClient.resume(run.getGatewayRunId(),
+                    fixClient.resume(run.getId().toString(),
                             new GatewayFixGenerationClient.FixResumeRequest(decision, request.notes(), token))));
         } catch (RuntimeException ex) {
             persistenceService.fail(runId, "RESUME_FAILED", ex.getMessage());

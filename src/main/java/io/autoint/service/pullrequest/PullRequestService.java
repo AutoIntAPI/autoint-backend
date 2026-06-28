@@ -79,10 +79,10 @@ public class PullRequestService {
             prs = pullRequestRepository.findByProjectId(projectId);
         }
 
-        return filterAndMapPullRequests(prs, params);
+        return filterAndMapPullRequests(projectId, prs, params);
     }
 
-    private List<PullRequestSummaryResponse> filterAndMapPullRequests(List<PullRequest> prs, PRListParams params) {
+    private List<PullRequestSummaryResponse> filterAndMapPullRequests(UUID projectId, List<PullRequest> prs, PRListParams params) {
         return prs.stream()
                 .filter(pr -> params == null || params.getStatus() == null || pr.getStatus() == params.getStatus())
                 .filter(pr -> params == null || params.getAnalysisStatus() == null
@@ -90,13 +90,13 @@ public class PullRequestService {
                 .filter(pr -> {
                     if (params == null || params.getHasBreakingChanges() == null)
                         return true;
-                    boolean hasBreaking = !currentBreakingChanges(pr.getId()).isEmpty();
+                    boolean hasBreaking = !currentBreakingChanges(projectId, pr.getId()).isEmpty();
                     return hasBreaking == params.getHasBreakingChanges();
                 })
                 .filter(pr -> {
                     if (params == null || params.getSeverity() == null)
                         return true;
-                    return currentBreakingChanges(pr.getId()).stream()
+                    return currentBreakingChanges(projectId, pr.getId()).stream()
                             .anyMatch(change -> toSeverity(change.changeDegree()) == params.getSeverity());
                 })
                 .filter(pr -> params == null || params.getAuthor() == null || params.getAuthor().isBlank()
@@ -106,14 +106,15 @@ public class PullRequestService {
                 .filter(pr -> params == null || params.getDateTo() == null
                         || !pr.getCreatedAt().isAfter(params.getDateTo()))
                 .sorted(buildComparator(params))
-                .map(this::toSummaryResponse)
+                .map(pr -> toSummaryResponse(projectId, pr))
                 .toList();
     }
 
     @Transactional(readOnly = true)
-    public PullRequestDetailResponse getPullRequest(UUID prId, UUID callerId) {
+    public PullRequestDetailResponse getPullRequest(UUID projectId, UUID prId, UUID callerId) {
+        requireProjectPullRequest(projectId, prId);
         PullRequest pr = findPullRequest(prId);
-        return toDetailResponse(pr);
+        return toDetailResponse(projectId, pr);
     }
 
     @Transactional
@@ -131,14 +132,14 @@ public class PullRequestService {
     @Transactional(readOnly = true)
     public List<AnalysisRunResponse> listAnalysisRuns(UUID projectId, UUID prId) {
         requireProjectPullRequest(projectId, prId);
-        return analysisRunRepository.findByPullRequestIdOrderByCreatedAtDesc(prId).stream()
+        return analysisRunRepository.findByProjectIdAndPullRequestIdOrderByCreatedAtDesc(projectId, prId).stream()
                 .map(analysisRunPersistenceService::toResponse).toList();
     }
 
     @Transactional(readOnly = true)
     public AnalysisRunResponse getAnalysisRun(UUID projectId, UUID prId, UUID runId) {
         requireProjectPullRequest(projectId, prId);
-        return analysisRunRepository.findByIdAndPullRequestId(runId, prId)
+        return analysisRunRepository.findByIdAndProjectIdAndPullRequestId(runId, projectId, prId)
                 .map(analysisRunPersistenceService::toResponse)
                 .orElseThrow(() -> new NotFoundException("Analysis run not found: " + runId));
     }
@@ -282,8 +283,8 @@ public class PullRequestService {
         return desc ? comparator.reversed() : comparator;
     }
 
-    private PullRequestSummaryResponse toSummaryResponse(PullRequest pr) {
-        List<GatewayDiffAnalysisClient.ApiChangeRecord> bcs = currentBreakingChanges(pr.getId());
+    private PullRequestSummaryResponse toSummaryResponse(UUID projectId, PullRequest pr) {
+        List<GatewayDiffAnalysisClient.ApiChangeRecord> bcs = currentBreakingChanges(projectId, pr.getId());
         String highestSeverity = bcs.stream()
                 .map(change -> toSeverity(change.changeDegree()))
                 .max(Comparator.comparingInt(Severity::ordinal))
@@ -293,8 +294,8 @@ public class PullRequestService {
         return pullRequestMapper.toSummary(pr, bcs.size(), highestSeverity);
     }
 
-    private PullRequestDetailResponse toDetailResponse(PullRequest pr) {
-        List<GatewayDiffAnalysisClient.ApiChangeRecord> bcs = currentBreakingChanges(pr.getId());
+    private PullRequestDetailResponse toDetailResponse(UUID projectId, PullRequest pr) {
+        List<GatewayDiffAnalysisClient.ApiChangeRecord> bcs = currentBreakingChanges(projectId, pr.getId());
 
         List<BreakingChangeResponse> bcResponses = bcs.stream()
                 .map(change -> BreakingChangeResponse.builder()
@@ -329,7 +330,16 @@ public class PullRequestService {
     private List<GatewayDiffAnalysisClient.ApiChangeRecord> currentBreakingChanges(UUID prId) {
         return analysisRunRepository.findFirstByPullRequestIdAndCurrentTrueOrderByCreatedAtDesc(prId)
                 .filter(run -> run.getStatus() == AnalysisStatus.COMPLETED)
-                .map(run -> gatewayDiffClient.getApiChangesByPr(run.getGatewayPrId()).stream()
+                .map(run -> gatewayDiffClient.getApiChangesByAnalysis(run.getId()).stream()
+                        .filter(change -> "major".equalsIgnoreCase(change.changeDegree()))
+                        .toList())
+                .orElse(List.of());
+    }
+
+    private List<GatewayDiffAnalysisClient.ApiChangeRecord> currentBreakingChanges(UUID projectId, UUID prId) {
+        return analysisRunRepository.findFirstByProjectIdAndPullRequestIdAndCurrentTrueOrderByCreatedAtDesc(projectId, prId)
+                .filter(run -> run.getStatus() == AnalysisStatus.COMPLETED)
+                .map(run -> gatewayDiffClient.getApiChangesByAnalysis(run.getId()).stream()
                         .filter(change -> "major".equalsIgnoreCase(change.changeDegree()))
                         .toList())
                 .orElse(List.of());

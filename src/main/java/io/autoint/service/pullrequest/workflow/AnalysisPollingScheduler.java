@@ -36,9 +36,9 @@ public class AnalysisPollingScheduler {
             GatewayDiffAnalysisClient.AnalysisTaskResponse response = gatewayClient.getTask(run.getGatewayTaskId());
             if (response != null && ("COMPLETED".equalsIgnoreCase(response.status())
                     || "FAILED".equalsIgnoreCase(response.status()))) {
-                log.info("Polling received terminal analysis result. runId={}, taskId={}, status={}",
-                        run.getId(), response.analysisRunId(), response.status());
-                resultService.apply(run.getId(), response.analysisRunId(), response.status(), response.report(), response.error());
+                log.info("Polling received terminal analysis result. runId={}, analysisId={}, status={}",
+                        run.getId(), response.analysisId(), response.status());
+                resultService.apply(run.getId(), response.analysisId(), response.status(), response.report(), response.error());
             } else {
                 scheduleNextPoll(run.getId());
             }

@@ -162,7 +162,7 @@ public class RepoService {
     private RepoSummaryResponse toSummaryResponse(Repo repo) {
         long totalPRsAnalyzed = pullRequestRepository.countByRepoIdAndAnalysisStatusCompleted(repo.getId());
         long breakingChangesDetected = analysisRunRepository
-                .countByPullRequest_RepoIdAndStatusAndGatewayPrIdIsNotNull(repo.getId(), AnalysisStatus.COMPLETED);
+                .countByPullRequest_RepoIdAndStatus(repo.getId(), AnalysisStatus.COMPLETED);
         return repoMapper.toSummary(repo, (int) totalPRsAnalyzed, (int) breakingChangesDetected);
     }
 

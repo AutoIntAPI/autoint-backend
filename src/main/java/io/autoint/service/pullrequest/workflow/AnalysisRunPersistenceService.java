@@ -34,11 +34,11 @@ public class AnalysisRunPersistenceService {
         if (!attachmentRepository.existsByProject_IdAndRepo_Id(projectId, pr.getRepo().getId())) {
             throw new NotFoundException("Pull request does not belong to project: " + projectId);
         }
-        if (runRepository.existsByPullRequestIdAndStatusIn(prId,
+        if (runRepository.existsByProjectIdAndPullRequestIdAndStatusIn(projectId, prId,
                 List.of(AnalysisStatus.PENDING, AnalysisStatus.IN_PROGRESS))) {
-            throw new ConflictException("Analysis is already in progress for this pull request.");
+            throw new ConflictException("Analysis is already in progress for this project and pull request.");
         }
-        runRepository.findByPullRequestIdOrderByCreatedAtDesc(prId)
+        runRepository.findByProjectIdAndPullRequestIdOrderByCreatedAtDesc(projectId, prId)
                 .forEach(existing -> existing.setCurrent(false));
         Project project = projectRepository.findById(projectId)
                 .orElseThrow(() -> new NotFoundException("Project not found: " + projectId));
