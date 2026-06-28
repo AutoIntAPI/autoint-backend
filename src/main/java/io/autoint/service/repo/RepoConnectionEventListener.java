@@ -16,7 +16,7 @@ import io.autoint.enums.WebhookStatus;
 import io.autoint.event.RepoInstalledEvent;
 import io.autoint.repository.pullrequest.PullRequestRepository;
 import io.autoint.repository.repo.RepoRepository;
-import io.autoint.service.integration.GitHubApiClient;
+import io.autoint.service.integration.client.GitHubApiClient;
 import io.autoint.service.pullrequest.workflow.GitHubRepoTokenResolver;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;

@@ -1,4 +1,4 @@
-package io.autoint.service.integration;
+package io.autoint.service.integration.client;
 
 import java.security.interfaces.RSAPrivateKey;
 import java.time.Duration;

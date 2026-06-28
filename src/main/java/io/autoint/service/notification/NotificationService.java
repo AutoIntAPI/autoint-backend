@@ -22,7 +22,7 @@ import io.autoint.exception.NotFoundException;
 import io.autoint.repository.user.UserPreferencesRepository;
 import io.autoint.repository.user.UserRepository;
 import io.autoint.service.email.EmailService;
-import io.autoint.service.integration.SlackService;
+import io.autoint.service.integration.client.SlackService;
 import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 

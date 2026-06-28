@@ -8,7 +8,7 @@ import io.autoint.dto.shared.MessageResponse;
 import io.autoint.enums.IntegrationScopeType;
 import io.autoint.enums.IntegrationType;
 import io.autoint.security.context.AuthenticatedUserContextService;
-import io.autoint.service.integration.ScopedIntegrationService;
+import io.autoint.service.integration.configuration.ScopedIntegrationService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;

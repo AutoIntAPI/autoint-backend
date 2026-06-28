@@ -7,8 +7,8 @@ import org.springframework.stereotype.Service;
 import io.autoint.entity.Repo;
 import io.autoint.exception.BadRequestException;
 import io.autoint.exception.UnauthorizedException;
-import io.autoint.service.integration.GitHubApiClient;
-import io.autoint.service.integration.GitHubAppService;
+import io.autoint.service.integration.client.GitHubApiClient;
+import io.autoint.service.integration.client.GitHubAppService;
 import lombok.RequiredArgsConstructor;
 
 @Service

@@ -26,7 +26,7 @@ import io.autoint.exception.ConflictException;
 import io.autoint.repository.project.ProjectRepoAttachmentRepository;
 import io.autoint.repository.repo.RepoRepository;
 import io.autoint.security.context.AuthorizationService;
-import io.autoint.service.integration.GitHubApiClient;
+import io.autoint.service.integration.client.GitHubApiClient;
 import io.autoint.service.project.ProjectRepoAttachmentService;
 import io.autoint.service.project.ProjectService;
 import lombok.RequiredArgsConstructor;

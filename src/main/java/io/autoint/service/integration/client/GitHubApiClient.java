@@ -1,4 +1,4 @@
-package io.autoint.service.integration;
+package io.autoint.service.integration.client;
 
 import java.util.List;
 import java.util.Map;

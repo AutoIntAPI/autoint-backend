@@ -46,6 +46,7 @@ import io.autoint.repository.pullrequest.PullRequestAnalysisRunRepository;
 import io.autoint.repository.project.ProjectRepoAttachmentRepository;
 import io.autoint.dto.pullrequest.AnalysisRunResponse;
 import io.autoint.enums.AnalysisTrigger;
+import io.autoint.mapper.PullRequestMapper;
 import lombok.RequiredArgsConstructor;
 
 @Service
@@ -61,6 +62,7 @@ public class PullRequestService {
     private final AnalysisRunPersistenceService analysisRunPersistenceService;
     private final ProjectRepoAttachmentRepository attachmentRepository;
     private final GatewayDiffAnalysisClient gatewayDiffClient;
+    private final PullRequestMapper pullRequestMapper;
 
     @Transactional(readOnly = true)
     public List<PullRequestSummaryResponse> listPullRequests(
@@ -229,7 +231,7 @@ public class PullRequestService {
         // ⚠️ REVIEW LATER: notify_mentioned_users not yet implemented
         eventPublisher.publishEvent(new PRCommentAddedEvent(saved.getId(), prId, callerId, saved.getMentions()));
 
-        return toCommentResponse(saved);
+        return pullRequestMapper.toCommentResponse(saved);
     }
 
     @Transactional(readOnly = true)
@@ -238,7 +240,7 @@ public class PullRequestService {
 
         return prCommentRepository.findByPullRequestIdOrderByCreatedAtAsc(prId)
                 .stream()
-                .map(this::toCommentResponse)
+                .map(pullRequestMapper::toCommentResponse)
                 .toList();
     }
 
@@ -288,21 +290,7 @@ public class PullRequestService {
                 .map(Severity::name)
                 .orElse(null);
 
-        return PullRequestSummaryResponse.builder()
-                .id(pr.getId())
-                .repositoryId(pr.getRepo().getId())
-                .repositoryName(pr.getRepo().getName())
-                .repositoryFullName(pr.getRepo().getFullName())
-                .prNumber(pr.getPrNumber())
-                .title(pr.getTitle())
-                .author(pr.getAuthor())
-                .status(pr.getStatus().name())
-                .analysisStatus(pr.getAnalysisStatus().name())
-                .breakingChangesCount(bcs.size())
-                .highestSeverity(highestSeverity)
-                .createdAt(pr.getCreatedAt())
-                .analyzedAt(pr.getAnalysisCompletedAt())
-                .build();
+        return pullRequestMapper.toSummary(pr, bcs.size(), highestSeverity);
     }
 
     private PullRequestDetailResponse toDetailResponse(PullRequest pr) {
@@ -335,33 +323,7 @@ public class PullRequestService {
                 .suggestedActions(pr.getLlmSuggestedActions() != null ? pr.getLlmSuggestedActions() : List.of())
                 .build();
 
-        return PullRequestDetailResponse.builder()
-                .id(pr.getId())
-                .repositoryId(pr.getRepo().getId())
-                .repositoryName(pr.getRepo().getName())
-                .prNumber(pr.getPrNumber())
-                .title(pr.getTitle())
-                .description(pr.getDescription())
-                .author(pr.getAuthor())
-                .sourceBranch(pr.getSourceBranch())
-                .targetBranch(pr.getTargetBranch())
-                .status(pr.getStatus().name())
-                .analysisStatus(pr.getAnalysisStatus().name())
-                .analysisStartedAt(pr.getAnalysisStartedAt())
-                .analysisCompletedAt(pr.getAnalysisCompletedAt())
-                .breakingChanges(bcResponses)
-                .dependencyImpact(dependencyImpact)
-                .llmAnalysis(llmAnalysis)
-                .build();
-    }
-
-    private PRCommentResponse toCommentResponse(PRComment comment) {
-        return PRCommentResponse.builder()
-                .commentId(comment.getId())
-                .content(comment.getContent())
-                .authorId(comment.getAuthorId())
-                .createdAt(comment.getCreatedAt())
-                .build();
+        return pullRequestMapper.toDetail(pr, bcResponses, dependencyImpact, llmAnalysis);
     }
 
     private List<GatewayDiffAnalysisClient.ApiChangeRecord> currentBreakingChanges(UUID prId) {

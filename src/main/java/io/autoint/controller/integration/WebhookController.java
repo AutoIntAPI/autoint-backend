@@ -8,7 +8,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import io.autoint.dto.shared.MessageResponse;
-import io.autoint.service.integration.WebhookService;
+import io.autoint.service.integration.webhook.WebhookService;
 import lombok.RequiredArgsConstructor;
 
 @RestController

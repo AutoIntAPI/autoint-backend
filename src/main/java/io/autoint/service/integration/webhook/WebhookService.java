@@ -1,4 +1,4 @@
-package io.autoint.service.integration;
+package io.autoint.service.integration.webhook;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -26,6 +26,7 @@ import io.autoint.exception.NotFoundException;
 import io.autoint.exception.UnauthorizedException;
 import io.autoint.repository.pullrequest.PullRequestRepository;
 import io.autoint.repository.repo.RepoRepository;
+import io.autoint.service.integration.client.GitHubApiClient;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 

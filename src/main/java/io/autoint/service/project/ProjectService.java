@@ -32,6 +32,7 @@ import io.autoint.repository.project.ProjectMemberRepository;
 import io.autoint.repository.project.ProjectRepoAttachmentRepository;
 import io.autoint.repository.project.ProjectRepository;
 import io.autoint.security.context.AuthorizationService;
+import io.autoint.mapper.ProjectMapper;
 import io.autoint.service.organization.OrganizationService;
 import io.autoint.service.user.UserService;
 import lombok.AllArgsConstructor;
@@ -47,6 +48,7 @@ public class ProjectService {
     private final ApplicationEventPublisher eventPublisher;
     private final AuthorizationService authorizationService;
     private final ProjectRepoAttachmentRepository projectRepoAttachmentRepository;
+    private final ProjectMapper projectMapper;
 
     @Transactional(readOnly = true)
     public List<ProjectSummaryResponse> listProjects(UUID organizationId, UUID callerId, ProjectListParams params) {
@@ -213,85 +215,26 @@ public class ProjectService {
     private ProjectSummaryResponse toSummary(Project project) {
         List<ProjectMember> rawMembers = projectMemberRepository.findByProject_Id(project.getId());
         List<ProjectMemberSummaryResponse> members = rawMembers.stream()
-                .map(this::toMemberResponse)
+                .map(projectMapper::toMemberSummary)
                 .toList();
         List<UUID> repoIds = projectRepoAttachmentRepository.findReposByProjectId(project.getId())
                 .stream()
                 .map(r -> r.getId())
                 .toList();
-        return ProjectSummaryResponse.builder()
-                .id(project.getId())
-                .organizationId(project.getOrganization().getId())
-                .name(project.getName())
-                .description(project.getDescription())
-                .active(project.isActive())
-                .publicAccess(project.isPublic())
-                .members(members)
-                .memberCount(rawMembers.size())
-                .repoCount(repoIds.size())
-                .repoIds(repoIds)
-                .analysisInstructions(project.getAnalysisInstructions())
-                .preferredReviewStyle(project.getPreferredReviewStyle())
-                .includeSecurityReview(project.isIncludeSecurityReview())
-                .maxFixRetries(project.getMaxFixRetries())
-                .minFixConfidenceScore(project.getMinFixConfidenceScore())
-                .allowFallbackConfidence(project.isAllowFallbackConfidence())
-                .maxFixAiCalls(project.getMaxFixAiCalls())
-                .scoreFixConfidence(project.isScoreFixConfidence())
-                .semanticFixReviewEnabled(project.isSemanticFixReviewEnabled())
-                .semanticFixMinConfidence(project.getSemanticFixMinConfidence())
-                .createdAt(project.getCreatedAt())
-                .updatedAt(project.getUpdatedAt())
-                .build();
+        return projectMapper.toSummary(project, members, repoIds);
     }
 
     private ProjectDetailResponse toDetail(Project project) {
         List<ProjectMember> rawMembers = projectMemberRepository.findByProject_Id(project.getId());
         List<ProjectMemberSummaryResponse> members = rawMembers.stream()
-                .map(this::toMemberResponse)
+                .map(projectMapper::toMemberSummary)
                 .toList();
         List<UUID> repoIds = projectRepoAttachmentRepository.findReposByProjectId(project.getId())
                 .stream()
                 .map(r -> r.getId())
                 .toList();
 
-        return ProjectDetailResponse.builder()
-                .id(project.getId())
-                .organizationId(project.getOrganization().getId())
-                .name(project.getName())
-                .description(project.getDescription())
-                .active(project.isActive())
-                .publicAccess(project.isPublic())
-                .members(members)
-                .memberCount(rawMembers.size())
-                .repoCount(repoIds.size())
-                .repoIds(repoIds)
-                .analysisInstructions(project.getAnalysisInstructions())
-                .preferredReviewStyle(project.getPreferredReviewStyle())
-                .includeSecurityReview(project.isIncludeSecurityReview())
-                .maxFixRetries(project.getMaxFixRetries())
-                .minFixConfidenceScore(project.getMinFixConfidenceScore())
-                .allowFallbackConfidence(project.isAllowFallbackConfidence())
-                .maxFixAiCalls(project.getMaxFixAiCalls())
-                .scoreFixConfidence(project.isScoreFixConfidence())
-                .semanticFixReviewEnabled(project.isSemanticFixReviewEnabled())
-                .semanticFixMinConfidence(project.getSemanticFixMinConfidence())
-                .createdAt(project.getCreatedAt())
-                .updatedAt(project.getUpdatedAt())
-                .build();
-    }
-
-    private ProjectMemberSummaryResponse toMemberResponse(ProjectMember member) {
-        User user = member.getUser();
-        String avatarUrl = user.getAvatarUrl();
-        return ProjectMemberSummaryResponse.builder()
-                .userId(user.getId())
-                .email(user.getEmail())
-                .fullName(buildFullName(user))
-                .avatarUrl(avatarUrl)
-                .projectRole(member.getProjectRole().name())
-                .joinedAt(member.getJoinedAt())
-                .build();
+        return projectMapper.toDetail(project, members, repoIds);
     }
 
     private boolean matchesSearch(Project project, ProjectListParams params) {
@@ -318,8 +261,4 @@ public class ProjectService {
         return trimmed.isEmpty() ? null : trimmed;
     }
 
-    private String buildFullName(User user) {
-        String name = user.getDisplayName() == null ? "" : user.getDisplayName().trim();
-        return name.isEmpty() ? null : name;
-    }
 }

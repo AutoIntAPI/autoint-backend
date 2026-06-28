@@ -1,4 +1,4 @@
-package io.autoint.service.integration;
+package io.autoint.service.integration.crypto;
 
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;

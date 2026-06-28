@@ -1,4 +1,4 @@
-package io.autoint.service.integration;
+package io.autoint.service.integration.configuration;
 
 import io.autoint.dto.integration.EmailIntegrationRequest;
 import io.autoint.dto.integration.IntegrationConfigResponse;
@@ -16,6 +16,8 @@ import io.autoint.repository.integration.ScopedIntegrationConfigRepository;
 import io.autoint.repository.organization.OrganizationRepository;
 import io.autoint.repository.project.ProjectRepository;
 import io.autoint.security.context.AuthorizationService;
+import io.autoint.service.integration.client.SlackService;
+import io.autoint.service.integration.crypto.IntegrationSecretCipher;
 import io.autoint.service.email.EmailService;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;

@@ -1,4 +1,4 @@
-package io.autoint.service.integration;
+package io.autoint.service.integration.client;
 
 import java.net.InetAddress;
 import java.net.URI;

@@ -18,7 +18,7 @@ import io.autoint.exception.GatewayServiceException;
 import io.autoint.repository.project.ProjectRepoAttachmentRepository;
 import io.autoint.service.gateway.GatewayDiffAnalysisClient;
 import io.autoint.service.gateway.WorkflowCapabilityService;
-import io.autoint.service.integration.GitHubApiClient;
+import io.autoint.service.integration.client.GitHubApiClient;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
