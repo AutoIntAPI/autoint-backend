@@ -28,8 +28,8 @@ public class PullRequestAnalysisRun {
     @JoinColumn(name = "project_id", nullable = false)
     private Project project;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "requested_by", nullable = false)
+    @ManyToOne(fetch = FetchType.LAZY, optional = true)
+    @JoinColumn(name = "requested_by", nullable = true)
     private User requestedBy;
 
     @Enumerated(EnumType.STRING)

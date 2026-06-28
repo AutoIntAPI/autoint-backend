@@ -45,8 +45,10 @@ public class AnalysisRunPersistenceService {
         if (!project.isActive()) {
             throw new ConflictException("Manual workflows are unavailable for archived projects.");
         }
-        User user = userRepository.findById(userId)
-                .orElseThrow(() -> new NotFoundException("User not found: " + userId));
+        User user = null;
+        if(userId == null ) {
+            user = userRepository.findById(userId).get();
+        }
         PullRequestAnalysisRun run = PullRequestAnalysisRun.builder()
                 .pullRequest(pr).project(project).requestedBy(user).trigger(trigger).build();
         pr.setAnalysisStatus(AnalysisStatus.PENDING);

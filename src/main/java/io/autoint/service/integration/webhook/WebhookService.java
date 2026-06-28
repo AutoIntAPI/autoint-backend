@@ -1,7 +1,5 @@
 package io.autoint.service.integration.webhook;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import java.nio.charset.StandardCharsets;
 import java.security.InvalidKeyException;
 import java.security.MessageDigest;
@@ -16,17 +14,23 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+
+import io.autoint.dto.pullrequest.AnalysisRunResponse;
 import io.autoint.entity.PullRequest;
 import io.autoint.entity.Repo;
 import io.autoint.enums.AnalysisStatus;
+import io.autoint.enums.AnalysisTrigger;
 import io.autoint.enums.PRStatus;
 import io.autoint.enums.RepoProvider;
 import io.autoint.event.WebhookReceivedEvent;
 import io.autoint.exception.NotFoundException;
 import io.autoint.exception.UnauthorizedException;
+import io.autoint.repository.project.ProjectRepoAttachmentRepository;
 import io.autoint.repository.pullrequest.PullRequestRepository;
 import io.autoint.repository.repo.RepoRepository;
-import io.autoint.service.integration.client.GitHubApiClient;
+import io.autoint.service.pullrequest.workflow.PullRequestAnalysisWorkflowService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
@@ -41,7 +45,10 @@ public class WebhookService {
     private final PullRequestRepository pullRequestRepository;
     private final ApplicationEventPublisher eventPublisher;
     private final ObjectMapper objectMapper;
+    private final PullRequestAnalysisWorkflowService analysisWorkflowService;
+    private final ProjectRepoAttachmentRepository projectRepoAttachmentRepository;
 
+    
     @Transactional
     public void handleGitHubWebhook(String eventType, String signatureHeader, String rawBody) {
         if (eventType == null || eventType.isBlank()) {
@@ -93,9 +100,17 @@ public class WebhookService {
             default -> PRStatus.OPEN;
         };
 
-        upsertPullRequest(repo, prNumber, prTitle, author, sourceBranch, targetBranch, prStatus);
-
-        // ⚠️ REVIEW LATER: queue_pr_analysis async side effect not yet implemented
+        PullRequest pr = upsertPullRequest(repo, prNumber, prTitle, author, sourceBranch, targetBranch, prStatus);
+        projectRepoAttachmentRepository.findByRepo(repo).forEach(attachment -> {
+            AnalysisRunResponse run = analysisWorkflowService.start(
+                    attachment.getProject().getId(),
+                    pr,
+                    null,
+                    AnalysisTrigger.WEBHOOK);
+            log.info("Queued webhook PR analysis. runId={}, projectId={}, repoId={}, prNumber={}",
+                    run.getId(), attachment.getProject().getId(), repo.getId(), prNumber);
+        });
+       
         // TODO rename to pullRequestReceivedEvent and include PR number in event payload
         eventPublisher.publishEvent(new WebhookReceivedEvent(RepoProvider.GITHUB, eventType, repo.getId(), prNumber));
     }
@@ -180,7 +195,7 @@ public class WebhookService {
 
     // ── private helpers ───────────────────────────────────────────────────────
 
-    private void upsertPullRequest(Repo repo, int prNumber, String title,
+    private PullRequest upsertPullRequest(Repo repo, int prNumber, String title,
             String author, String sourceBranch, String targetBranch,
             PRStatus status) {
         PullRequest pr = pullRequestRepository
@@ -199,6 +214,7 @@ public class WebhookService {
         pr.setTargetBranch(targetBranch != null ? targetBranch : "");
         pr.setStatus(status);
         pullRequestRepository.save(pr);
+        return pr;
     }
 
     private JsonNode parsePayload(String rawBody) {
