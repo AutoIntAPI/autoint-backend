@@ -3,6 +3,7 @@ package io.autoint.service.repo;
 import java.util.List;
 import java.util.Map;
 
+import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
@@ -31,6 +32,7 @@ public class RepoConnectionEventListener {
     private final GitHubApiClient gitHubApiClient;
     private final GitHubRepoTokenResolver tokenResolver;
 
+    @Async
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     public void onRepoInstalled(RepoInstalledEvent event) {
         Repo repo = repoRepository.findById(event.getRepoId()).orElse(null);
