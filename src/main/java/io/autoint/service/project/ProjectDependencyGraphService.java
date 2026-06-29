@@ -70,12 +70,12 @@ public class ProjectDependencyGraphService {
                 .filter(edge -> edge != null)
                 .toList();
 
-        ProjectDependencyAnalysisRun run = snapshot.run();
+        GraphRunSnapshot run = snapshot.run();
         return CompletableFuture.completedFuture(DependencyGraphResponse.builder()
-                .analysisRunId(run.getAnalysisRunId())
-                .status(run.getStatus().name())
-                .progressPercentage(run.getProgressPercentage())
-                .repoCount(run.getRepoCount())
+                .analysisRunId(run.analysisRunId())
+                .status(run.status())
+                .progressPercentage(run.progressPercentage())
+                .repoCount(run.repoCount())
                 .nodes(nodes)
                 .edges(edges)
                 .build());
@@ -92,16 +92,24 @@ public class ProjectDependencyGraphService {
                     .orElseThrow(() -> new NotFoundException(
                             "No completed dependency analysis exists for project: " + projectId));
             List<Repo> repos = attachmentRepository.findReposByProjectId(projectId);
-            return new GraphSnapshot(run, repos);
+            return new GraphSnapshot(toRunSnapshot(run), repos);
         });
     }
 
-    private DependencyGraphResponse emptyGraph(ProjectDependencyAnalysisRun run) {
+    private GraphRunSnapshot toRunSnapshot(ProjectDependencyAnalysisRun run) {
+        return new GraphRunSnapshot(
+                run.getAnalysisRunId(),
+                run.getStatus().name(),
+                run.getProgressPercentage(),
+                run.getRepoCount());
+    }
+
+    private DependencyGraphResponse emptyGraph(GraphRunSnapshot run) {
         return DependencyGraphResponse.builder()
-                .analysisRunId(run.getAnalysisRunId())
-                .status(run.getStatus().name())
-                .progressPercentage(run.getProgressPercentage())
-                .repoCount(run.getRepoCount())
+                .analysisRunId(run.analysisRunId())
+                .status(run.status())
+                .progressPercentage(run.progressPercentage())
+                .repoCount(run.repoCount())
                 .nodes(List.of())
                 .edges(List.of())
                 .build();
@@ -179,6 +187,9 @@ public class ProjectDependencyGraphService {
         return normalized;
     }
 
-    private record GraphSnapshot(ProjectDependencyAnalysisRun run, List<Repo> repos) {
+    private record GraphSnapshot(GraphRunSnapshot run, List<Repo> repos) {
+    }
+
+    private record GraphRunSnapshot(UUID analysisRunId, String status, Integer progressPercentage, Integer repoCount) {
     }
 }
