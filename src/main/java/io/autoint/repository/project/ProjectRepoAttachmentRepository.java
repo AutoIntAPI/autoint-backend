@@ -21,10 +21,10 @@ public interface ProjectRepoAttachmentRepository extends JpaRepository<ProjectRe
 
 	void deleteByProject_IdAndRepo_Id(UUID projectId, UUID repoId);
 
-	@Query("SELECT a.repo FROM ProjectRepoAttachment a WHERE a.project.id = :projectId ORDER BY a.attachedAt DESC")
+	@Query("SELECT r FROM ProjectRepoAttachment a JOIN a.repo r LEFT JOIN FETCH r.githubInstallation WHERE a.project.id = :projectId ORDER BY a.attachedAt DESC")
 	List<Repo> findReposByProjectId(@Param("projectId") UUID projectId);
 
-	@Query("SELECT a.repo FROM ProjectRepoAttachment a WHERE a.project.id = :projectId AND a.repo.provider = :provider ORDER BY a.attachedAt DESC")
+	@Query("SELECT r FROM ProjectRepoAttachment a JOIN a.repo r LEFT JOIN FETCH r.githubInstallation WHERE a.project.id = :projectId AND r.provider = :provider ORDER BY a.attachedAt DESC")
 	List<Repo> findReposByProjectIdAndProvider(@Param("projectId") UUID projectId,
 			@Param("provider") RepoProvider provider);
 

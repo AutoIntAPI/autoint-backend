@@ -34,7 +34,7 @@ public class ProjectDependencyAnalysisRun {
     @Column(name = "analysis_run_id", nullable = false, updatable = false)
     private UUID analysisRunId;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @ManyToOne(optional = false)
     @JoinColumn(name = "project_id", nullable = false)
     private Project project;
 

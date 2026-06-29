@@ -24,7 +24,7 @@ public interface PullRequestAnalysisRunRepository extends JpaRepository<PullRequ
     long countByPullRequest_RepoIdAndStatus(UUID repoId, AnalysisStatus status);
     List<PullRequestAnalysisRun> findByStatusAndNextPollAtLessThanEqual(AnalysisStatus status, Instant now);
 
-    @EntityGraph(attributePaths = {"pullRequest", "pullRequest.repo", "project", "requestedBy"})
+    @EntityGraph(attributePaths = {"pullRequest", "pullRequest.repo", "pullRequest.repo.githubInstallation", "project", "requestedBy"})
     Optional<PullRequestAnalysisRun> findDetailedById(UUID id);
 
 }
