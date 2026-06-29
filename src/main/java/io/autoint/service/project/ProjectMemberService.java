@@ -161,8 +161,12 @@ public class ProjectMemberService {
     }
 
     private ProjectMemberSummaryResponse toMemberListResponse(ProjectMember member) {
+        User user = member.getUser();
         return ProjectMemberSummaryResponse.builder()
-                .userId(member.getUser().getId())
+                .userId(user.getId())
+                .email(user.getEmail())
+                .fullName(user.getDisplayName())
+                .avatarUrl(user.getAvatarUrl())
                 .projectRole(member.getProjectRole().name())
                 .status(member.getStatus().name())
                 .joinedAt(member.getJoinedAt())

@@ -1,9 +1,9 @@
 package io.autoint.dto.invitation;
 
+import io.autoint.enums.OrganizationMemberRole;
 import io.autoint.enums.ProjectRole;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotNull;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
@@ -21,8 +21,9 @@ public class InviteUserRequest {
     @Email
     private String email;
 
-    @NotNull
     private ProjectRole projectRole;
+
+    private OrganizationMemberRole organizationRole;
 
     private String customMessage;
 }

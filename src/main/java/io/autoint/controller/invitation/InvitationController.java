@@ -36,11 +36,19 @@ public class InvitationController {
 
     // Send an invitation to join a project
     @PostMapping("/projects/{projectId}/invitations")
-    public ResponseEntity<InvitationResponse> inviteUser(@PathVariable UUID projectId,
+    public ResponseEntity<InvitationResponse> inviteProjectUser(@PathVariable UUID projectId,
             @Valid @RequestBody InviteUserRequest request) {
         UUID callerId = authenticatedUserContextService.getCurrentUserId();
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(invitationService.inviteUser(callerId, projectId, request));
+                .body(invitationService.inviteProjectUser(callerId, projectId, request));
+    }
+
+    @PostMapping("/organizations/{organizationId}/invitations")
+    public ResponseEntity<InvitationResponse> inviteOrganizationUser(@PathVariable UUID organizationId,
+            @Valid @RequestBody InviteUserRequest request) {
+        UUID callerId = authenticatedUserContextService.getCurrentUserId();
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(invitationService.inviteOrganizationUser(callerId, organizationId, request));
     }
 
     // List pending invitations for a project
@@ -50,24 +58,58 @@ public class InvitationController {
         return ResponseEntity.ok(invitationService.listPendingInvitations(callerId, projectId));
     }
 
+    @GetMapping("/organizations/{organizationId}/invitations")
+    public ResponseEntity<List<InvitationResponse>> listPendingOrganizationInvitations(
+            @PathVariable UUID organizationId) {
+        UUID callerId = authenticatedUserContextService.getCurrentUserId();
+        return ResponseEntity.ok(invitationService.listPendingOrganizationInvitations(callerId, organizationId));
+    }
+
     // Get a specific invitation
     @GetMapping("/projects/{projectId}/invitations/{invitationId}")
-    public ResponseEntity<InvitationDetailResponse> getInvitationById(@PathVariable UUID invitationId) {
+    public ResponseEntity<InvitationDetailResponse> getProjectInvitationById(@PathVariable UUID projectId,
+            @PathVariable UUID invitationId) {
         UUID callerId = authenticatedUserContextService.getCurrentUserId();
-        return ResponseEntity.ok(invitationService.getInvitationById(callerId, invitationId));
+        return ResponseEntity.ok(invitationService.getProjectInvitationById(callerId, projectId, invitationId));
+    }
+
+    @GetMapping("/organizations/{organizationId}/invitations/{invitationId}")
+    public ResponseEntity<InvitationDetailResponse> getOrganizationInvitationById(@PathVariable UUID organizationId,
+            @PathVariable UUID invitationId) {
+        UUID callerId = authenticatedUserContextService.getCurrentUserId();
+        return ResponseEntity
+                .ok(invitationService.getOrganizationInvitationById(callerId, organizationId, invitationId));
     }
 
     @DeleteMapping("/projects/{projectId}/invitations/{invitationId}")
-    public ResponseEntity<MessageResponse> revokeInvitation(@PathVariable UUID invitationId) {
+    public ResponseEntity<MessageResponse> revokeProjectInvitation(@PathVariable UUID projectId,
+            @PathVariable UUID invitationId) {
         UUID callerId = authenticatedUserContextService.getCurrentUserId();
-        invitationService.revokeInvitation(callerId, invitationId);
+        invitationService.revokeProjectInvitation(callerId, projectId, invitationId);
+        return ResponseEntity.ok(MessageResponse.builder().message("Invitation revoked successfully.").build());
+    }
+
+    @DeleteMapping("/organizations/{organizationId}/invitations/{invitationId}")
+    public ResponseEntity<MessageResponse> revokeOrganizationInvitation(@PathVariable UUID organizationId,
+            @PathVariable UUID invitationId) {
+        UUID callerId = authenticatedUserContextService.getCurrentUserId();
+        invitationService.revokeOrganizationInvitation(callerId, organizationId, invitationId);
         return ResponseEntity.ok(MessageResponse.builder().message("Invitation revoked successfully.").build());
     }
 
     @PostMapping("/projects/{projectId}/invitations/{invitationId}/resend")
-    public ResponseEntity<InvitationResponse> resendInvitation(@PathVariable UUID invitationId) {
+    public ResponseEntity<InvitationResponse> resendProjectInvitation(@PathVariable UUID projectId,
+            @PathVariable UUID invitationId) {
         UUID callerId = authenticatedUserContextService.getCurrentUserId();
-        return ResponseEntity.ok(invitationService.resendInvitation(callerId, invitationId));
+        return ResponseEntity.ok(invitationService.resendProjectInvitation(callerId, projectId, invitationId));
+    }
+
+    @PostMapping("/organizations/{organizationId}/invitations/{invitationId}/resend")
+    public ResponseEntity<InvitationResponse> resendOrganizationInvitation(@PathVariable UUID organizationId,
+            @PathVariable UUID invitationId) {
+        UUID callerId = authenticatedUserContextService.getCurrentUserId();
+        return ResponseEntity
+                .ok(invitationService.resendOrganizationInvitation(callerId, organizationId, invitationId));
     }
 
     // Step 1 — Validate invitation token (public, no auth required)

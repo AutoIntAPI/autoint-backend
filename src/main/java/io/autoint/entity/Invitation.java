@@ -1,6 +1,8 @@
 package io.autoint.entity;
 
 import io.autoint.enums.InvitationStatus;
+import io.autoint.enums.InvitationScope;
+import io.autoint.enums.OrganizationMemberRole;
 import io.autoint.enums.ProjectRole;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -35,15 +37,24 @@ public class Invitation {
     @Column(nullable = false)
     private String email;
 
+    @Builder.Default
+    @Enumerated(EnumType.STRING)
     @Column(nullable = false)
+    private InvitationScope scope = InvitationScope.PROJECT;
+
+    @Column
     private UUID projectId;
 
     @Column(nullable = false)
     private UUID organizationId;
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false)
+    @Column
     private ProjectRole projectRole;
+
+    @Enumerated(EnumType.STRING)
+    @Column
+    private OrganizationMemberRole organizationRole;
 
     @Column
     private UUID invitedByUserId;
