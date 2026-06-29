@@ -65,7 +65,7 @@ public class GatewayAnalyzeAsyncClient {
 	}
 
 	public record AsyncAnalyzeRequest(
-			@JsonProperty("analysis_run_id") UUID analysisRunId,
+			@JsonProperty("analysis_id") UUID analysisRunId,
 			List<AsyncRepo> repos,
 			@JsonProperty("project_id") String projectId) {
 	}

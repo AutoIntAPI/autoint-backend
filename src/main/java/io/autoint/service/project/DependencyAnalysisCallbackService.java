@@ -18,7 +18,7 @@ public class DependencyAnalysisCallbackService {
     @Transactional(readOnly = true)
     public void apply(UUID analysisRunId, DependencyAnalysisCallbackRequest request) {
         if (request.analysisRunId() == null || !analysisRunId.equals(request.analysisRunId())) {
-            throw new BadRequestException("Callback analysis_run_id does not match URL path: " + analysisRunId);
+            throw new BadRequestException("Callback analysis_id does not match URL path: " + analysisRunId);
         }
 
         ProjectDependencyAnalysisRun run = runService.find(analysisRunId);

@@ -6,7 +6,7 @@ import java.util.UUID;
 
 public record DependencyAnalysisCallbackRequest(
         String status,
-        @JsonProperty("analysis_run_id") UUID analysisRunId,
+        @JsonProperty("analysis_id") UUID analysisRunId,
         @JsonProperty("project_id") String projectId,
         JsonNode summary,
         JsonNode result,
