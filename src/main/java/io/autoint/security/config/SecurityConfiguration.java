@@ -48,6 +48,7 @@ public class SecurityConfiguration {
                 .csrf(csrf -> csrf.disable())
                 .authorizeHttpRequests(
                         req -> req
+                                .dispatcherTypeMatchers(jakarta.servlet.DispatcherType.ASYNC).permitAll()
                                 .requestMatchers(
                                         "/api/v1/auth/**",
                                         "/swagger-ui.html",
