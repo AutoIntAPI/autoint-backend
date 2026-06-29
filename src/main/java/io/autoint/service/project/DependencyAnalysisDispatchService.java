@@ -41,7 +41,7 @@ public class DependencyAnalysisDispatchService {
                 throw new IllegalStateException("No repos could be prepared for async dependency analysis.");
             }
 
-            gatewayAnalyzeAsyncClient.submitAsyncAnalysis(
+            gatewayAnalyzeAsyncClient.submitAsyncAnalysisFireAndForget(
                     new GatewayAnalyzeAsyncClient.AsyncAnalyzeRequest(analysisRunId, repos, projectId.toString()));
         } catch (RuntimeException ex) {
             log.warn("Failed to dispatch dependency analysis. analysisRunId={}, reason={}",

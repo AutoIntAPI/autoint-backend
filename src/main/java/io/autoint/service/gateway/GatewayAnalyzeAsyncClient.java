@@ -1,10 +1,13 @@
 package io.autoint.service.gateway;
 
+import java.net.SocketTimeoutException;
 import java.util.List;
 import java.util.UUID;
 
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
+import org.springframework.web.client.ResourceAccessException;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 
@@ -50,6 +53,42 @@ public class GatewayAnalyzeAsyncClient {
 		} catch (org.springframework.web.client.RestClientException ex) {
 			throw GatewayClientSupport.translate("Dependency analysis dispatch", ex);
 		}
+	}
+
+	public void submitAsyncAnalysisFireAndForget(AsyncAnalyzeRequest request) {
+		try {
+			log.info("Dispatching async analysis to gateway. analysisRunId={}, projectId={}, repoCount={}",
+					request.analysisRunId(), request.projectId(), request.repos().size());
+			client.post()
+					.uri(ANALYZE_ASYNC_PATH)
+					.body(request)
+					.exchange((response, body) -> null);
+			log.info("Async analysis dispatch accepted by gateway. analysisRunId={}, projectId={}, repoCount={}",
+					request.analysisRunId(), request.projectId(), request.repos().size());
+		} catch (ResourceAccessException ex) {
+			if (isReadTimeout(ex)) {
+				log.info(
+						"Async analysis dispatch acknowledgement timed out; waiting for callback. analysisRunId={}, projectId={}, repoCount={}",
+						request.analysisRunId(), request.projectId(), request.repos().size());
+				return;
+			}
+			throw GatewayClientSupport.translate("Dependency analysis dispatch", ex);
+		} catch (RestClientException ex) {
+			throw GatewayClientSupport.translate("Dependency analysis dispatch", ex);
+		}
+	}
+
+	private boolean isReadTimeout(Throwable ex) {
+		Throwable current = ex;
+		while (current != null) {
+			if (current instanceof SocketTimeoutException
+					&& current.getMessage() != null
+					&& current.getMessage().toLowerCase().contains("read timed out")) {
+				return true;
+			}
+			current = current.getCause();
+		}
+		return false;
 	}
 
 	// -------------------------------------------------------------------------
