@@ -9,6 +9,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import io.autoint.dto.organization.AddOrUpdateOrganizationMemberRequest;
 import io.autoint.dto.organization.OrganizationMemberResponse;
+import io.autoint.dto.organization.UpdateOrganizationMemberRoleRequest;
 import io.autoint.entity.Organization;
 import io.autoint.entity.OrganizationMember;
 import io.autoint.entity.User;
@@ -86,7 +87,7 @@ public class OrganizationMemberService {
 	@Transactional
 	public OrganizationMemberResponse updateMemberRole(UUID organizationId, UUID callerId,
 			UUID targetUserId,
-			AddOrUpdateOrganizationMemberRequest request) {
+			UpdateOrganizationMemberRoleRequest request) {
 		authorizationService.requireRole(
 				callerId,
 				organizationId,

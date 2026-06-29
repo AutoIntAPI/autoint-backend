@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import io.autoint.dto.organization.AddOrUpdateOrganizationMemberRequest;
 import io.autoint.dto.organization.OrganizationMemberResponse;
+import io.autoint.dto.organization.UpdateOrganizationMemberRoleRequest;
 import io.autoint.security.context.AuthenticatedUserContextService;
 import io.autoint.service.organization.OrganizationMemberService;
 import jakarta.validation.Valid;
@@ -54,7 +55,7 @@ public class OrganizationMemberController {
     public ResponseEntity<OrganizationMemberResponse> updateMemberRole(
             @PathVariable UUID organizationId,
             @PathVariable UUID userId,
-            @Valid @RequestBody AddOrUpdateOrganizationMemberRequest request) {
+            @Valid @RequestBody UpdateOrganizationMemberRoleRequest request) {
         UUID callerId = authenticatedUserContextService.getCurrentUserId();
         return ResponseEntity.ok(
                 organizationMemberService.updateMemberRole(organizationId, callerId, userId, request));
