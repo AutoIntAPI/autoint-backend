@@ -97,14 +97,14 @@ public class User {
     @Column
     private LocalDateTime lastLoginAt;
 
-    @OneToOne(mappedBy = "user", fetch = FetchType.LAZY)
+    @OneToOne(mappedBy = "user")
     private UserPreferences preferences;
 
-    @OneToMany(mappedBy = "user", fetch = FetchType.LAZY)
+    @OneToMany(mappedBy = "user")
     @Builder.Default
     private List<OrganizationMember> organizationMemberships = new ArrayList<>();
 
-    @OneToMany(mappedBy = "user", fetch = FetchType.LAZY)
+    @OneToMany(mappedBy = "user")
     @Builder.Default
     private List<ProjectMember> projectMemberships = new ArrayList<>();
 

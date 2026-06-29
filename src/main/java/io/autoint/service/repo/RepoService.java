@@ -19,6 +19,7 @@ import io.autoint.enums.RepoStatus;
 import io.autoint.event.RepoReconnectedEvent;
 import io.autoint.event.RepoUpdatedEvent;
 import io.autoint.event.WebhookRefreshedEvent;
+import io.autoint.event.ProjectReposUpdatedEvent;
 import io.autoint.exception.BadRequestException;
 import io.autoint.exception.NotFoundException;
 import io.autoint.repository.project.ProjectRepoAttachmentRepository;
@@ -127,6 +128,7 @@ public class RepoService {
         Repo repo = findRepo(repoId);
         assertRepoLinkedToProject(repoId, projectId);
         projectRepoAttachmentService.detachRepo(projectId, repo.getId());
+        eventPublisher.publishEvent(new ProjectReposUpdatedEvent(projectId, callerId));
     }
 
     private void assertRepoLinkedToProject(UUID repoId, UUID projectId) {

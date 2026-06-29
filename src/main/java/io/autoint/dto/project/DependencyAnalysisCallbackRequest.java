@@ -8,6 +8,8 @@ public record DependencyAnalysisCallbackRequest(
         String status,
         @JsonProperty("analysis_id") UUID analysisRunId,
         @JsonProperty("project_id") String projectId,
+        @JsonProperty("progress_percentage") Integer progressPercentage,
+        Integer progress,
         JsonNode summary,
         JsonNode result,
         JsonNode error) {}
