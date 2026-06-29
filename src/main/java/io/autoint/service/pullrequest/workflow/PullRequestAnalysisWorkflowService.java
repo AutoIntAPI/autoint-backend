@@ -37,8 +37,10 @@ public class PullRequestAnalysisWorkflowService {
 	public AnalysisRunResponse start(UUID projectId, PullRequest pr, UUID callerId, AnalysisTrigger trigger) {
 		capabilityService.requireAnalysis();
 		PullRequestAnalysisRun run = persistenceService.create(projectId, pr.getId(), callerId, trigger);
-		log.info("Starting PR analysis workflow. runId={}, projectId={}, prId={}, repoId={}, prNumber={}, trigger={}",
-				run.getId(), projectId, pr.getId(), pr.getRepo().getId(), pr.getPrNumber(), trigger);
+		// TODO THIS SHOULD BE NEW ROW IN TABLE 
+		UUID fixId = UUID.randomUUID();
+		log.info("Starting PR analysis workflow. runId={}, projectId={}, fixId={}, prId={}, repoId={}, prNumber={}, trigger={}",
+				run.getId(), projectId, fixId, pr.getId(), pr.getRepo().getId(), pr.getPrNumber(), trigger);
 		try {
 			run = persistenceService.requireDetailed(run.getId());
 			Project project = run.getProject();
@@ -74,7 +76,7 @@ public class PullRequestAnalysisWorkflowService {
                             repo.getFullName(), repo.getRepositoryUrl(),
                             info.baseBranch(), info.headBranch(), info.headSha(),
                             info.statusesUrl()),
-                    relatedRepositories, projectId, run.getId(), project.getAnalysisInstructions(),
+                    relatedRepositories, projectId, run.getId(), fixId, project.getAnalysisInstructions(),
                     project.getPreferredReviewStyle(),
                     project.isIncludeSecurityReview());
 			GatewayDiffAnalysisClient.DiffAnalyzeResponse response = gatewayClient.submit(request);

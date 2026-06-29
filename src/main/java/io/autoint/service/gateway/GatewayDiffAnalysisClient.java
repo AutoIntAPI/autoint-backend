@@ -79,6 +79,7 @@ public class GatewayDiffAnalysisClient {
             @JsonProperty("related_repositories") List<RelatedRepository> relatedRepositories,
             @JsonProperty("project_id") UUID projectId,
             @JsonProperty("analysis_id") UUID analysisId,
+            @JsonProperty("fix_id") UUID fixId,
             @JsonProperty("analysis_instructions") String analysisInstructions,
             @JsonProperty("preferred_review_style") String preferredReviewStyle,
             @JsonProperty("include_security_review") boolean includeSecurityReview) {}
