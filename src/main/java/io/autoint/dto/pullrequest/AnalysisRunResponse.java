@@ -21,4 +21,9 @@ public class AnalysisRunResponse {
     private Instant startedAt;
     private Instant completedAt;
     private Instant createdAt;
+    private UUID prId;
+    private String prNumber;
+    private String prTitle;
+    private String repositoryName;
+    private String repositoryFullName;
 }

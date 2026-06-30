@@ -27,6 +27,7 @@ import io.autoint.dto.pullrequest.PullRequestDetailResponse;
 import io.autoint.dto.pullrequest.PullRequestSummaryResponse;
 import io.autoint.entity.PRComment;
 import io.autoint.entity.PullRequest;
+import io.autoint.entity.PullRequestAnalysisRun;
 import io.autoint.entity.User;
 import io.autoint.enums.AnalysisStatus;
 import io.autoint.enums.Severity;
@@ -142,6 +143,53 @@ public class PullRequestService {
         return analysisRunRepository.findByIdAndProjectIdAndPullRequestId(runId, projectId, prId)
                 .map(analysisRunPersistenceService::toResponse)
                 .orElseThrow(() -> new NotFoundException("Analysis run not found: " + runId));
+    }
+
+    @Transactional(readOnly = true)
+    public List<AnalysisRunResponse> listProjectAnalysisRuns(UUID projectId, UUID callerId) {
+        return analysisRunRepository.findTop100ByProjectIdOrderByCreatedAtDesc(projectId).stream()
+                .map(analysisRunPersistenceService::toResponse)
+                .toList();
+    }
+
+    @org.springframework.scheduling.annotation.Async
+    @Transactional(readOnly = true)
+    public java.util.concurrent.CompletableFuture<io.autoint.dto.pullrequest.AnalysisReportResponse> getAnalysisReportAsync(UUID projectId, UUID runId) {
+        PullRequestAnalysisRun run = analysisRunRepository.findDetailedById(runId)
+                .filter(r -> r.getProject().getId().equals(projectId))
+                .orElseThrow(() -> new NotFoundException("Analysis run not found: " + runId));
+
+        List<GatewayDiffAnalysisClient.ApiChangeRecord> apiChanges = List.of();
+        if (run.getStatus() == AnalysisStatus.COMPLETED) {
+            try {
+                apiChanges = gatewayDiffClient.getApiChangesByAnalysis(run.getId());
+            } catch (Exception ex) {
+                // Log and swallow exception to still return metadata if gateway fails
+            }
+        }
+
+        boolean isBreaking = apiChanges.stream().anyMatch(change -> "major".equalsIgnoreCase(change.changeDegree()));
+        PullRequest pr = run.getPullRequest();
+
+        io.autoint.dto.pullrequest.AnalysisReportResponse response = io.autoint.dto.pullrequest.AnalysisReportResponse.builder()
+                .id(run.getId())
+                .status(run.getStatus().name())
+                .isBreaking(isBreaking)
+                .summary(run.getSummary())
+                .confidence(run.getConfidence())
+                .suggestedActions(run.getSuggestedActions())
+                .prId(pr.getId())
+                .prNumber(String.valueOf(pr.getPrNumber()))
+                .prTitle(pr.getTitle())
+                .repositoryName(pr.getRepo().getName())
+                .repositoryFullName(pr.getRepo().getFullName())
+                .breakingChanges(apiChanges)
+                .startedAt(run.getStartedAt())
+                .completedAt(run.getCompletedAt())
+                .createdAt(run.getCreatedAt())
+                .build();
+
+        return java.util.concurrent.CompletableFuture.completedFuture(response);
     }
 
     @Transactional(readOnly = true)

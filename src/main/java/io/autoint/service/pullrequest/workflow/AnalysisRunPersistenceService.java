@@ -97,10 +97,19 @@ public class AnalysisRunPersistenceService {
     }
 
     public AnalysisRunResponse toResponse(PullRequestAnalysisRun run) {
+        PullRequest pr = run.getPullRequest();
+        String repoName = pr != null && pr.getRepo() != null ? pr.getRepo().getName() : null;
+        String repoFullName = pr != null && pr.getRepo() != null ? pr.getRepo().getFullName() : null;
         return AnalysisRunResponse.builder().id(run.getId()).status(run.getStatus().name())
                 .trigger(run.getTrigger().name()).current(run.isCurrent()).gatewayTaskId(run.getGatewayTaskId())
                 .summary(run.getSummary()).confidence(run.getConfidence()).suggestedActions(run.getSuggestedActions())
                 .errorCode(run.getErrorCode()).errorMessage(run.getErrorMessage()).startedAt(run.getStartedAt())
-                .completedAt(run.getCompletedAt()).createdAt(run.getCreatedAt()).build();
+                .completedAt(run.getCompletedAt()).createdAt(run.getCreatedAt())
+                .prId(pr != null ? pr.getId() : null)
+                .prNumber(pr != null ? String.valueOf(pr.getPrNumber()) : null)
+                .prTitle(pr != null ? pr.getTitle() : null)
+                .repositoryName(repoName)
+                .repositoryFullName(repoFullName)
+                .build();
     }
 }
