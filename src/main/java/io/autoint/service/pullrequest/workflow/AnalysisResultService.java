@@ -82,7 +82,7 @@ public class AnalysisResultService {
             var pr = run.getPullRequest();
             pr.setAnalysisStatus(status); pr.setAnalysisCompletedAt(now);
             pr.setLlmSummary(run.getSummary()); pr.setLlmConfidence(run.getConfidence());
-            pr.setLlmSuggestedActions(run.getSuggestedActions());
+            pr.setLlmSuggestedActions(run.getSuggestedActions() != null ? new ArrayList<>(run.getSuggestedActions()) : new ArrayList<>());
             pr.setTotalAffectedServices(run.getTotalAffectedServices());
             pr.setEstimatedBlastRadius(run.getEstimatedBlastRadius());
         }
