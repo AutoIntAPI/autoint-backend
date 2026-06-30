@@ -1,5 +1,6 @@
 package io.autoint.dto.pullrequest;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import io.autoint.service.gateway.GatewayDiffAnalysisClient.ApiChangeRecord;
 import java.time.Instant;
 import java.util.List;
@@ -11,6 +12,9 @@ import lombok.Getter;
 public class AnalysisReportResponse {
     private UUID id;
     private String status;
+    private String engineStatus;
+    private JsonNode rawReport;
+    private JsonNode engineError;
     private boolean isBreaking;
     private String summary;
     private Double confidence;

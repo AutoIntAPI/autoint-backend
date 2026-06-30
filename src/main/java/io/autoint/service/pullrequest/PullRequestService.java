@@ -161,6 +161,12 @@ public class PullRequestService {
                 .orElseThrow(() -> new NotFoundException("Analysis run not found: " + runId));
 
         List<GatewayDiffAnalysisClient.ApiChangeRecord> apiChanges = List.of();
+        GatewayDiffAnalysisClient.AnalysisTaskResponse engineTask = null;
+        try {
+            engineTask = gatewayDiffClient.getTask(run.getId().toString());
+        } catch (Exception ex) {
+            // Log and swallow exception to still return backend metadata if gateway fails.
+        }
         if (run.getStatus() == AnalysisStatus.COMPLETED) {
             try {
                 apiChanges = gatewayDiffClient.getApiChangesByAnalysis(run.getId());
@@ -175,6 +181,9 @@ public class PullRequestService {
         io.autoint.dto.pullrequest.AnalysisReportResponse response = io.autoint.dto.pullrequest.AnalysisReportResponse.builder()
                 .id(run.getId())
                 .status(run.getStatus().name())
+                .engineStatus(engineTask == null ? null : engineTask.status())
+                .rawReport(engineTask == null ? null : engineTask.report())
+                .engineError(engineTask == null ? null : engineTask.error())
                 .isBreaking(isBreaking)
                 .summary(run.getSummary())
                 .confidence(run.getConfidence())
