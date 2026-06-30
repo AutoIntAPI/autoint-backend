@@ -44,3 +44,7 @@ PROJECT_SUMMARY.md
 client_secret_*.json
 *.md
 !docs/manual-workflow-external-changes.md
+
+
+github-actions-autoint
+github-actions-autoint.pub
