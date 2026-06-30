@@ -130,3 +130,6 @@ GITHUB_PRIVATE_KEY_PATH=./gpautoint-pkcs8.pem
 ### 4) Restart app
 
 The key is loaded during application startup, so restart the backend after changing key files or env values.
+
+
+adding deploy using github actions
