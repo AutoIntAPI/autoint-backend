@@ -166,6 +166,11 @@ public class OrganizationMemberService {
 				.findByOrganizationIdAndUserId(organizationId, callerId)
 				.orElseThrow(() -> new NotFoundException("Current owner record not found"));
 
+		Organization organization = currentOwner.getOrganization();
+		if (organization != null && organization.getSlug() != null) {
+			organizationService.checkOrganizationSlugUnique(targetUserId, organization.getSlug());
+		}
+
 		OrganizationMember newOwner = organizationMemberRepository
 				.findByOrganizationIdAndUserId(organizationId, targetUserId)
 				.orElseThrow(() -> new NotFoundException(

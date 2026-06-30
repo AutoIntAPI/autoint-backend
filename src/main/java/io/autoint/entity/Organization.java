@@ -36,6 +36,9 @@ public class Organization {
     @Column(nullable = false, length = 100)
     private String name;
 
+    @Column(length = 100)
+    private String slug;
+
     @Column(length = 1000)
     private String description;
 

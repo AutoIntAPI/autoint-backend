@@ -35,6 +35,7 @@ import io.autoint.security.context.AuthorizationService;
 import io.autoint.mapper.ProjectMapper;
 import io.autoint.service.organization.OrganizationService;
 import io.autoint.service.user.UserService;
+import io.autoint.util.SlugUtils;
 import lombok.AllArgsConstructor;
 
 @Service
@@ -77,9 +78,14 @@ public class ProjectService {
                 OrganizationMemberRole.OWNER,
                 OrganizationMemberRole.ADMIN);
 
+        String name = req.getName().trim();
+        String slug = SlugUtils.generateSlug(name);
+        checkProjectSlugUnique(organizationId, slug);
+
         Project project = Project.builder()
                 .organization(organization)
-                .name(req.getName().trim())
+                .name(name)
+                .slug(slug)
                 .description(trimToNull(req.getDescription()))
                 .isPublic(Boolean.TRUE.equals(req.getIsPublic()))
                 .analysisInstructions(trimToNull(req.getAnalysisInstructions()))
@@ -143,7 +149,15 @@ public class ProjectService {
                 ProjectRole.ADMIN);
 
         if (req.getName() != null) {
-            project.setName(req.getName().trim());
+            String newName = req.getName().trim();
+            String newSlug = SlugUtils.generateSlug(newName);
+            
+            if (!newSlug.equals(project.getSlug())) {
+                checkProjectSlugUnique(project.getOrganization().getId(), newSlug);
+            }
+            
+            project.setName(newName);
+            project.setSlug(newSlug);
         }
         if (req.getDescription() != null) {
             project.setDescription(trimToNull(req.getDescription()));
@@ -261,4 +275,13 @@ public class ProjectService {
         return trimmed.isEmpty() ? null : trimmed;
     }
 
+    public void checkProjectSlugUnique(UUID organizationId, String slug) {
+        if (slug == null || slug.isEmpty()) return;
+        boolean exists = projectRepository.findByOrganizationId(organizationId).stream()
+                .map(Project::getSlug)
+                .anyMatch(slug::equals);
+        if (exists) {
+            throw new BadRequestException("A project with this name already exists in this organization.");
+        }
+    }
 }

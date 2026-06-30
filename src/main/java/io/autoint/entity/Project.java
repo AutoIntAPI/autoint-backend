@@ -46,6 +46,9 @@ public class Project {
     @Column(nullable = false, length = 100)
     private String name;
 
+    @Column(length = 100)
+    private String slug;
+
     @Column(length = 2000)
     private String description;
 

@@ -30,6 +30,7 @@ import io.autoint.repository.project.ProjectMemberRepository;
 import io.autoint.repository.project.ProjectRepository;
 import io.autoint.repository.user.UserRepository;
 import io.autoint.security.context.AuthorizationService;
+import io.autoint.util.SlugUtils;
 import lombok.AllArgsConstructor;
 
 @Service
@@ -61,8 +62,13 @@ public class OrganizationService {
 
     @Transactional
     public OrganizationDetailResponse createOrganization(UUID userId, CreateOrganizationRequest req) {
+        String name = req.getName().trim();
+        String slug = SlugUtils.generateSlug(name);
+        checkOrganizationSlugUnique(userId, slug);
+
         Organization organization = Organization.builder()
-                .name(req.getName().trim())
+                .name(name)
+                .slug(slug)
                 .description(trimToNull(req.getDescription()))
                 .build();
 
@@ -97,8 +103,12 @@ public class OrganizationService {
             return;
         }
 
+        String orgName = buildPersonalOrganizationName(user);
+        String slug = SlugUtils.generateSlug(orgName);
+        
         Organization organization = Organization.builder()
-                .name(buildPersonalOrganizationName(user))
+                .name(orgName)
+                .slug(slug)
                 .build();
         Organization savedOrg = organizationRepository.save(organization);
 
@@ -136,7 +146,15 @@ public class OrganizationService {
                 OrganizationMemberRole.ADMIN);
 
         if (req.getName() != null) {
-            organization.setName(req.getName().trim());
+            String newName = req.getName().trim();
+            String newSlug = SlugUtils.generateSlug(newName);
+            
+            if (!newSlug.equals(organization.getSlug())) {
+                checkOrganizationSlugUnique(userId, newSlug);
+            }
+            
+            organization.setName(newName);
+            organization.setSlug(newSlug);
         }
         if (req.getDescription() != null) {
             organization.setDescription(trimToNull(req.getDescription()));
@@ -260,5 +278,15 @@ public class OrganizationService {
             ownerName = ownerName.substring(0, maxOwnerLength).trim();
         }
         return ownerName + suffix;
+    }
+
+    public void checkOrganizationSlugUnique(UUID userId, String slug) {
+        if (slug == null || slug.isEmpty()) return;
+        boolean exists = organizationMemberRepository.findAllByUserId(userId).stream()
+                .map(m -> m.getOrganization().getSlug())
+                .anyMatch(slug::equals);
+        if (exists) {
+            throw new BadRequestException("An organization with this name already exists for this user.");
+        }
     }
 }
