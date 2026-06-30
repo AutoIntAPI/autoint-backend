@@ -19,6 +19,7 @@ public class DependencyAnalysisDispatchService {
     private final ProjectDependencyAnalysisRunService runService;
     private final ProjectRepoAttachmentRepository projectAttachmentRepository;
     private final GatewayAnalyzeAsyncClient gatewayAnalyzeAsyncClient;
+    private final io.autoint.service.gateway.GatewayCallbackUrlFactory callbackUrlFactory;
     private final GitHubRepoTokenResolver tokenResolver;
 
     @Async
@@ -42,7 +43,11 @@ public class DependencyAnalysisDispatchService {
             }
 
             gatewayAnalyzeAsyncClient.submitAsyncAnalysisFireAndForget(
-                    new GatewayAnalyzeAsyncClient.AsyncAnalyzeRequest(analysisRunId, repos, projectId.toString()));
+                    new GatewayAnalyzeAsyncClient.AsyncAnalyzeRequest(
+                            analysisRunId,
+                            repos,
+                            projectId.toString(),
+                            callbackUrlFactory.dependencyAnalysis(analysisRunId)));
         } catch (RuntimeException ex) {
             log.warn("Failed to dispatch dependency analysis. analysisRunId={}, reason={}",
                     analysisRunId, ex.getMessage(), ex);

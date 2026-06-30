@@ -10,8 +10,16 @@ import org.springframework.data.jpa.repository.EntityGraph;
 
 public interface PullRequestFixRunRepository extends JpaRepository<PullRequestFixRun, UUID> {
     List<PullRequestFixRun> findByAnalysisRunPullRequestIdOrderByCreatedAtDesc(UUID pullRequestId);
-    @EntityGraph(attributePaths = {"targetRepo", "analysisRun", "analysisRun.pullRequest"})
+    @EntityGraph(attributePaths = {"targetRepo", "targetRepo.githubInstallation", "analysisRun", "analysisRun.pullRequest"})
     Optional<PullRequestFixRun> findByIdAndAnalysisRunPullRequestId(UUID id, UUID pullRequestId);
+    @EntityGraph(attributePaths = {
+            "targetRepo",
+            "targetRepo.githubInstallation",
+            "analysisRun",
+            "analysisRun.pullRequest",
+            "analysisRun.pullRequest.repo",
+            "analysisRun.pullRequest.repo.githubInstallation"})
+    Optional<PullRequestFixRun> findDetailedById(UUID id);
     boolean existsByAnalysisRunPullRequestIdAndDownstreamServiceIdAndStatusIn(
             UUID pullRequestId, String downstreamServiceId, List<FixRunStatus> statuses);
 }

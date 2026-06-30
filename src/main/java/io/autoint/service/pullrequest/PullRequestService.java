@@ -121,7 +121,8 @@ public class PullRequestService {
     @Transactional
     public AnalyzeQueuedResponse analyzePullRequest(UUID projectId, UUID prId, UUID callerId, AnalyzePRRequest req) {
         PullRequest pr = findPullRequest(prId);
-        AnalysisRunResponse run = analysisWorkflowService.start(projectId, pr, callerId, AnalysisTrigger.MANUAL);
+        AnalysisRunResponse run = analysisWorkflowService.queue(projectId, pr, callerId, AnalysisTrigger.MANUAL);
+        analysisWorkflowService.dispatchAsync(run.getId());
         Instant estimatedCompletion = Instant.now().plus(PRConstants.ANALYSIS_ESTIMATED_MINUTES, ChronoUnit.MINUTES);
         return AnalyzeQueuedResponse.builder()
                 .message("Pull request queued for analysis.")

@@ -36,8 +36,8 @@ public class PullRequestFixRun {
     @JoinColumn(name = "analysis_run_id", nullable = false)
     private PullRequestAnalysisRun analysisRun;
 
-    @ManyToOne( optional = false)
-    @JoinColumn(name = "target_repo_id", nullable = false)
+    @ManyToOne
+    @JoinColumn(name = "target_repo_id")
     private Repo targetRepo;
 
     @ManyToOne( optional = false)

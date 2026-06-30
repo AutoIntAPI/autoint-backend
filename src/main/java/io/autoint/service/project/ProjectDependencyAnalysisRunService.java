@@ -129,6 +129,11 @@ public class ProjectDependencyAnalysisRunService {
         if (request.projectId() == null || !storedProjectId.toString().equals(request.projectId())) {
             throw new BadRequestException("Callback project_id does not match stored project: " + storedProjectId);
         }
+        if (run.getStatus() == AnalysisStatus.COMPLETED || run.getStatus() == AnalysisStatus.FAILED) {
+            log.info("Ignoring duplicate terminal dependency analysis callback. analysisRunId={}, projectId={}, currentStatus={}",
+                    analysisRunId, storedProjectId, run.getStatus());
+            return;
+        }
 
         AnalysisStatus status = parseStatus(request.status());
         run.setStatus(status);

@@ -52,6 +52,7 @@ autoint:
         base-url: ${APP_BASE_URL}
     gateway:
         base-url: ${AUTOINT_GATEWAY_BASE_URL:https://gateway-sfute.ondigitalocean.app}
+        callback-base-url: ${AUTOINT_CALLBACK_BASE_URL:${APP_BASE_URL}}
         connect-timeout: ${AUTOINT_GATEWAY_CONNECT_TIMEOUT:5s}
         analysis-timeout: ${AUTOINT_GATEWAY_ANALYSIS_TIMEOUT:30s}
         fix-timeout: ${AUTOINT_GATEWAY_FIX_TIMEOUT:180s}

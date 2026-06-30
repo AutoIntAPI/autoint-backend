@@ -49,6 +49,7 @@ public class GatewayFixGenerationClient {
             @JsonProperty("analysis_id") String analysisId,
             @JsonProperty("fix_id") String fixId,
             @JsonProperty("pr_id") String prId,
+            @JsonProperty("callback_url") String callbackUrl,
             @JsonProperty("downstream_service_id") String downstreamServiceId,
             @JsonProperty("api_changes") Map<String, Object> apiChanges,
             List<String> dependencies, @JsonProperty("affected_files") List<String> affectedFiles,

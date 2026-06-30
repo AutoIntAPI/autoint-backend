@@ -38,11 +38,12 @@ public class WebhookPRAnalysisEventListener {
 
         projectRepoAttachmentRepository.findByRepo(repo).forEach(attachment -> {
             try {
-                var run = analysisWorkflowService.start(
+                var run = analysisWorkflowService.queue(
                         attachment.getProject().getId(),
                         pr,
                         null,
                         AnalysisTrigger.WEBHOOK);
+                analysisWorkflowService.dispatchAsync(run.getId());
                 log.info("Queued webhook PR analysis. runId={}, projectId={}, repoId={}, prNumber={}",
                         run.getId(), attachment.getProject().getId(), repo.getId(), pr.getPrNumber());
             } catch (RuntimeException ex) {

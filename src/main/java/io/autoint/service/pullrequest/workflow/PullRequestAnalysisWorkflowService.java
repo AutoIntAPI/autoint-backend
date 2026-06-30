@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.UUID;
 
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 
 import io.autoint.dto.pullrequest.AnalysisRunResponse;
@@ -14,7 +15,6 @@ import io.autoint.entity.Repo;
 import io.autoint.enums.AnalysisTrigger;
 import io.autoint.enums.RepoStatus;
 import io.autoint.event.PRAnalysisQueuedEvent;
-import io.autoint.exception.GatewayServiceException;
 import io.autoint.repository.project.ProjectRepoAttachmentRepository;
 import io.autoint.service.gateway.GatewayDiffAnalysisClient;
 import io.autoint.service.gateway.WorkflowCapabilityService;
@@ -28,20 +28,31 @@ import lombok.extern.slf4j.Slf4j;
 public class PullRequestAnalysisWorkflowService {
 	private final AnalysisRunPersistenceService persistenceService;
 	private final GatewayDiffAnalysisClient gatewayClient;
+	private final io.autoint.service.gateway.GatewayCallbackUrlFactory callbackUrlFactory;
 	private final WorkflowCapabilityService capabilityService;
 	private final ProjectRepoAttachmentRepository attachmentRepository;
 	private final GitHubRepoTokenResolver tokenResolver;
 	private final GitHubApiClient gitHubApiClient;
 	private final ApplicationEventPublisher eventPublisher;
 
-	public AnalysisRunResponse start(UUID projectId, PullRequest pr, UUID callerId, AnalysisTrigger trigger) {
-		capabilityService.requireAnalysis();
+	public AnalysisRunResponse queue(UUID projectId, PullRequest pr, UUID callerId, AnalysisTrigger trigger) {
 		PullRequestAnalysisRun run = persistenceService.create(projectId, pr.getId(), callerId, trigger);
+		log.info("Queued PR analysis workflow. runId={}, projectId={}, prId={}, repoId={}, prNumber={}, trigger={}",
+				run.getId(), projectId, pr.getId(), pr.getRepo().getId(), pr.getPrNumber(), trigger);
+		return persistenceService.toResponse(run);
+	}
+
+	@Async
+	public void dispatchAsync(UUID runId) {
 		// TODO THIS SHOULD BE NEW ROW IN TABLE 
 		UUID fixId = UUID.randomUUID();
+		PullRequestAnalysisRun run = persistenceService.requireDetailed(runId);
+		PullRequest pr = run.getPullRequest();
+		UUID projectId = run.getProject().getId();
 		log.info("Starting PR analysis workflow. runId={}, projectId={}, fixId={}, prId={}, repoId={}, prNumber={}, trigger={}",
-				run.getId(), projectId, fixId, pr.getId(), pr.getRepo().getId(), pr.getPrNumber(), trigger);
+				run.getId(), projectId, fixId, pr.getId(), pr.getRepo().getId(), pr.getPrNumber(), run.getTrigger());
 		try {
+			capabilityService.requireAnalysis();
 			run = persistenceService.requireDetailed(run.getId());
 			Project project = run.getProject();
 			Repo repo = run.getPullRequest().getRepo();
@@ -76,7 +87,9 @@ public class PullRequestAnalysisWorkflowService {
                             repo.getFullName(), repo.getRepositoryUrl(),
                             info.baseBranch(), info.headBranch(), info.headSha(),
                             info.statusesUrl()),
-                    relatedRepositories, projectId, run.getId(), fixId, project.getAnalysisInstructions(),
+                    relatedRepositories, projectId, run.getId(), fixId,
+					callbackUrlFactory.pullRequestAnalysis(run.getId()),
+					project.getAnalysisInstructions(),
                     project.getPreferredReviewStyle(),
                     project.isIncludeSecurityReview());
 			GatewayDiffAnalysisClient.DiffAnalyzeResponse response = gatewayClient.submit(request);
@@ -88,17 +101,11 @@ public class PullRequestAnalysisWorkflowService {
 					run.getId(), pr.getId(), response.analysisId());
 			eventPublisher.publishEvent(
 					new PRAnalysisQueuedEvent(pr.getId(), repo.getId(), run.getId(), false));
-			return persistenceService.toResponse(persistenceService.require(run.getId()));
 		} catch (RuntimeException ex) {
 			persistenceService.markFailed(run.getId(), "DISPATCH_FAILED", ex.getMessage());
 			log.warn("PR analysis dispatch failed. runId={}, prId={}, repoFullName={}, exceptionType={}, reason={}",
 					run.getId(), pr.getId(), pr.getRepo().getFullName(),
 					ex.getClass().getSimpleName(), ex.getMessage(), ex);
-			if (ex instanceof GatewayServiceException gatewayException) {
-				throw new GatewayServiceException(gatewayException.getStatus(),
-						gatewayException.getMessage() + " Analysis run: " + run.getId());
-			}
-			throw ex;
 		}
 	}
 }

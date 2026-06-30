@@ -5,6 +5,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -42,6 +43,9 @@ public interface PullRequestRepository extends JpaRepository<PullRequest, UUID> 
 	boolean existsByRepoIdAndPrNumber(UUID repoId, int prNumber);
 
 	Optional<PullRequest> findByRepoIdAndPrNumber(UUID repoId, int prNumber);
+
+	@EntityGraph(attributePaths = {"repo", "repo.githubInstallation"})
+	Optional<PullRequest> findDetailedById(UUID id);
 
 	@Lock(LockModeType.PESSIMISTIC_WRITE)
 	@Query("SELECT pr FROM PullRequest pr WHERE pr.id = :prId")

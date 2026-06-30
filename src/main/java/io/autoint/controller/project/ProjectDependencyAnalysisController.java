@@ -44,6 +44,6 @@ public class ProjectDependencyAnalysisController {
         if (response.getRepoCount() != null && response.getRepoCount() > 0) {
             dispatchService.dispatchAsync(response.getAnalysisRunId());
         }
-        return ResponseEntity.status(HttpStatus.CREATED).body(response);
+        return ResponseEntity.status(HttpStatus.ACCEPTED).body(response);
     }
 }

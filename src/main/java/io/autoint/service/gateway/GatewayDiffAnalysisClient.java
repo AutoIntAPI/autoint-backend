@@ -80,6 +80,7 @@ public class GatewayDiffAnalysisClient {
             @JsonProperty("project_id") UUID projectId,
             @JsonProperty("analysis_id") UUID analysisId,
             @JsonProperty("fix_id") UUID fixId,
+            @JsonProperty("caller_callback_url") String callerCallbackUrl,
             @JsonProperty("analysis_instructions") String analysisInstructions,
             @JsonProperty("preferred_review_style") String preferredReviewStyle,
             @JsonProperty("include_security_review") boolean includeSecurityReview) {}

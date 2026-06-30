@@ -12,6 +12,7 @@ import org.springframework.context.annotation.Configuration;
 @ConfigurationProperties(prefix = "autoint.gateway")
 public class GatewayProperties {
     private String baseUrl = "https://gateway-sfute.ondigitalocean.app";
+    private String callbackBaseUrl;
     private Duration connectTimeout = Duration.ofSeconds(5);
     private Duration analysisTimeout = Duration.ofSeconds(30);
     private Duration fixTimeout = Duration.ofSeconds(180);

@@ -186,8 +186,10 @@ public class PullRequestController {
             @Valid @RequestBody StartFixRequest request) {
         UUID userId = authenticatedUserContextService.getCurrentUserId();
         authorizationService.requirePRWriteAccess(prId, userId);
+        FixRunResponse response = fixWorkflowService.start(projectId, prId, userId, request);
+        fixWorkflowService.dispatchStartAsync(projectId, prId, response.getId());
         return ResponseEntity.status(HttpStatus.ACCEPTED)
-                .body(fixWorkflowService.start(projectId, prId, userId, request));
+                .body(response);
     }
 
     @GetMapping("/{prId}/fixes")
@@ -212,6 +214,8 @@ public class PullRequestController {
             @Valid @RequestBody ResumeFixRequest request) {
         UUID userId = authenticatedUserContextService.getCurrentUserId();
         authorizationService.requirePRWriteAccess(prId, userId);
-        return ResponseEntity.ok(fixWorkflowService.resume(projectId, prId, fixRunId, request));
+        FixRunResponse response = fixWorkflowService.resume(projectId, prId, fixRunId, request);
+        fixWorkflowService.dispatchResumeAsync(fixRunId, request.decision(), request.notes());
+        return ResponseEntity.status(HttpStatus.ACCEPTED).body(response);
     }
 }
