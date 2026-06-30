@@ -102,56 +102,6 @@ public class WebhookService {
         eventPublisher.publishEvent(new WebhookReceivedEvent(RepoProvider.GITHUB, eventType, repo.getId(), prNumber));
     }
 
-    @Transactional
-    public void handleGitLabWebhook(String eventType, String tokenHeader, String rawBody) {
-        if (eventType == null || eventType.isBlank()) {
-            throw new IllegalArgumentException("X-Gitlab-Event header is missing.");
-        }
-
-        JsonNode root = parsePayload(rawBody);
-        String fullName = normalizeRepoFullName(getText(root.path("project").path("path_with_namespace")));
-        Repo repo = repoRepository.findByProviderAndFullName(RepoProvider.GITLAB, fullName)
-                .orElseThrow(() -> new NotFoundException(
-                        "No connected GitLab repository found for: " + fullName));
-
-        if (!validateGitLabToken(tokenHeader, repo.getWebhookSecret())) {
-            throw new UnauthorizedException("Invalid GitLab webhook token.");
-        }
-
-        if (!"Merge Request Hook".equals(eventType)) {
-            log.warn("Unhandled GitLab event type: {}", eventType);
-            return;
-        }
-
-        JsonNode objectAttributes = root.path("object_attributes");
-        String action = getText(objectAttributes.path("action"));
-        Integer prNumber = getInt(objectAttributes.path("iid"));
-        String prTitle = getText(objectAttributes.path("title"));
-        String author = getText(root.path("user").path("username"));
-        String sourceBranch = getText(objectAttributes.path("source_branch"));
-        String targetBranch = getText(objectAttributes.path("target_branch"));
-
-        if (prNumber == null || prTitle == null) {
-            log.warn("GitLab MR event missing required fields — skipping.");
-            return;
-        }
-
-        PRStatus prStatus = switch (action != null ? action : "") {
-            case "close" -> PRStatus.CLOSED;
-            case "merge" -> PRStatus.MERGED;
-            default -> PRStatus.OPEN;
-        };
-
-        upsertPullRequest(repo, prNumber, prTitle,
-                author != null ? author : "unknown",
-                sourceBranch != null ? sourceBranch : "",
-                targetBranch != null ? targetBranch : "",
-                prStatus);
-
-        // ⚠️ REVIEW LATER: queue_pr_analysis async side effect not yet implemented
-        eventPublisher.publishEvent(new WebhookReceivedEvent(RepoProvider.GITLAB, eventType, repo.getId(), prNumber));
-    }
-
     public boolean validateGitHubSignature(String payload, String signatureHeader, String secret) {
         if (signatureHeader == null || !signatureHeader.startsWith("sha256=")) {
             return false;
@@ -169,15 +119,6 @@ public class WebhookService {
             log.error("HMAC-SHA256 computation failed", e);
             return false;
         }
-    }
-
-    public boolean validateGitLabToken(String tokenHeader, String secret) {
-        if (tokenHeader == null || secret == null) {
-            return false;
-        }
-        return MessageDigest.isEqual(
-                tokenHeader.getBytes(StandardCharsets.UTF_8),
-                secret.getBytes(StandardCharsets.UTF_8));
     }
 
     // ── private helpers ───────────────────────────────────────────────────────

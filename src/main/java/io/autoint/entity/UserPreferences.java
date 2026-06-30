@@ -50,17 +50,9 @@ public class UserPreferences {
 
     @Builder.Default
     @Column(nullable = false)
-    private boolean slackNotifications = false;
-
-    @Builder.Default
-    @Column(nullable = false)
     private boolean breakingChangeAlerts = true;
 
     @Builder.Default
     @Column(nullable = false)
     private boolean weeklyDigest = false;
-
-    // Slack integration
-    @Column
-    private String slackWebhookUrl;
 }

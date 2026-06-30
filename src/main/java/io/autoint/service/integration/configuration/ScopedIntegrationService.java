@@ -2,7 +2,6 @@ package io.autoint.service.integration.configuration;
 
 import io.autoint.dto.integration.EmailIntegrationRequest;
 import io.autoint.dto.integration.IntegrationConfigResponse;
-import io.autoint.dto.integration.SlackIntegrationRequest;
 import io.autoint.dto.integration.TestIntegrationResponse;
 import io.autoint.entity.IntegrationRecipient;
 import io.autoint.entity.ScopedIntegrationConfig;
@@ -16,8 +15,6 @@ import io.autoint.repository.integration.ScopedIntegrationConfigRepository;
 import io.autoint.repository.organization.OrganizationRepository;
 import io.autoint.repository.project.ProjectRepository;
 import io.autoint.security.context.AuthorizationService;
-import io.autoint.service.integration.client.SlackService;
-import io.autoint.service.integration.crypto.IntegrationSecretCipher;
 import io.autoint.service.email.EmailService;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
@@ -38,9 +35,7 @@ public class ScopedIntegrationService {
     private final OrganizationRepository organizationRepository;
     private final ProjectRepository projectRepository;
     private final AuthorizationService authorizationService;
-    private final SlackService slackService;
     private final EmailService emailService;
-    private final IntegrationSecretCipher integrationSecretCipher;
 
     public IntegrationConfigResponse getIntegration(IntegrationScopeType scopeType, UUID scopeId, UUID callerId, IntegrationType type) {
         authorize(scopeType, scopeId, callerId);
@@ -48,21 +43,6 @@ public class ScopedIntegrationService {
                 .findByScopeTypeAndScopeIdAndIntegrationType(scopeType, scopeId, type)
                 .map(this::toResponse)
                 .orElse(new IntegrationConfigResponse(type, scopeType, scopeId, false, null, List.of()));
-    }
-
-    @Transactional
-    public IntegrationConfigResponse putSlack(
-            IntegrationScopeType scopeType,
-            UUID scopeId,
-            UUID callerId,
-            SlackIntegrationRequest request) {
-        authorize(scopeType, scopeId, callerId);
-        ScopedIntegrationConfig config = getOrCreate(scopeType, scopeId, IntegrationType.SLACK);
-        config.setEnabled(Boolean.TRUE.equals(request.enabled()));
-        String webhookUrl = slackService.normalizeAndValidateWebhookUrl(request.webhookUrl());
-        config.setEncryptedSecret(integrationSecretCipher.encrypt(webhookUrl));
-        config.getRecipients().clear();
-        return toResponse(scopedIntegrationConfigRepository.save(config));
     }
 
     @Transactional
@@ -74,7 +54,6 @@ public class ScopedIntegrationService {
         authorize(scopeType, scopeId, callerId);
         ScopedIntegrationConfig config = getOrCreate(scopeType, scopeId, IntegrationType.EMAIL);
         config.setEnabled(Boolean.TRUE.equals(request.enabled()));
-        config.setEncryptedSecret(null);
         config.getRecipients().clear();
         for (String recipient : normalizeRecipients(request.recipients())) {
             config.getRecipients().add(IntegrationRecipient.builder()
@@ -101,16 +80,8 @@ public class ScopedIntegrationService {
             throw new BadRequestException("No enabled integration configuration was found.");
         }
 
-        if (type == IntegrationType.SLACK) {
-            ScopedIntegrationConfig stored = scopedIntegrationConfigRepository
-                    .findByScopeTypeAndScopeIdAndIntegrationType(scopeType, scopeId, type)
-                    .orElseThrow(() -> new NotFoundException("Slack integration not found."));
-            slackService.sendMessage(integrationSecretCipher.decrypt(stored.getEncryptedSecret()),
-                    "AutoInt integration test. If you see this, it is working.");
-        } else {
-            for (String recipient : config.recipients()) {
-                emailService.sendTestEmail(recipient);
-            }
+        for (String recipient : config.recipients()) {
+            emailService.sendTestEmail(recipient);
         }
 
         return TestIntegrationResponse.builder()
@@ -154,9 +125,7 @@ public class ScopedIntegrationService {
                 config.getScopeType(),
                 config.getScopeId(),
                 config.isEnabled(),
-                config.getIntegrationType() == IntegrationType.SLACK
-                        ? maskWebhook(integrationSecretCipher.decrypt(config.getEncryptedSecret()))
-                        : null,
+                null,
                 config.getRecipients().stream().map(IntegrationRecipient::getEmail).toList());
     }
 
@@ -176,11 +145,4 @@ public class ScopedIntegrationService {
         return new ArrayList<>(unique);
     }
 
-    private String maskWebhook(String url) {
-        if (url == null || url.isBlank()) {
-            return null;
-        }
-        int lastSlash = url.lastIndexOf('/');
-        return lastSlash < 0 ? "***" : url.substring(0, lastSlash + 1) + "***";
-    }
 }

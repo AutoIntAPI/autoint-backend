@@ -145,9 +145,7 @@ public class PATRepoService {
 
         validateRepoNotAlreadyInstalled(validatedRepo.provider(), validatedRepo.fullName());
 
-        String webhookPath = req.getProvider() == RepoProvider.GITHUB
-                ? RepoConstants.WEBHOOK_BASE_PATH_GITHUB
-                : RepoConstants.WEBHOOK_BASE_PATH_GITLAB;
+        String webhookPath = RepoConstants.WEBHOOK_BASE_PATH_GITHUB;
 
         boolean autoAnalyze = req.getAutoAnalyze() == null || req.getAutoAnalyze();
 
@@ -256,9 +254,6 @@ public class PATRepoService {
             host = host.toLowerCase(Locale.ROOT);
             if (host.equals("github.com") || host.endsWith(".github.com")) {
                 return RepoProvider.GITHUB;
-            }
-            if (host.equals("gitlab.com") || host.endsWith(".gitlab.com")) {
-                return RepoProvider.GITLAB;
             }
             return null;
         } catch (IllegalArgumentException ex) {

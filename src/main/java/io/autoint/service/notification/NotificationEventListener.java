@@ -29,7 +29,7 @@ import lombok.extern.slf4j.Slf4j;
 /**
  * Listens to PR-lifecycle Spring application events and sends real
  * notifications
- * to all relevant users through their configured channels (email / Slack),
+ * to all relevant users through their configured channels,
  * respecting each user's {@code UserPreferences}.
  *
  * <p>

@@ -65,28 +65,4 @@ class WebhookControllerTest extends ControllerTestBase {
             .andExpect(status().isUnauthorized());
     }
 
-    // ─── GitLab Webhook ────────────────────────────────────────────────────────
-
-    @Test
-    void handleGitLabWebhook_missingEventHeader_returnsClientError() throws Exception {
-        // No X-Gitlab-Event — service throws IllegalArgumentException → 4xx
-        mockMvc.perform(post("/webhooks/gitlab")
-                .contentType(APPLICATION_JSON)
-                .content("{}"))
-            .andExpect(status().is4xxClientError());
-    }
-
-    @Test
-    void handleGitLabWebhook_unknownRepo_returns404() throws Exception {
-        String payload = """
-            {"project":{"path_with_namespace":"unknown/repo"}}
-            """;
-
-        mockMvc.perform(post("/webhooks/gitlab")
-                .contentType(APPLICATION_JSON)
-                .header("X-Gitlab-Event", "Merge Request Hook")
-                .header("X-Gitlab-Token", "sometoken")
-                .content(payload))
-            .andExpect(status().isNotFound());
-    }
 }

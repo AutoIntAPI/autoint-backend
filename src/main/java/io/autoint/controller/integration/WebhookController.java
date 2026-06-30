@@ -26,13 +26,4 @@ public class WebhookController {
         webhookService.handleGitHubWebhook(eventType, signatureHeader, rawBody);
         return ResponseEntity.ok(MessageResponse.builder().message("GitHub webhook received.").build());
     }
-
-    @PostMapping("/gitlab")
-    public ResponseEntity<MessageResponse> handleGitLabWebhook(
-            @RequestHeader(value = "X-Gitlab-Event", required = false) String eventType,
-            @RequestHeader(value = "X-Gitlab-Token", required = false) String tokenHeader,
-            @RequestBody String rawBody) {
-        webhookService.handleGitLabWebhook(eventType, tokenHeader, rawBody);
-        return ResponseEntity.ok(MessageResponse.builder().message("GitLab webhook received.").build());
-    }
 }

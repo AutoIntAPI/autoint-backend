@@ -98,17 +98,11 @@ public class UserService {
         if (request.getEmailNotifications() != null) {
             preferences.setEmailNotifications(request.getEmailNotifications());
         }
-        if (request.getSlackNotifications() != null) {
-            preferences.setSlackNotifications(request.getSlackNotifications());
-        }
         if (request.getBreakingChangeAlerts() != null) {
             preferences.setBreakingChangeAlerts(request.getBreakingChangeAlerts());
         }
         if (request.getWeeklyDigest() != null) {
             preferences.setWeeklyDigest(request.getWeeklyDigest());
-        }
-        if (request.getSlackWebhookUrl() != null) {
-            preferences.setSlackWebhookUrl(trimToNull(request.getSlackWebhookUrl()));
         }
         return toPreferencesResponse(userPreferencesRepository.save(preferences));
     }
@@ -312,19 +306,8 @@ public class UserService {
         return UserPreferencesResponse.builder()
                 .theme(preferences.getTheme())
                 .emailNotifications(preferences.isEmailNotifications())
-                .slackNotifications(preferences.isSlackNotifications())
                 .breakingChangeAlerts(preferences.isBreakingChangeAlerts())
                 .weeklyDigest(preferences.isWeeklyDigest())
-                .slackWebhookUrl(preferences.getSlackWebhookUrl())
                 .build();
     }
-
-    private String trimToNull(String value) {
-        if (value == null) {
-            return null;
-        }
-        String trimmed = value.trim();
-        return trimmed.isEmpty() ? null : trimmed;
-    }
-
 }
