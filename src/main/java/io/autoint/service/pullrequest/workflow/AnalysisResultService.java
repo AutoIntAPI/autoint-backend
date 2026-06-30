@@ -3,6 +3,7 @@ package io.autoint.service.pullrequest.workflow;
 import com.fasterxml.jackson.databind.JsonNode;
 import io.autoint.entity.PullRequestAnalysisRun;
 import io.autoint.enums.*;
+import io.autoint.event.PRAnalysisCompletedEvent;
 import io.autoint.repository.pullrequest.PullRequestAnalysisRunRepository;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -12,6 +13,7 @@ import java.util.Set;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -20,6 +22,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Slf4j
 public class AnalysisResultService {
     private final PullRequestAnalysisRunRepository runRepository;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Transactional
     public void apply(UUID runId, String status, JsonNode report, JsonNode error) {
@@ -70,6 +73,10 @@ public class AnalysisResultService {
             run.setEstimatedBlastRadius(blastRadius);
         }
         finish(run, AnalysisStatus.COMPLETED);
+        eventPublisher.publishEvent(new PRAnalysisCompletedEvent(
+                run.getId(),
+                run.getProject().getId(),
+                run.getPullRequest().getId()));
         log.info("Analysis completed successfully. runId={}, prId={}, breakingChangeCount={}, affectedServiceCount={}",
                 runId, run.getPullRequest().getId(),
                 changes != null && changes.isArray() ? changes.size() : 0, affectedServices.size());
