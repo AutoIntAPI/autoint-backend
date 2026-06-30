@@ -32,6 +32,11 @@ public class GatewayDependencyMapperClient {
                 new ParameterizedTypeReference<>() {});
     }
 
+    public List<ServiceDependency> getAllDependencies() {
+        return getList("/api/v1/dependency-mapper/services/dependencies/all",
+                new ParameterizedTypeReference<>() {});
+    }
+
     public List<ServiceApi> getApis(String id) {
         return getList("/api/v1/dependency-mapper/services/" + id + "/apis",
                 new ParameterizedTypeReference<>() {});

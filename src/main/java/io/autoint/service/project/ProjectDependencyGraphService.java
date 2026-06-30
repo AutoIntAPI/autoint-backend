@@ -62,11 +62,11 @@ public class ProjectDependencyGraphService {
                 })
                 .toList();
 
+        List<ServiceDependency> allDependencies = dependencyMapperClient.getAllDependencies();
         Set<String> edgeIds = new HashSet<>();
-        List<DependencyGraphEdgeResponse> edges = serviceIds.stream()
-                .flatMap(serviceId -> dependencyMapperClient.getDependencies(serviceId).stream()
-                        .filter(dependency -> isInternalDependency(dependency, serviceIds))
-                        .map(dependency -> toEdge(dependency, edgeIds)))
+        List<DependencyGraphEdgeResponse> edges = allDependencies.stream()
+                .filter(dependency -> isInternalDependency(dependency, serviceIds))
+                .map(dependency -> toEdge(dependency, edgeIds))
                 .filter(edge -> edge != null)
                 .toList();
 
