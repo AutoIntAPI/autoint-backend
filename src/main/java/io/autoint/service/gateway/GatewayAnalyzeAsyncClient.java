@@ -15,14 +15,12 @@ import io.autoint.config.GatewayProperties;
 import lombok.extern.slf4j.Slf4j;
 
 /**
- * Gateway client for triggering async dependency-mapper analysis on
- * newly-attached repos.
+ * Gateway client for triggering async dependency-mapper analysis.
  *
  * <p>
  * POSTs an {@link AsyncAnalyzeRequest} to
  * {@code POST /api/v1/dependency-mapper/analyze-async}. The caller must ensure
- * this is invoked only after the DB transaction has committed, such as from
- * {@code ProjectReposUpdatedEventListener}.
+ * this is invoked only after the DB transaction has committed.
  */
 @Service
 @Slf4j

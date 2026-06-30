@@ -29,18 +29,19 @@ public class ProjectDependencyAnalysisRunService {
     private final ProjectRepository projectRepository;
     private final ProjectRepoAttachmentRepository projectAttachmentRepository;
     private final AuthorizationService authorizationService;
+    private static final List<AnalysisStatus> ACTIVE_STATUSES =
+            List.of(AnalysisStatus.PENDING, AnalysisStatus.IN_PROGRESS);
 
     @Transactional
     public DependencyAnalysisRunResponse createQueuedRun(UUID projectId, UUID callerId) {
-        if (callerId != null) {
-            authorizationService.requireRole(callerId, projectId, ProjectRole.OWNER, ProjectRole.ADMIN);
-        }
-        ProjectDependencyAnalysisRun run = createRun(projectId);
-        return toResponse(run);
+        return toResponse(createQueuedRunForDispatch(projectId, callerId).run());
     }
 
     @Transactional
-    public ProjectDependencyAnalysisRun createSystemQueuedRun(UUID projectId) {
+    public DependencyAnalysisRunCreation createQueuedRunForDispatch(UUID projectId, UUID callerId) {
+        if (callerId != null) {
+            authorizationService.requireRole(callerId, projectId, ProjectRole.OWNER, ProjectRole.ADMIN);
+        }
         return createRun(projectId);
     }
 
@@ -160,9 +161,17 @@ public class ProjectDependencyAnalysisRunService {
                 analysisRunId, storedProjectId, status, run.getProgressPercentage());
     }
 
-    private ProjectDependencyAnalysisRun createRun(UUID projectId) {
+    private synchronized DependencyAnalysisRunCreation createRun(UUID projectId) {
         Project project = projectRepository.findById(projectId)
                 .orElseThrow(() -> new NotFoundException("Project not found: " + projectId));
+        ProjectDependencyAnalysisRun activeRun = runRepository
+                .findFirstByProjectIdAndStatusInOrderByCreatedAtDesc(projectId, ACTIVE_STATUSES)
+                .orElse(null);
+        if (activeRun != null) {
+            log.info("Reusing active dependency analysis run. projectId={}, analysisRunId={}, status={}",
+                    projectId, activeRun.getAnalysisRunId(), activeRun.getStatus());
+            return new DependencyAnalysisRunCreation(activeRun, false);
+        }
         int repoCount = projectAttachmentRepository.findReposByProjectId(projectId).size();
 
         ProjectDependencyAnalysisRun run = ProjectDependencyAnalysisRun.builder()
@@ -179,7 +188,7 @@ public class ProjectDependencyAnalysisRunService {
         if (repoCount == 0) {
             runRepository.markProjectRunsNotCurrent(projectId, saved.getAnalysisRunId());
         }
-        return saved;
+        return new DependencyAnalysisRunCreation(saved, true);
     }
 
     private ProjectDependencyAnalysisRun require(UUID analysisRunId) {
@@ -255,5 +264,8 @@ public class ProjectDependencyAnalysisRunService {
                 .createdAt(run.getCreatedAt())
                 .updatedAt(run.getUpdatedAt())
                 .build();
+    }
+
+    public record DependencyAnalysisRunCreation(ProjectDependencyAnalysisRun run, boolean created) {
     }
 }

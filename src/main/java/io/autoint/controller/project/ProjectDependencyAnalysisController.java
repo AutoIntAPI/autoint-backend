@@ -3,6 +3,7 @@ package io.autoint.controller.project;
 import io.autoint.dto.project.DependencyAnalysisRunResponse;
 import io.autoint.security.context.AuthenticatedUserContextService;
 import io.autoint.service.project.DependencyAnalysisDispatchService;
+import io.autoint.service.project.ProjectDependencyAnalysisRunService.DependencyAnalysisRunCreation;
 import io.autoint.service.project.ProjectDependencyAnalysisRunService;
 import java.util.List;
 import java.util.UUID;
@@ -40,8 +41,9 @@ public class ProjectDependencyAnalysisController {
     @PostMapping
     public ResponseEntity<DependencyAnalysisRunResponse> start(@PathVariable UUID projectId) {
         UUID userId = authenticatedUserContextService.getCurrentUserId();
-        DependencyAnalysisRunResponse response = runService.createQueuedRun(projectId, userId);
-        if (response.getRepoCount() != null && response.getRepoCount() > 0) {
+        DependencyAnalysisRunCreation creation = runService.createQueuedRunForDispatch(projectId, userId);
+        DependencyAnalysisRunResponse response = runService.toResponse(creation.run());
+        if (creation.created() && response.getRepoCount() != null && response.getRepoCount() > 0) {
             dispatchService.dispatchAsync(response.getAnalysisRunId());
         }
         return ResponseEntity.status(HttpStatus.ACCEPTED).body(response);
