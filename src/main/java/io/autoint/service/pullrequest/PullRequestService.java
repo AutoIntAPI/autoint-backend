@@ -177,7 +177,7 @@ public class PullRequestService {
                 .isBreaking(isBreaking)
                 .summary(run.getSummary())
                 .confidence(run.getConfidence())
-                .suggestedActions(run.getSuggestedActions())
+                .suggestedActions(run.getSuggestedActions() != null ? new java.util.ArrayList<>(run.getSuggestedActions()) : java.util.List.of())
                 .prId(pr.getId())
                 .prNumber(String.valueOf(pr.getPrNumber()))
                 .prTitle(pr.getTitle())
@@ -369,7 +369,7 @@ public class PullRequestService {
         LLMAnalysisResponse llmAnalysis = LLMAnalysisResponse.builder()
                 .summary(pr.getLlmSummary())
                 .confidence(pr.getLlmConfidence())
-                .suggestedActions(pr.getLlmSuggestedActions() != null ? pr.getLlmSuggestedActions() : List.of())
+                .suggestedActions(pr.getLlmSuggestedActions() != null ? new java.util.ArrayList<>(pr.getLlmSuggestedActions()) : List.of())
                 .build();
 
         return pullRequestMapper.toDetail(pr, bcResponses, dependencyImpact, llmAnalysis);

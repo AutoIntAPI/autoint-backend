@@ -102,7 +102,8 @@ public class AnalysisRunPersistenceService {
         String repoFullName = pr != null && pr.getRepo() != null ? pr.getRepo().getFullName() : null;
         return AnalysisRunResponse.builder().id(run.getId()).status(run.getStatus().name())
                 .trigger(run.getTrigger().name()).current(run.isCurrent()).gatewayTaskId(run.getGatewayTaskId())
-                .summary(run.getSummary()).confidence(run.getConfidence()).suggestedActions(run.getSuggestedActions())
+                .summary(run.getSummary()).confidence(run.getConfidence())
+                .suggestedActions(run.getSuggestedActions() != null ? new java.util.ArrayList<>(run.getSuggestedActions()) : java.util.List.of())
                 .errorCode(run.getErrorCode()).errorMessage(run.getErrorMessage()).startedAt(run.getStartedAt())
                 .completedAt(run.getCompletedAt()).createdAt(run.getCreatedAt())
                 .prId(pr != null ? pr.getId() : null)
