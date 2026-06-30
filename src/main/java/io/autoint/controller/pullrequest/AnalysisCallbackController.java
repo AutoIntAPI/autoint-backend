@@ -16,7 +16,7 @@ public class AnalysisCallbackController {
 
     @PostMapping("/{runId}/callback")
     public ResponseEntity<Void> callback(@PathVariable UUID runId, @Valid @RequestBody AnalysisCallbackRequest request) {
-        resultService.apply(runId, request.taskId(), request.status(), request.report(), request.error());
+        resultService.apply(runId, request.status(), request.report(), request.error());
         return ResponseEntity.noContent().build();
     }
 }

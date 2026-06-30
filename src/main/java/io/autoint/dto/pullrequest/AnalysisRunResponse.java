@@ -12,7 +12,6 @@ public class AnalysisRunResponse {
     private String status;
     private String trigger;
     private boolean current;
-    private String gatewayTaskId;
     private String summary;
     private Double confidence;
     private List<String> suggestedActions;

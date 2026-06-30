@@ -60,10 +60,12 @@ public class AnalysisRunPersistenceService {
     }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public void markDispatched(UUID runId, String taskId) {
+    public void markDispatched(UUID runId) {
         PullRequestAnalysisRun run = require(runId);
+        if (run.getStatus() != AnalysisStatus.PENDING) {
+            return;
+        }
         Instant now = Instant.now();
-        run.setGatewayTaskId(taskId);
         run.setStatus(AnalysisStatus.IN_PROGRESS);
         run.setStartedAt(now);
         run.setNextPollAt(now.plusSeconds(300));
@@ -101,7 +103,7 @@ public class AnalysisRunPersistenceService {
         String repoName = pr != null && pr.getRepo() != null ? pr.getRepo().getName() : null;
         String repoFullName = pr != null && pr.getRepo() != null ? pr.getRepo().getFullName() : null;
         return AnalysisRunResponse.builder().id(run.getId()).status(run.getStatus().name())
-                .trigger(run.getTrigger().name()).current(run.isCurrent()).gatewayTaskId(run.getGatewayTaskId())
+                .trigger(run.getTrigger().name()).current(run.isCurrent())
                 .summary(run.getSummary()).confidence(run.getConfidence())
                 .suggestedActions(run.getSuggestedActions() != null ? new java.util.ArrayList<>(run.getSuggestedActions()) : java.util.List.of())
                 .errorCode(run.getErrorCode()).errorMessage(run.getErrorMessage()).startedAt(run.getStartedAt())

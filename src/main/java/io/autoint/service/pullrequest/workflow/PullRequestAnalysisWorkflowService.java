@@ -83,7 +83,7 @@ public class PullRequestAnalysisWorkflowService {
 			if (response == null || response.analysisId() == null || response.analysisId().isBlank()) {
 				throw new IllegalStateException("Gateway analysis response did not include an analysis id.");
 			}
-			persistenceService.markDispatched(run.getId(), response.analysisId());
+			persistenceService.markDispatched(run.getId());
 			log.info("PR analysis dispatched to gateway. runId={}, prId={}, analysisId={}",
 					run.getId(), pr.getId(), response.analysisId());
 			eventPublisher.publishEvent(

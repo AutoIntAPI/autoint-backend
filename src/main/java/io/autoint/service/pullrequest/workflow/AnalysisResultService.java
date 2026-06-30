@@ -22,30 +22,26 @@ public class AnalysisResultService {
     private final PullRequestAnalysisRunRepository runRepository;
 
     @Transactional
-    public void apply(UUID runId, String taskId, String status, JsonNode report, JsonNode error) {
+    public void apply(UUID runId, String status, JsonNode report, JsonNode error) {
         PullRequestAnalysisRun run = runRepository.findById(runId).orElse(null);
         if (run == null) {
-            log.info("Ignoring analysis result for unknown run. runId={}, taskId={}, status={}", runId, taskId, status);
+            log.info("Ignoring analysis result for unknown run. runId={}, status={}", runId, status);
             return;
         }
         if (run.getStatus() == AnalysisStatus.COMPLETED || run.getStatus() == AnalysisStatus.FAILED) {
-            log.info("Ignoring duplicate terminal analysis result. runId={}, taskId={}, status={}, currentStatus={}",
-                    runId, taskId, status, run.getStatus());
+            log.info("Ignoring duplicate terminal analysis result. runId={}, status={}, currentStatus={}",
+                    runId, status, run.getStatus());
             return;
         }
-        if (run.getGatewayTaskId() == null || !run.getGatewayTaskId().equals(runId.toString())) {
-            log.warn("Stored gateway task id does not match run id. runId={}, storedGatewayTaskId={}",
-                    runId, run.getGatewayTaskId());
-        }
-        log.info("Applying analysis result. runId={}, prId={}, taskId={}, status={}",
-                runId, run.getPullRequest().getId(), taskId, status);
+        log.info("Applying analysis result. runId={}, prId={}, status={}",
+                runId, run.getPullRequest().getId(), status);
         if (!"COMPLETED".equalsIgnoreCase(status)) {
             run.setStatus(AnalysisStatus.FAILED);
             run.setErrorCode(text(error, "code", "ANALYSIS_FAILED"));
             run.setErrorMessage(text(error, "message", "Analysis failed."));
             finish(run, AnalysisStatus.FAILED);
-            log.info("Analysis finished with failure. runId={}, prId={}, taskId={}, errorCode={}",
-                    runId, run.getPullRequest().getId(), taskId, run.getErrorCode());
+            log.info("Analysis finished with failure. runId={}, prId={}, errorCode={}",
+                    runId, run.getPullRequest().getId(), run.getErrorCode());
             return;
         }
         run.setSummary(nullableText(report, "summary"));
@@ -74,8 +70,8 @@ public class AnalysisResultService {
             run.setEstimatedBlastRadius(blastRadius);
         }
         finish(run, AnalysisStatus.COMPLETED);
-        log.info("Analysis completed successfully. runId={}, prId={}, taskId={}, breakingChangeCount={}, affectedServiceCount={}",
-                runId, run.getPullRequest().getId(), taskId,
+        log.info("Analysis completed successfully. runId={}, prId={}, breakingChangeCount={}, affectedServiceCount={}",
+                runId, run.getPullRequest().getId(),
                 changes != null && changes.isArray() ? changes.size() : 0, affectedServices.size());
     }
 

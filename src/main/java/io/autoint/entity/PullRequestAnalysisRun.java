@@ -62,7 +62,6 @@ public class PullRequestAnalysisRun {
     @Column(name = "is_current", nullable = false)
     private boolean current = true;
 
-    private String gatewayTaskId;
     private String gatewayPrId;
 
     @Column(length = 5000)

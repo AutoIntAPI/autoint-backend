@@ -29,16 +29,16 @@ public class AnalysisPollingScheduler {
     private void poll(PullRequestAnalysisRun run) {
         if (run.getStartedAt() != null && run.getStartedAt().plusSeconds(1800).isBefore(Instant.now())) {
             persistenceService.markFailed(run.getId(), "ANALYSIS_TIMEOUT", "Analysis did not complete within 30 minutes.");
-            log.info("Analysis timed out while polling. runId={}, taskId={}", run.getId(), run.getGatewayTaskId());
+            log.info("Analysis timed out while polling. runId={}", run.getId());
             return;
         }
         try {
-            GatewayDiffAnalysisClient.AnalysisTaskResponse response = gatewayClient.getTask(run.getGatewayTaskId());
+            GatewayDiffAnalysisClient.AnalysisTaskResponse response = gatewayClient.getTask(run.getId().toString());
             if (response != null && ("COMPLETED".equalsIgnoreCase(response.status())
                     || "FAILED".equalsIgnoreCase(response.status()))) {
                 log.info("Polling received terminal analysis result. runId={}, analysisId={}, status={}",
                         run.getId(), response.analysisId(), response.status());
-                resultService.apply(run.getId(), response.analysisId(), response.status(), response.report(), response.error());
+                resultService.apply(run.getId(), response.status(), response.report(), response.error());
             } else {
                 scheduleNextPoll(run.getId());
             }
