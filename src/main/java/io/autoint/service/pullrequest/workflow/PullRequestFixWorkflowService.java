@@ -117,9 +117,10 @@ public class PullRequestFixWorkflowService {
                     "type", change.changeDegree() != null ? change.changeDegree().toUpperCase(Locale.ROOT) : "MINOR",
                     "endpoint", change.endpointUrl(),
                     "description", Objects.toString(change.description(), ""))).toList());
+            String callbackUrl = callbackUrlFactory.fixRun(run.getId());
             var gatewayRequest = new GatewayFixGenerationClient.FixRunRequest(
                     projectId.toString(), analysis.getId().toString(), run.getId().toString(),
-                    pr.getRepo().getFullName() + "#" + pr.getPrNumber(), callbackUrlFactory.fixRun(run.getId()),
+                    pr.getRepo().getFullName() + "#" + pr.getPrNumber(), callbackUrl, callbackUrl,
                     run.getDownstreamServiceId(), apiChanges,
                     List.of(), target.affectedFiles(), repo.getRepositoryUrl(), token, repo.getDefaultBranch(),
                     project.getMaxFixRetries(), project.getMinFixConfidenceScore(), project.isAllowFallbackConfidence(),
@@ -142,8 +143,12 @@ public class PullRequestFixWorkflowService {
         requireProjectPullRequest(projectId, prId);
         PullRequestFixRun run = fixRunRepository.findByIdAndAnalysisRunPullRequestId(runId, prId)
                 .orElseThrow(() -> new NotFoundException("Fix run not found: " + runId));
+        if (run.getStatus() != FixRunStatus.AWAITING_INPUT) {
+            run = syncAwaitingInputFromGateway(run);
+        }
         if (run.getStatus() != FixRunStatus.AWAITING_INPUT)
             throw new ConflictException("Fix run is not awaiting review.");
+        
         String normalizedDecision = normalize(request.decision());
         run.setReviewedAt(Instant.now());
         run.setStatus(FixRunStatus.RUNNING);
@@ -168,8 +173,11 @@ public class PullRequestFixWorkflowService {
             String decision = normalize(decisionValue);
             capabilityService.requireFix();
             String token = tokenResolver.resolveAccessToken(run.getTargetRepo());
+            String gatewayFixId = run.getGatewayRunId() != null && !run.getGatewayRunId().isBlank()
+                    ? run.getGatewayRunId()
+                    : run.getId().toString();
             persistenceService.apply(runId,
-                    fixClient.resume(run.getId().toString(),
+                    fixClient.resume(gatewayFixId,
                             new GatewayFixGenerationClient.FixResumeRequest(decision, notes, token)));
             log.info("Successfully dispatched fix review resume to gateway. runId={}", runId);
         } catch (RuntimeException ex) {
@@ -219,6 +227,33 @@ public class PullRequestFixWorkflowService {
             case "retry", "request_changes" -> "retry";
             case "reject", "cancel", "abort" -> "cancel";
             default -> throw new BadRequestException("Unsupported fix decision: " + value);
+        };
+    }
+
+    private PullRequestFixRun syncAwaitingInputFromGateway(PullRequestFixRun run) {
+        String gatewayFixId = run.getGatewayRunId() != null && !run.getGatewayRunId().isBlank()
+                ? run.getGatewayRunId()
+                : run.getId().toString();
+        try {
+            GatewayFixGenerationClient.FixRunResponse gatewayResponse = fixClient.get(gatewayFixId);
+            if (isAwaitingInput(gatewayResponse.status())) {
+                log.info("Syncing fix run awaiting-input state from gateway before resume. runId={}, gatewayFixId={}",
+                        run.getId(), gatewayFixId);
+                return persistenceService.apply(run.getId(), gatewayResponse);
+            }
+            log.info("Fix run is not awaiting input locally or in gateway. runId={}, localStatus={}, gatewayStatus={}",
+                    run.getId(), run.getStatus(), gatewayResponse.status());
+        } catch (RuntimeException ex) {
+            log.warn("Fix run gateway state sync before resume failed. runId={}, reason={}",
+                    run.getId(), ex.getMessage());
+        }
+        return run;
+    }
+
+    private static boolean isAwaitingInput(String status) {
+        return switch (status == null ? "" : status.toLowerCase(Locale.ROOT)) {
+            case "awaiting_input", "paused", "interrupted" -> true;
+            default -> false;
         };
     }
 
