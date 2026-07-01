@@ -69,7 +69,7 @@ public class GatewayDiffAnalysisClient {
     public record PullRequestMetadata(@JsonProperty("pr_number") String prNumber,
             @JsonProperty("pr_title") String prTitle, @JsonProperty("repo_name") String repoName,
             @JsonProperty("repo_url") String repoUrl, @JsonProperty("base_branch") String baseBranch,
-            @JsonProperty("head_branch") String headBranch, @JsonProperty("commit_sha") String commitSha,
+            @JsonProperty("head_branch") String headBranch,
             @JsonProperty("statuses_url") String statusesUrl) {
     }
 

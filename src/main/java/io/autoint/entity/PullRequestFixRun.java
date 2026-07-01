@@ -62,7 +62,6 @@ public class PullRequestFixRun {
     private String resultPrUrl;
     private Integer resultPrNumber;
     private String resultBranch;
-    private String resultCommitSha;
     private String errorCode;
     @Column(length = 5000) private String errorMessage;
     private Instant startedAt;
