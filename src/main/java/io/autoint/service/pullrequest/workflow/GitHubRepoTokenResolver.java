@@ -1,7 +1,5 @@
 package io.autoint.service.pullrequest.workflow;
 
-import java.time.Duration;
-
 import org.springframework.stereotype.Service;
 
 import io.autoint.entity.Repo;
@@ -13,8 +11,6 @@ import lombok.RequiredArgsConstructor;
 @Service
 @RequiredArgsConstructor
 public class GitHubRepoTokenResolver {
-
-    private static final Duration MINIMUM_TOKEN_VALIDITY = Duration.ofMinutes(10);
 
     private final GitHubApiClient gitHubApiClient;
     private final GitHubAppService gitHubAppService;
@@ -29,8 +25,8 @@ public class GitHubRepoTokenResolver {
             return accessToken;
         }
 
-        GitHubAppService.DelegatedGitHubToken token = gitHubAppService.getDelegatedInstallationToken(
-                installationId, MINIMUM_TOKEN_VALIDITY);
+        GitHubAppService.DelegatedGitHubToken token = gitHubAppService.refreshDelegatedInstallationToken(
+                installationId);
 
         try {
             gitHubApiClient.fetchRepo(repo.getFullName(), token.accessToken());
