@@ -22,6 +22,9 @@ import io.autoint.repository.pullrequest.PullRequestRepository;
 import io.autoint.security.context.AuthorizationService;
 import io.autoint.service.gateway.GatewayDependencyMapperClient;
 import io.autoint.service.gateway.GatewayDependencyMapperClient.ApiCall;
+import io.autoint.service.gateway.GatewayDependencyMapperClient.DashboardApi;
+import io.autoint.service.gateway.GatewayDependencyMapperClient.DashboardApiCall;
+import io.autoint.service.gateway.GatewayDependencyMapperClient.DependencyDashboard;
 import io.autoint.service.gateway.GatewayDependencyMapperClient.ServiceApi;
 import io.autoint.service.gateway.GatewayDependencyMapperClient.ServiceSummary;
 import io.autoint.service.gateway.GatewayDiffAnalysisClient;
@@ -83,7 +86,7 @@ public class ProjectDashboardService {
             openBreakingChanges.addAll(breakingChanges);
         }
 
-        DependencySnapshot dependencySnapshot = loadDependencySnapshot(repos, warnings);
+        DependencySnapshot dependencySnapshot = loadDependencySnapshot(projectId, repos, warnings);
         ImpactSnapshot impactSnapshot = buildImpactSnapshot(openCurrentRuns, changesByRunId, dependencySnapshot);
 
         Summary summary = Summary.builder()
@@ -106,61 +109,49 @@ public class ProjectDashboardService {
                 .build();
     }
 
-    private DependencySnapshot loadDependencySnapshot(List<Repo> repos, List<String> warnings) {
+    private DependencySnapshot loadDependencySnapshot(UUID projectId, List<Repo> repos, List<String> warnings) {
         if (repos.isEmpty()) {
             return DependencySnapshot.empty();
         }
         try {
-            List<ServiceSummary> services = dependencyMapperClient.listServices();
+            DependencyDashboard dashboard = dependencyMapperClient.getProjectDashboard(projectId);
+            List<ServiceSummary> services = dashboard.services() == null ? List.of() : dashboard.services();
+            List<DashboardApi> dashboardApis = dashboard.apis() == null ? List.of() : dashboard.apis();
+            List<DashboardApiCall> dashboardApiCalls = dashboard.apiCalls() == null ? List.of() : dashboard.apiCalls();
             Map<String, Repo> reposByServiceId = matchServicesToRepos(services, repos);
-            Set<String> projectServiceIds = reposByServiceId.keySet();
             Map<String, ServiceSummary> servicesById = new LinkedHashMap<>();
             Map<String, List<ServiceApi>> apisByServiceId = new HashMap<>();
             Map<String, List<ApiCall>> callsByApiId = new HashMap<>();
-            int endpointCount = 0;
-            int endpointCallCount = 0;
 
             for (ServiceSummary service : services) {
-                if (!projectServiceIds.contains(service.id())) {
+                if (service.id() == null || service.id().isBlank()) {
                     continue;
                 }
                 servicesById.put(service.id(), service);
-                List<ServiceApi> apis = safeGetApis(service.id(), warnings);
-                apisByServiceId.put(service.id(), apis);
-                endpointCount += apis.size();
-                for (ServiceApi api : apis) {
-                    if (api.id() == null || api.id().isBlank()) {
-                        continue;
-                    }
-                    List<ApiCall> calls = safeGetApiCalls(api.id(), warnings);
-                    callsByApiId.put(api.id(), calls);
-                    endpointCallCount += calls.size();
+            }
+
+            for (DashboardApi api : dashboardApis) {
+                if (api.id() == null || api.id().isBlank() || api.serviceId() == null || api.serviceId().isBlank()) {
+                    continue;
                 }
+                apisByServiceId.computeIfAbsent(api.serviceId(), ignored -> new ArrayList<>())
+                        .add(new ServiceApi(api.id(), api.method(), api.endpoint()));
+            }
+
+            for (DashboardApiCall call : dashboardApiCalls) {
+                if (call.id() == null || call.id().isBlank() || call.apiId() == null || call.apiId().isBlank()) {
+                    continue;
+                }
+                callsByApiId.computeIfAbsent(call.apiId(), ignored -> new ArrayList<>())
+                        .add(new ApiCall(call.id(), call.serviceFromId(), call.serviceToId(), null));
             }
 
             return new DependencySnapshot(servicesById, reposByServiceId, apisByServiceId, callsByApiId,
-                    endpointCount, endpointCallCount);
+                    dashboard.summary() == null ? dashboardApis.size() : dashboard.summary().endpointsCount(),
+                    dashboard.summary() == null ? dashboardApiCalls.size() : dashboard.summary().endpointCallsCount());
         } catch (Exception ex) {
             warnings.add("Dependency mapper data could not be loaded.");
             return DependencySnapshot.empty();
-        }
-    }
-
-    private List<ServiceApi> safeGetApis(String serviceId, List<String> warnings) {
-        try {
-            return dependencyMapperClient.getApis(serviceId);
-        } catch (Exception ex) {
-            warnings.add("Some service endpoints could not be loaded.");
-            return List.of();
-        }
-    }
-
-    private List<ApiCall> safeGetApiCalls(String apiId, List<String> warnings) {
-        try {
-            return dependencyMapperClient.getApiCalls(apiId);
-        } catch (Exception ex) {
-            warnings.add("Some endpoint call data could not be loaded.");
-            return List.of();
         }
     }
 

@@ -5,6 +5,7 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import io.autoint.config.GatewayProperties;
 import java.util.List;
+import java.util.UUID;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
@@ -47,6 +48,12 @@ public class GatewayDependencyMapperClient {
                 new ParameterizedTypeReference<>() {});
     }
 
+    public DependencyDashboard getProjectDashboard(UUID projectId) {
+        DependencyDashboard result = get("/api/v1/dependency-mapper/projects/" + projectId + "/dashboard",
+                DependencyDashboard.class);
+        return result == null ? DependencyDashboard.empty() : result;
+    }
+
     private <T> T get(String path, Class<T> type) {
         try {
             return client.get().uri(path).retrieve().body(type);
@@ -86,4 +93,32 @@ public class GatewayDependencyMapperClient {
             @JsonProperty("service_from_id") @JsonAlias({"serviceFromId", "source_service_id"}) String serviceFromId,
             @JsonProperty("service_to_id") @JsonAlias({"serviceToId", "target_service_id"}) String serviceToId,
             @JsonProperty("file_path") @JsonAlias("foundIn") String filePath) {}
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record DependencyDashboard(DashboardSummary summary,
+            List<ServiceSummary> services,
+            List<DashboardApi> apis,
+            @JsonProperty("api_calls") @JsonAlias("apiCalls") List<DashboardApiCall> apiCalls) {
+        public static DependencyDashboard empty() {
+            return new DependencyDashboard(new DashboardSummary(0, 0, 0), List.of(), List.of(), List.of());
+        }
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record DashboardSummary(
+            @JsonProperty("total_services") @JsonAlias("totalServices") int totalServices,
+            @JsonProperty("endpoints_count") @JsonAlias("endpointsCount") int endpointsCount,
+            @JsonProperty("endpoint_calls_count") @JsonAlias("endpointCallsCount") int endpointCallsCount) {}
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record DashboardApi(String id,
+            @JsonProperty("service_id") @JsonAlias("serviceId") String serviceId,
+            String method,
+            @JsonAlias({"path", "endpoint_url"}) String endpoint) {}
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record DashboardApiCall(String id,
+            @JsonProperty("api_id") @JsonAlias("apiId") String apiId,
+            @JsonProperty("service_from_id") @JsonAlias("serviceFromId") String serviceFromId,
+            @JsonProperty("service_to_id") @JsonAlias("serviceToId") String serviceToId) {}
 }
