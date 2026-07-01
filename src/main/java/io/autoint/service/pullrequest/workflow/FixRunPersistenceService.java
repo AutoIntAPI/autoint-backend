@@ -112,6 +112,11 @@ public class FixRunPersistenceService {
         return repository.findById(id).orElseThrow(() -> new NotFoundException("Fix run not found: " + id));
     }
 
+    @Transactional(readOnly = true, propagation = Propagation.REQUIRES_NEW)
+    public PullRequestFixRun requireDetailed(UUID id) {
+        return repository.findDetailedById(id).orElseThrow(() -> new NotFoundException("Fix run not found: " + id));
+    }
+
     public FixRunResponse toResponse(PullRequestFixRun run) {
         return FixRunResponse.builder().id(run.getId())
                 .downstreamServiceId(run.getDownstreamServiceId()).status(run.getStatus().name())

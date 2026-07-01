@@ -137,6 +137,7 @@ public class PullRequestFixWorkflowService {
         }
     }
 
+    @Transactional
     public FixRunResponse resume(UUID projectId, UUID prId, UUID runId, ResumeFixRequest request) {
         log.info("Received fix review decision. runId={}, prId={}, decision={}", runId, prId, request.decision());
         requireActiveProject(projectId);
@@ -168,8 +169,7 @@ public class PullRequestFixWorkflowService {
         try {
             log.info("Dispatching fix review resume async. runId={}, decision={}, hasNotes={}", runId, decisionValue,
                     notes != null && !notes.isBlank());
-            PullRequestFixRun run = fixRunRepository.findDetailedById(runId)
-                    .orElseThrow(() -> new NotFoundException("Fix run not found: " + runId));
+            PullRequestFixRun run = persistenceService.requireDetailed(runId);
             String decision = normalize(decisionValue);
             capabilityService.requireFix();
             String token = tokenResolver.resolveAccessToken(run.getTargetRepo());
