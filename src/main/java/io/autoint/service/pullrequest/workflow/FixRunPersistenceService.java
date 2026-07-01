@@ -36,6 +36,8 @@ public class FixRunPersistenceService {
     public void fail(UUID id, String code, String message) {
         PullRequestFixRun run = require(id);
         run.setStatus(FixRunStatus.FAILED);
+        run.setErrorCode(code);
+        run.setErrorMessage(message);
         run.setCompletedAt(Instant.now());
     }
 
@@ -94,6 +96,11 @@ public class FixRunPersistenceService {
             run.setInterruptPayload(request.interrupt().toString());
         }
 
+        if (request.error() != null && !request.error().isNull()) {
+            run.setErrorCode(extractErrorCode(request.error()));
+            run.setErrorMessage(extractErrorMessage(request.error()));
+        }
+
         if (isTerminal(run.getStatus())) {
             run.setCompletedAt(Instant.now());
             log.info("Fix run reached terminal status from callback. runId={}, status={}, completedAt={}", id, run.getStatus(), run.getCompletedAt());
@@ -108,6 +115,7 @@ public class FixRunPersistenceService {
     public FixRunResponse toResponse(PullRequestFixRun run) {
         return FixRunResponse.builder().id(run.getId())
                 .downstreamServiceId(run.getDownstreamServiceId()).status(run.getStatus().name())
+                .errorCode(run.getErrorCode()).errorMessage(run.getErrorMessage())
                 .createdAt(run.getCreatedAt()).completedAt(run.getCompletedAt()).build();
     }
 
@@ -122,5 +130,28 @@ public class FixRunPersistenceService {
     }
     private static boolean isTerminal(FixRunStatus status) {
         return status == FixRunStatus.COMPLETED || status == FixRunStatus.FAILED || status == FixRunStatus.CANCELLED;
+    }
+
+    private static String extractErrorCode(com.fasterxml.jackson.databind.JsonNode error) {
+        if (error.hasNonNull("code")) {
+            return error.get("code").asText();
+        }
+        if (error.hasNonNull("error")) {
+            return error.get("error").asText();
+        }
+        return null;
+    }
+
+    private static String extractErrorMessage(com.fasterxml.jackson.databind.JsonNode error) {
+        if (error.hasNonNull("message")) {
+            return error.get("message").asText();
+        }
+        if (error.hasNonNull("detail")) {
+            return error.get("detail").asText();
+        }
+        if (error.isTextual()) {
+            return error.asText();
+        }
+        return error.toString();
     }
 }

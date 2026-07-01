@@ -20,6 +20,8 @@ public class ProjectFixRunMetadataResponse {
     private String repositoryFullName;
     private String targetRepositoryName;
     private String targetRepositoryFullName;
+    private String errorCode;
+    private String errorMessage;
     private Instant createdAt;
     private Instant startedAt;
     private Instant completedAt;

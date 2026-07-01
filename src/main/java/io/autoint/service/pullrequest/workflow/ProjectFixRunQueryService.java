@@ -77,6 +77,8 @@ public class ProjectFixRunQueryService {
                 .repositoryFullName(sourceRepo.getFullName())
                 .targetRepositoryName(targetRepo == null ? null : targetRepo.getName())
                 .targetRepositoryFullName(targetRepo == null ? null : targetRepo.getFullName())
+                .errorCode(run.getErrorCode())
+                .errorMessage(run.getErrorMessage())
                 .createdAt(run.getCreatedAt())
                 .startedAt(run.getStartedAt())
                 .completedAt(run.getCompletedAt())
