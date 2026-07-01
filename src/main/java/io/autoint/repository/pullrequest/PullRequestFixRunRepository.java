@@ -39,6 +39,7 @@ public interface PullRequestFixRunRepository extends JpaRepository<PullRequestFi
 			"targetRepo",
 			"targetRepo.githubInstallation",
 			"analysisRun",
+			"analysisRun.project",
 			"analysisRun.pullRequest",
 			"analysisRun.pullRequest.repo",
 			"analysisRun.pullRequest.repo.githubInstallation" })

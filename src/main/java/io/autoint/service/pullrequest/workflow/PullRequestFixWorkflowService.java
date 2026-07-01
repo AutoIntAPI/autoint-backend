@@ -172,7 +172,8 @@ public class PullRequestFixWorkflowService {
             PullRequestFixRun run = persistenceService.requireDetailed(runId);
             String decision = normalize(decisionValue);
             capabilityService.requireFix();
-            String token = tokenResolver.resolveAccessToken(run.getTargetRepo());
+            Repo targetRepo = resolveResumeTargetRepo(run);
+            String token = tokenResolver.resolveAccessToken(targetRepo);
             String gatewayFixId = run.getGatewayRunId() != null && !run.getGatewayRunId().isBlank()
                     ? run.getGatewayRunId()
                     : run.getId().toString();
@@ -184,6 +185,31 @@ public class PullRequestFixWorkflowService {
             persistenceService.fail(runId, "RESUME_FAILED", ex.getMessage());
             log.warn("Fix resume dispatch failed. runId={}, reason={}", runId, ex.getMessage(), ex);
         }
+    }
+
+    private Repo resolveResumeTargetRepo(PullRequestFixRun run) {
+        if (run.getTargetRepo() != null) {
+            return run.getTargetRepo();
+        }
+
+        PullRequestAnalysisRun analysisRun = run.getAnalysisRun();
+        UUID projectId = analysisRun.getProject().getId();
+        PullRequest pullRequest = analysisRun.getPullRequest();
+        UUID prId = pullRequest.getId();
+        List<Repo> attachedRepos = attachmentRepository.findReposByProjectId(projectId);
+        Repo repo = targets(projectId, prId).stream()
+                .filter(item -> item.serviceId().equals(run.getDownstreamServiceId()))
+                .findFirst()
+                .flatMap(target -> attachedRepos.stream()
+                        .filter(attachedRepo -> attachedRepo.getId().equals(target.repositoryId()))
+                        .findFirst())
+                .orElseGet(pullRequest::getRepo);
+        if (repo == null) {
+            throw new NotFoundException("Resume target repository could not be resolved for fix run: " + run.getId());
+        }
+        run.setTargetRepo(repo);
+        persistenceService.save(run);
+        return repo;
     }
 
     @Transactional(readOnly = true)
