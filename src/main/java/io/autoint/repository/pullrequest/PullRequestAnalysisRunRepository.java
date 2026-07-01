@@ -41,7 +41,14 @@ public interface PullRequestAnalysisRunRepository extends JpaRepository<PullRequ
             """)
     List<PullRequestAnalysisRun> findCurrentCompletedOpenPrRunsByProjectId(@Param("projectId") UUID projectId);
 
-    @EntityGraph(attributePaths = {"pullRequest", "pullRequest.repo", "pullRequest.repo.githubInstallation", "project", "requestedBy"})
+    @EntityGraph(attributePaths = {
+            "pullRequest",
+            "pullRequest.repo",
+            "pullRequest.repo.githubInstallation",
+            "project",
+            "requestedBy",
+            "suggestedActions"
+    })
     Optional<PullRequestAnalysisRun> findDetailedById(UUID id);
 
 }
