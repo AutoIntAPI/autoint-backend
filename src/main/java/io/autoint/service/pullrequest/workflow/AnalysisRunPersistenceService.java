@@ -60,10 +60,11 @@ public class AnalysisRunPersistenceService {
     }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public void markDispatched(UUID runId) {
-        PullRequestAnalysisRun run = require(runId);
+    public boolean tryMarkDispatched(UUID runId) {
+        PullRequestAnalysisRun run = runRepository.findByIdForUpdate(runId)
+                .orElseThrow(() -> new NotFoundException("Analysis run not found: " + runId));
         if (run.getStatus() != AnalysisStatus.PENDING) {
-            return;
+            return false;
         }
         Instant now = Instant.now();
         run.setStatus(AnalysisStatus.IN_PROGRESS);
@@ -71,6 +72,7 @@ public class AnalysisRunPersistenceService {
         run.setNextPollAt(now.plusSeconds(300));
         run.getPullRequest().setAnalysisStatus(AnalysisStatus.IN_PROGRESS);
         run.getPullRequest().setAnalysisStartedAt(now);
+        return true;
     }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)

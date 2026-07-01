@@ -1,7 +1,5 @@
 package io.autoint.service.gateway;
 
-import io.autoint.exception.GatewayServiceException;
-import java.net.SocketTimeoutException;
 import java.time.Duration;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
@@ -9,6 +7,7 @@ import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestClientResponseException;
+import org.springframework.web.server.ResponseStatusException;
 
 @Slf4j
 final class GatewayClientSupport {
@@ -21,7 +20,7 @@ final class GatewayClientSupport {
         return RestClient.builder().baseUrl(baseUrl).requestFactory(factory).build();
     }
 
-    static GatewayServiceException translate(String operation, RestClientException exception) {
+    static ResponseStatusException translate(String operation, RestClientException exception) {
         if (exception instanceof RestClientResponseException responseException) {
             String responseBody = sanitizeBody(responseException.getResponseBodyAsString());
             log.warn(
@@ -30,10 +29,7 @@ final class GatewayClientSupport {
                     responseException.getStatusCode().value(),
                     responseException.getStatusText(),
                     responseBody);
-            HttpStatus status = responseException.getStatusCode().is5xxServerError()
-                    ? HttpStatus.BAD_GATEWAY
-                    : HttpStatus.SERVICE_UNAVAILABLE;
-            return new GatewayServiceException(status,
+            return internalServerError(
                     operation + " failed through the gateway (HTTP " + responseException.getStatusCode().value() + ").");
         }
         Throwable cause = exception.getCause();
@@ -42,10 +38,11 @@ final class GatewayClientSupport {
                 exception.getClass().getSimpleName(),
                 cause == null ? null : cause.getClass().getSimpleName(),
                 exception.getMessage());
-        HttpStatus status = cause instanceof SocketTimeoutException
-                ? HttpStatus.GATEWAY_TIMEOUT
-                : HttpStatus.BAD_GATEWAY;
-        return new GatewayServiceException(status, operation + " failed because the gateway is unavailable.");
+        return internalServerError(operation + " failed because the gateway is unavailable.");
+    }
+
+    private static ResponseStatusException internalServerError(String reason) {
+        return new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, reason);
     }
 
     private static String sanitizeBody(String body) {

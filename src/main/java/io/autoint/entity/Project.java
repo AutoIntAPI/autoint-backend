@@ -114,4 +114,8 @@ public class Project {
     @Builder.Default
     @OneToMany(mappedBy = "project", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<ProjectRepoAttachment> repoAttachments = new ArrayList<>();
+
+    @Builder.Default
+    @Column(name = "automatic_fix", nullable = false)
+    private boolean automaticFix = true;
 }

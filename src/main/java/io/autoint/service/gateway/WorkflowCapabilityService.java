@@ -1,14 +1,18 @@
 package io.autoint.service.gateway;
 
-import io.autoint.config.GatewayProperties;
-import io.autoint.dto.pullrequest.WorkflowCapabilitiesResponse;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
-import lombok.extern.slf4j.Slf4j;
+
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
+import org.springframework.web.server.ResponseStatusException;
+
+import io.autoint.config.GatewayProperties;
+import io.autoint.dto.pullrequest.WorkflowCapabilitiesResponse;
+import lombok.extern.slf4j.Slf4j;
 
 @Service
 @Slf4j
@@ -40,14 +44,16 @@ public class WorkflowCapabilityService {
 
     public void requireAnalysis() {
         WorkflowCapabilitiesResponse value = getCapabilities();
-        if (!value.analysisAvailable()) throw new io.autoint.exception.GatewayServiceException(
-                org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE, value.reason());
+        if (!value.analysisAvailable()) throw internalServerError(value.reason());
     }
 
     public void requireFix() {
         WorkflowCapabilitiesResponse value = getCapabilities();
-        if (!value.fixAvailable()) throw new io.autoint.exception.GatewayServiceException(
-                org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE, value.reason());
+        if (!value.fixAvailable()) throw internalServerError(value.reason());
+    }
+
+    private ResponseStatusException internalServerError(String reason) {
+        return new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, reason);
     }
 
     private WorkflowCapabilitiesResponse checkGateway() {

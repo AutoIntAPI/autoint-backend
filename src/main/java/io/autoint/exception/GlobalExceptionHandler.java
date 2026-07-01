@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.multipart.support.MissingServletRequestPartException;
+import org.springframework.web.server.ResponseStatusException;
 
 import io.autoint.api.ApiRequestContext;
 import io.autoint.api.ApiResponseFactory;
@@ -63,10 +64,13 @@ public class GlobalExceptionHandler {
         return buildResponse(HttpStatus.UNPROCESSABLE_ENTITY, "UNPROCESSABLE", ex.getMessage(), request);
     }
 
-    @ExceptionHandler(GatewayServiceException.class)
-    public ResponseEntity<ApiResponse<Void>> handleGatewayService(
-            GatewayServiceException ex, HttpServletRequest request) {
-        return buildResponse(ex.getStatus(), "GATEWAY_SERVICE_ERROR", ex.getMessage(), request);
+    @ExceptionHandler(ResponseStatusException.class)
+    public ResponseEntity<ApiResponse<Void>> handleResponseStatus(
+            ResponseStatusException ex, HttpServletRequest request) {
+        HttpStatus status = HttpStatus.valueOf(ex.getStatusCode().value());
+        String code = status.is5xxServerError() ? "INTERNAL_ERROR" : "HTTP_ERROR";
+        String message = ex.getReason() == null ? ex.getMessage() : ex.getReason();
+        return buildResponse(status, code, message, request);
     }
 
     @ExceptionHandler({ BadCredentialsException.class, UsernameNotFoundException.class })

@@ -9,6 +9,7 @@ import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.EntityGraph;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -50,5 +51,14 @@ public interface PullRequestAnalysisRunRepository extends JpaRepository<PullRequ
             "suggestedActions"
     })
     Optional<PullRequestAnalysisRun> findDetailedById(UUID id);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+            SELECT run
+            FROM PullRequestAnalysisRun run
+            JOIN FETCH run.pullRequest pr
+            WHERE run.id = :id
+            """)
+    Optional<PullRequestAnalysisRun> findByIdForUpdate(@Param("id") UUID id);
 
 }
