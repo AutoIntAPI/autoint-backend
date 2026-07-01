@@ -1,15 +1,20 @@
 package io.autoint.service.gateway;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.annotation.JsonProperty;
-import io.autoint.config.GatewayProperties;
 import java.util.List;
 import java.util.Map;
+
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
+import com.fasterxml.jackson.databind.JsonNode;
+
+import io.autoint.config.GatewayProperties;
+import lombok.extern.slf4j.Slf4j;
+
 @Service
+@Slf4j
 public class GatewayFixGenerationClient {
     private final RestClient client;
 
@@ -38,6 +43,7 @@ public class GatewayFixGenerationClient {
 
     public FixRunResponse resume(String fixId, FixResumeRequest request) {
         try {
+            log.info("Resuming fix run. fixId={}, request={}", fixId, request);
             return client.post().uri("/api/v1/fix-generation/fixes/{fixId}/resume", fixId).body(request)
                     .retrieve().body(FixRunResponse.class);
         } catch (RestClientException ex) {
@@ -62,10 +68,14 @@ public class GatewayFixGenerationClient {
             @JsonProperty("score_confidence") boolean scoreConfidence,
             @JsonProperty("interactive_review_enabled") boolean interactiveReviewEnabled,
             @JsonProperty("semantic_review_enabled") boolean semanticReviewEnabled,
-            @JsonProperty("semantic_min_confidence_score") double semanticMinConfidenceScore) {}
+            @JsonProperty("semantic_min_confidence_score") double semanticMinConfidenceScore) {
+    }
 
     public record FixResumeRequest(String decision, String notes,
-            @JsonProperty("github_access_token") String githubAccessToken) {}
+            @JsonProperty("github_access_token") String githubAccessToken) {
+    }
+
     public record FixRunResponse(@JsonProperty("fix_id") String fixId, String status,
-            JsonNode interrupt, JsonNode state) {}
+            JsonNode interrupt, JsonNode state) {
+    }
 }
