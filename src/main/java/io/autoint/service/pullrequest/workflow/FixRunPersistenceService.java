@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.autoint.dto.pullrequest.FixCallbackRequest;
 import io.autoint.dto.pullrequest.FixRunResponse;
+import io.autoint.entity.PullRequestAnalysisRun;
 import io.autoint.entity.PullRequestFixRun;
 import io.autoint.enums.FixRunStatus;
 import io.autoint.exception.NotFoundException;
@@ -24,6 +25,14 @@ public class FixRunPersistenceService {
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public PullRequestFixRun save(PullRequestFixRun run) { return repository.save(run); }
+
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public PullRequestFixRun reserveAutomaticFixRun(PullRequestAnalysisRun analysisRun) {
+        return repository.save(PullRequestFixRun.builder()
+                .analysisRun(analysisRun)
+                .requestedBy(analysisRun.getRequestedBy())
+                .build());
+    }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void fail(UUID id, String code, String message) {

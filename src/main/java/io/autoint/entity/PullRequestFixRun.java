@@ -40,11 +40,10 @@ public class PullRequestFixRun {
     @JoinColumn(name = "target_repo_id")
     private Repo targetRepo;
 
-    @ManyToOne( optional = false)
-    @JoinColumn(name = "requested_by", nullable = false)
+    @ManyToOne
+    @JoinColumn(name = "requested_by")
     private User requestedBy;
 
-    @Column(nullable = false)
     private String downstreamServiceId;
     private String gatewayRunId;
 
