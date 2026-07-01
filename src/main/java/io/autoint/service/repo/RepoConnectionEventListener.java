@@ -55,6 +55,13 @@ public class RepoConnectionEventListener {
         log.info("Reconciling GitHub webhook for repo: {}", repo.getFullName());
         try {
             String accessToken = tokenResolver.resolveAccessToken(repo);
+            if (repo.getGithubInstallation() == null && (accessToken == null || accessToken.isBlank())) {
+                repo.setWebhookStatus(WebhookStatus.PENDING);
+                repoRepository.save(repo);
+                log.info("Skipping webhook installation for public repo {} because no access token is stored",
+                        repo.getFullName());
+                return;
+            }
             GitHubApiClient.RepoWebhook existingWebhook = gitHubApiClient.findWebhookByUrl(
                     repo.getFullName(),
                     accessToken,

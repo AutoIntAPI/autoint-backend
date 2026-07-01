@@ -93,7 +93,7 @@ public class PATRepoService {
                 ghRepo.htmlUrl(),
                 ghRepo.name(),
                 resolvedDefaultBranch,
-                req.getAccessToken());
+                normalizeAccessToken(req.getAccessToken()));
 
         return ValidateRepoResponse.builder()
                 .valid(true)
@@ -141,7 +141,7 @@ public class PATRepoService {
                 projectId,
                 derivedProvider,
                 normalizedFullName,
-                req.getAccessToken());
+                normalizeAccessToken(req.getAccessToken()));
 
         validateRepoNotAlreadyInstalled(validatedRepo.provider(), validatedRepo.fullName());
 
@@ -190,17 +190,13 @@ public class PATRepoService {
             throw new BadRequestException("Manual connection currently supports GitHub repositories only.");
         }
 
-        if (req.getAccessToken() == null || req.getAccessToken().isBlank()) {
-            throw new BadRequestException("GitHub access token is required.");
-        }
-
         try {
-            return gitHubApiClient.fetchRepo(normalizedFullName, req.getAccessToken());
+            return gitHubApiClient.fetchRepo(normalizedFullName, normalizeAccessToken(req.getAccessToken()));
         } catch (BadRequestException ex) {
             throw ex;
         } catch (Exception ex) {
             log.warn("Failed to validate repo credentials for {}", normalizedFullName, ex);
-            throw new BadRequestException("Invalid repository URL or access token.");
+            throw new BadRequestException("Invalid repository URL, or the repository is private and needs a valid access token.");
         }
     }
 
@@ -224,7 +220,7 @@ public class PATRepoService {
                 .fullName(validatedRepo.fullName())
                 .repositoryUrl(validatedRepo.repositoryUrl())
                 .provider(validatedRepo.provider())
-                .accessToken(req.getAccessToken())
+                .accessToken(normalizeAccessToken(req.getAccessToken()))
                 .webhookSecret(webhookSecret)
                 .webhookUrl(webhookBaseUrl + webhookPath)
                 .webhookStatus(WebhookStatus.PENDING)
@@ -239,6 +235,14 @@ public class PATRepoService {
         if (repoRepository.findByProviderAndFullName(provider, fullName).isPresent()) {
             throw new ConflictException("Repository is already installed in the application: " + fullName);
         }
+    }
+
+    private String normalizeAccessToken(String accessToken) {
+        if (accessToken == null) {
+            return null;
+        }
+        String normalized = accessToken.trim();
+        return normalized.isEmpty() ? null : normalized;
     }
 
     private RepoProvider inferProviderFromRepositoryUrl(String repositoryUrl) {

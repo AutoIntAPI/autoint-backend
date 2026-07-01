@@ -5,7 +5,6 @@ import java.time.Duration;
 import org.springframework.stereotype.Service;
 
 import io.autoint.entity.Repo;
-import io.autoint.exception.BadRequestException;
 import io.autoint.exception.UnauthorizedException;
 import io.autoint.service.integration.client.GitHubApiClient;
 import io.autoint.service.integration.client.GitHubAppService;
@@ -25,10 +24,7 @@ public class GitHubRepoTokenResolver {
                 ? repo.getGithubInstallation().getInstallationId()
                 : null;
         if (installationId == null) {
-            String accessToken = repo.getAccessToken();
-            if (accessToken == null || accessToken.isBlank()) {
-                throw new BadRequestException("Repository has no stored access token: " + repo.getFullName());
-            }
+            String accessToken = repo.getAccessToken() == null ? "" : repo.getAccessToken().trim();
             gitHubApiClient.fetchRepo(repo.getFullName(), accessToken);
             return accessToken;
         }

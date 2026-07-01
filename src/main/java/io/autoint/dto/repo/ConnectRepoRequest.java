@@ -5,7 +5,6 @@ import java.util.UUID;
 import org.hibernate.validator.constraints.URL;
 
 import io.autoint.enums.RepoProvider;
-import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -30,7 +29,6 @@ public class ConnectRepoRequest {
     @URL(message = "repositoryUrl must be a valid URL")
     private String repositoryUrl;
 
-    @NotBlank(message = "accessToken is required")
     private String accessToken;
 
     // returned by the validate endpoint and reused by connect to avoid

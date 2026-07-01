@@ -42,9 +42,10 @@ public class GitHubApiClient {
          * @throws NotFoundException     if the repository does not exist (404)
          */
         public RepoInfo fetchRepo(String fullName, String accessToken) {
-                Map<String, Object> body = githubRestClient.get()
-                                .uri(uriBuilder -> uriBuilder.path("/repos/" + fullName).build(false))
-                                .header("Authorization", "Bearer " + accessToken)
+                Map<String, Object> body = applyAuthorization(
+                                githubRestClient.get()
+                                                .uri(uriBuilder -> uriBuilder.path("/repos/" + fullName).build(false)),
+                                accessToken)
                                 .retrieve()
                                 .onStatus(
                                                 status -> status.value() == 401 || status.value() == 403,
@@ -127,9 +128,10 @@ public class GitHubApiClient {
          */
 
         public List<Map<String, Object>> listPullRequests(String fullName, String accessToken) {
-                List<Map<String, Object>> prs = githubRestClient.get()
-                                .uri("/repos/" + fullName + "/pulls?state=all")
-                                .header("Authorization", "Bearer " + accessToken)
+                List<Map<String, Object>> prs = applyAuthorization(
+                                githubRestClient.get()
+                                                .uri("/repos/" + fullName + "/pulls?state=all"),
+                                accessToken)
                                 .retrieve()
                                 .onStatus(
                                                 status -> status.value() == 401 || status.value() == 403,
@@ -152,9 +154,10 @@ public class GitHubApiClient {
         }
 
         public PullRequestInfo fetchPullRequestMetadata(String fullName, int prNumber, String accessToken) {
-                Map<String, Object> body = githubRestClient.get()
-                                .uri("/repos/" + fullName + "/pulls/" + prNumber)
-                                .header("Authorization", "Bearer " + accessToken)
+                Map<String, Object> body = applyAuthorization(
+                                githubRestClient.get()
+                                                .uri("/repos/" + fullName + "/pulls/" + prNumber),
+                                accessToken)
                                 .retrieve()
                                 .body(new ParameterizedTypeReference<>() {
                                 });
@@ -269,6 +272,15 @@ public class GitHubApiClient {
                                 "active", true,
                                 "events", List.of("pull_request"),
                                 "config", config);
+        }
+
+        private RestClient.RequestHeadersSpec<?> applyAuthorization(
+                        RestClient.RequestHeadersSpec<?> spec,
+                        String accessToken) {
+                if (accessToken == null || accessToken.isBlank()) {
+                        return spec;
+                }
+                return spec.header("Authorization", "Bearer " + accessToken.trim());
         }
 
         public record InstallationInfo(String accountLogin, String accountType) {

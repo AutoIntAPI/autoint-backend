@@ -93,7 +93,8 @@ public class RepoConnectionValidationService {
     private String hashAccessToken(String accessToken) {
         try {
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
-            byte[] hashed = digest.digest(accessToken.getBytes(StandardCharsets.UTF_8));
+            String normalized = accessToken == null ? "" : accessToken.trim();
+            byte[] hashed = digest.digest(normalized.getBytes(StandardCharsets.UTF_8));
             return HexFormat.of().formatHex(hashed);
         } catch (NoSuchAlgorithmException ex) {
             throw new IllegalStateException("SHA-256 algorithm is not available.", ex);
