@@ -20,6 +20,8 @@ public interface ProjectDependencyAnalysisRunRepository extends JpaRepository<Pr
     Optional<ProjectDependencyAnalysisRun> findFirstByProjectIdAndStatusInOrderByCreatedAtDesc(
             UUID projectId, List<AnalysisStatus> statuses);
 
+    Optional<ProjectDependencyAnalysisRun> findFirstByProjectIdOrderByCreatedAtDesc(UUID projectId);
+
     Optional<ProjectDependencyAnalysisRun> findFirstByProjectIdAndCurrentTrueAndStatusOrderByCreatedAtDesc(
             UUID projectId, AnalysisStatus status);
 

@@ -82,5 +82,8 @@ public class GatewayDependencyMapperClient {
     public record ServiceApi(String id, String method, @JsonAlias({"path", "endpoint_url"}) String endpoint) {}
 
     @JsonIgnoreProperties(ignoreUnknown = true)
-    public record ApiCall(String id, @JsonProperty("file_path") @JsonAlias("foundIn") String filePath) {}
+    public record ApiCall(String id,
+            @JsonProperty("service_from_id") @JsonAlias({"serviceFromId", "source_service_id"}) String serviceFromId,
+            @JsonProperty("service_to_id") @JsonAlias({"serviceToId", "target_service_id"}) String serviceToId,
+            @JsonProperty("file_path") @JsonAlias("foundIn") String filePath) {}
 }

@@ -9,6 +9,8 @@ import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.EntityGraph;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 public interface PullRequestAnalysisRunRepository extends JpaRepository<PullRequestAnalysisRun, UUID> {
     List<PullRequestAnalysisRun> findByPullRequestIdOrderByCreatedAtDesc(UUID pullRequestId);
@@ -26,6 +28,18 @@ public interface PullRequestAnalysisRunRepository extends JpaRepository<PullRequ
 
     @EntityGraph(attributePaths = {"pullRequest", "pullRequest.repo", "pullRequest.repo.githubInstallation", "project", "requestedBy"})
     List<PullRequestAnalysisRun> findTop100ByProjectIdOrderByCreatedAtDesc(UUID projectId);
+
+    @EntityGraph(attributePaths = {"pullRequest", "pullRequest.repo", "project"})
+    @Query("""
+            SELECT run
+            FROM PullRequestAnalysisRun run
+            WHERE run.project.id = :projectId
+              AND run.current = true
+              AND run.status = io.autoint.enums.AnalysisStatus.COMPLETED
+              AND run.pullRequest.status = io.autoint.enums.PRStatus.OPEN
+            ORDER BY run.createdAt DESC
+            """)
+    List<PullRequestAnalysisRun> findCurrentCompletedOpenPrRunsByProjectId(@Param("projectId") UUID projectId);
 
     @EntityGraph(attributePaths = {"pullRequest", "pullRequest.repo", "pullRequest.repo.githubInstallation", "project", "requestedBy"})
     Optional<PullRequestAnalysisRun> findDetailedById(UUID id);
