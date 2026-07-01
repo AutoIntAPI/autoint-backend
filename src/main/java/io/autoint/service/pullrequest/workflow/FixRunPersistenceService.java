@@ -56,6 +56,39 @@ public class FixRunPersistenceService {
         }
         run.setGatewayRunId(request.fixId());
         run.setStatus(parseStatus(request.status()));
+        
+        if (request.state() != null) {
+            com.fasterxml.jackson.databind.JsonNode state = request.state();
+            if (state.has("generated_patch") && !state.get("generated_patch").isNull()) {
+                run.setGeneratedPatch(state.get("generated_patch").asText());
+            }
+            if (state.has("formatted_patch") && !state.get("formatted_patch").isNull()) {
+                run.setFormattedPatch(state.get("formatted_patch").asText());
+            }
+            if (state.has("patch_explanation") && !state.get("patch_explanation").isNull()) {
+                run.setPatchExplanation(state.get("patch_explanation").asText());
+            }
+            if (state.has("confidence_score") && !state.get("confidence_score").isNull()) {
+                run.setConfidence(state.get("confidence_score").asDouble());
+            }
+            if (state.has("pr_url") && !state.get("pr_url").isNull()) {
+                run.setResultPrUrl(state.get("pr_url").asText());
+            }
+            if (state.has("pr_number") && !state.get("pr_number").isNull()) {
+                run.setResultPrNumber(state.get("pr_number").asInt());
+            }
+            if (state.has("branch_name") && !state.get("branch_name").isNull()) {
+                run.setResultBranch(state.get("branch_name").asText());
+            }
+            if (state.has("result_commit_sha") && !state.get("result_commit_sha").isNull()) {
+                run.setResultCommitSha(state.get("result_commit_sha").asText());
+            }
+        }
+        
+        if (request.interrupt() != null) {
+            run.setInterruptPayload(request.interrupt().toString());
+        }
+
         if (isTerminal(run.getStatus())) {
             run.setCompletedAt(Instant.now());
         }
