@@ -53,15 +53,20 @@ public class ProjectService {
 
     @Transactional(readOnly = true)
     public List<ProjectSummaryResponse> listProjects(UUID organizationId, UUID callerId, ProjectListParams params) {
-        authorizationService.requireRole(
-            callerId, 
-            organizationId, 
-            OrganizationMemberRole.OWNER, 
-            OrganizationMemberRole.ADMIN, 
-            OrganizationMemberRole.MEMBER);
+        boolean isOrganizationMember = authorizationService.isOrganizationMember(callerId, organizationId);
+        if (!isOrganizationMember && !authorizationService.hasProjectAccessInOrganization(callerId, organizationId)) {
+            authorizationService.requireRole(
+                callerId,
+                organizationId,
+                OrganizationMemberRole.OWNER,
+                OrganizationMemberRole.ADMIN,
+                OrganizationMemberRole.MEMBER);
+        }
 
         return projectRepository.findByOrganizationId(organizationId)
                 .stream()
+                .filter(project -> isOrganizationMember
+                        || projectMemberRepository.existsByProject_IdAndUser_Id(project.getId(), callerId))
                 .filter(project -> matchesSearch(project, params))
                 .filter(project -> params == null || params.getActive() == null || project.isActive() == params.getActive())
                 .sorted(buildComparator(params))

@@ -71,6 +71,10 @@ public class InvitationService {
 
         // If user already exists in the system, check they aren't already a member
         userRepository.findByEmail(normalizedEmail).ifPresent(existingUser -> {
+            if (organizationMemberRepository.existsByOrganizationIdAndUserId(project.getOrganization().getId(),
+                    existingUser.getId())) {
+                throw new ConflictException("This user already has access to all projects in the organization.");
+            }
             if (projectMemberRepository.existsByProject_IdAndUser_Id(projectId, existingUser.getId())) {
                 throw new ConflictException("This user is already a member of the project.");
             }
@@ -302,6 +306,9 @@ public class InvitationService {
             Organization organization = findOrganization(invitation.getOrganizationId());
             addOrganizationMember(organization, caller, invitation.getOrganizationRole(), invitation.getInvitedByUserId());
         } else {
+            if (organizationMemberRepository.existsByOrganizationIdAndUserId(invitation.getOrganizationId(), callerId)) {
+                throw new ConflictException("You already have access to all projects in this organization.");
+            }
             if (projectMemberRepository.existsByProject_IdAndUser_Id(invitation.getProjectId(), callerId)) {
                 throw new ConflictException("You are already a member of this project.");
             }

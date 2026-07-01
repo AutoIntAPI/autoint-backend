@@ -1,6 +1,7 @@
 package io.autoint.service.organization;
 
 import java.util.Comparator;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.UUID;
 
@@ -48,10 +49,11 @@ public class OrganizationService {
     @Transactional(readOnly = true)
     public List<OrganizationSummaryResponse> listMyOrganizations(UUID userId, OrgListParams params) {
         Comparator<Organization> comparator = buildComparator(params);
-        List<UUID> myOrgIds = organizationMemberRepository.findAllByUserId(userId)
+        LinkedHashSet<UUID> myOrgIds = new LinkedHashSet<>(organizationMemberRepository.findAllByUserId(userId)
                 .stream()
                 .map(m -> m.getOrganization().getId())
-                .toList();
+                .toList());
+        myOrgIds.addAll(projectMemberRepository.findOrganizationIdsByUserId(userId));
         return organizationRepository.findAllById(myOrgIds)
                 .stream()
                 .filter(org -> matchesSearch(org, params))
