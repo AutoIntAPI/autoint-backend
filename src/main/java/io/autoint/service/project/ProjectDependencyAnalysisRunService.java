@@ -7,6 +7,8 @@ import io.autoint.entity.Project;
 import io.autoint.entity.ProjectDependencyAnalysisRun;
 import io.autoint.enums.AnalysisStatus;
 import io.autoint.enums.ProjectRole;
+import io.autoint.event.ProjectDependencyAnalysisCompletedEvent;
+import io.autoint.event.ProjectDependencyAnalysisFailedEvent;
 import io.autoint.exception.BadRequestException;
 import io.autoint.exception.NotFoundException;
 import io.autoint.repository.project.ProjectDependencyAnalysisRunRepository;
@@ -18,6 +20,7 @@ import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -29,6 +32,7 @@ public class ProjectDependencyAnalysisRunService {
     private final ProjectRepository projectRepository;
     private final ProjectRepoAttachmentRepository projectAttachmentRepository;
     private final AuthorizationService authorizationService;
+    private final ApplicationEventPublisher eventPublisher;
     private static final List<AnalysisStatus> ACTIVE_STATUSES =
             List.of(AnalysisStatus.PENDING, AnalysisStatus.IN_PROGRESS);
 
@@ -99,7 +103,8 @@ public class ProjectDependencyAnalysisRunService {
         run.setErrorCode("DISPATCH_FAILED");
         run.setErrorMessage(trimError(ex.getMessage()));
         run.setCompletedAt(Instant.now());
-        runRepository.save(run);
+        ProjectDependencyAnalysisRun saved = runRepository.save(run);
+        publishDependencyAnalysisFailed(saved);
     }
 
     @Transactional
@@ -116,7 +121,8 @@ public class ProjectDependencyAnalysisRunService {
         }
         run.setCompletedAt(Instant.now());
         runRepository.markProjectRunsNotCurrent(run.getProject().getId(), run.getAnalysisRunId());
-        runRepository.save(run);
+        ProjectDependencyAnalysisRun saved = runRepository.save(run);
+        publishDependencyAnalysisCompleted(saved);
     }
 
     @Transactional
@@ -156,7 +162,12 @@ public class ProjectDependencyAnalysisRunService {
             run.setCompletedAt(Instant.now());
         }
 
-        runRepository.save(run);
+        ProjectDependencyAnalysisRun saved = runRepository.save(run);
+        if (status == AnalysisStatus.COMPLETED) {
+            publishDependencyAnalysisCompleted(saved);
+        } else if (status == AnalysisStatus.FAILED) {
+            publishDependencyAnalysisFailed(saved);
+        }
         log.info("Dependency analysis callback applied. analysisRunId={}, projectId={}, status={}, progress={}",
                 analysisRunId, storedProjectId, status, run.getProgressPercentage());
     }
@@ -187,8 +198,21 @@ public class ProjectDependencyAnalysisRunService {
         ProjectDependencyAnalysisRun saved = runRepository.save(run);
         if (repoCount == 0) {
             runRepository.markProjectRunsNotCurrent(projectId, saved.getAnalysisRunId());
+            publishDependencyAnalysisCompleted(saved);
         }
         return new DependencyAnalysisRunCreation(saved, true);
+    }
+
+    private void publishDependencyAnalysisCompleted(ProjectDependencyAnalysisRun run) {
+        eventPublisher.publishEvent(new ProjectDependencyAnalysisCompletedEvent(
+                run.getAnalysisRunId(),
+                run.getProject().getId()));
+    }
+
+    private void publishDependencyAnalysisFailed(ProjectDependencyAnalysisRun run) {
+        eventPublisher.publishEvent(new ProjectDependencyAnalysisFailedEvent(
+                run.getAnalysisRunId(),
+                run.getProject().getId()));
     }
 
     private ProjectDependencyAnalysisRun require(UUID analysisRunId) {

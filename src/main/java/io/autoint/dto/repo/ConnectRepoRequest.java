@@ -5,6 +5,7 @@ import java.util.UUID;
 import org.hibernate.validator.constraints.URL;
 
 import io.autoint.enums.RepoProvider;
+import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import lombok.AllArgsConstructor;
 import lombok.Builder;

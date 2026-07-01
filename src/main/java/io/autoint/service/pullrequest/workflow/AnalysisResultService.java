@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import io.autoint.entity.PullRequestAnalysisRun;
 import io.autoint.enums.*;
 import io.autoint.event.PRAnalysisCompletedEvent;
+import io.autoint.event.PRAnalysisFailedEvent;
 import io.autoint.repository.pullrequest.PullRequestAnalysisRunRepository;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -43,6 +44,10 @@ public class AnalysisResultService {
             run.setErrorCode(text(error, "code", "ANALYSIS_FAILED"));
             run.setErrorMessage(text(error, "message", "Analysis failed."));
             finish(run, AnalysisStatus.FAILED);
+            eventPublisher.publishEvent(new PRAnalysisFailedEvent(
+                    run.getId(),
+                    run.getProject().getId(),
+                    run.getPullRequest().getId()));
             log.info("Analysis finished with failure. runId={}, prId={}, errorCode={}",
                     runId, run.getPullRequest().getId(), run.getErrorCode());
             return;
