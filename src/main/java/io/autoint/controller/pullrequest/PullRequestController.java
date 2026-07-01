@@ -215,7 +215,6 @@ public class PullRequestController {
         UUID userId = authenticatedUserContextService.getCurrentUserId();
         authorizationService.requirePRWriteAccess(prId, userId);
         FixRunResponse response = fixWorkflowService.resume(projectId, prId, fixRunId, request);
-        fixWorkflowService.dispatchResumeAsync(fixRunId, request.decision(), request.notes());
         return ResponseEntity.status(HttpStatus.ACCEPTED).body(response);
     }
 }

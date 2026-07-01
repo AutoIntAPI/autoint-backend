@@ -50,12 +50,15 @@ public class FixRunPersistenceService {
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void applyCallback(UUID id, FixCallbackRequest request) {
+        log.info("Processing fix callback. runId={}, gatewayFixId={}, status={}", id, request.fixId(), request.status());
         PullRequestFixRun run = require(id);
         if (isTerminal(run.getStatus())) {
+            log.info("Fix run is already terminal. Ignoring callback. runId={}, currentStatus={}", id, run.getStatus());
             return;
         }
         run.setGatewayRunId(request.fixId());
-        run.setStatus(parseStatus(request.status()));
+        FixRunStatus newStatus = parseStatus(request.status());
+        run.setStatus(newStatus);
         
         if (request.state() != null) {
             com.fasterxml.jackson.databind.JsonNode state = request.state();
@@ -91,6 +94,7 @@ public class FixRunPersistenceService {
 
         if (isTerminal(run.getStatus())) {
             run.setCompletedAt(Instant.now());
+            log.info("Fix run reached terminal status from callback. runId={}, status={}, completedAt={}", id, run.getStatus(), run.getCompletedAt());
         }
     }
 
