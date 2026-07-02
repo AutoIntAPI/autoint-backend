@@ -86,13 +86,26 @@ public class GatewayDependencyMapperClient {
             @JsonProperty("depends_on_service_id") @JsonAlias("target_service_id") String dependsOnServiceId) {}
 
     @JsonIgnoreProperties(ignoreUnknown = true)
-    public record ServiceApi(String id, String method, @JsonAlias({"path", "endpoint_url"}) String endpoint) {}
+    public record ServiceApi(String id,
+            String method,
+            @JsonAlias({"path", "endpoint_url"}) String endpoint,
+            @JsonProperty("request_body") @JsonAlias({"requestBody", "request_schema", "requestSchema"}) String requestBody,
+            @JsonProperty("response_body") @JsonAlias({"responseBody", "response_schema", "responseSchema"}) String responseBody) {
+        public ServiceApi(String id, String method, String endpoint) {
+            this(id, method, endpoint, null, null);
+        }
+    }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record ApiCall(String id,
             @JsonProperty("service_from_id") @JsonAlias({"serviceFromId", "source_service_id"}) String serviceFromId,
+            @JsonProperty("service_from_name") @JsonAlias({"serviceFromName", "source_service_name"}) String serviceFromName,
             @JsonProperty("service_to_id") @JsonAlias({"serviceToId", "target_service_id"}) String serviceToId,
-            @JsonProperty("file_path") @JsonAlias("foundIn") String filePath) {}
+            @JsonProperty("file_path") @JsonAlias("foundIn") String filePath) {
+        public ApiCall(String id, String serviceFromId, String serviceToId, String filePath) {
+            this(id, serviceFromId, null, serviceToId, filePath);
+        }
+    }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record DependencyDashboard(DashboardSummary summary,
