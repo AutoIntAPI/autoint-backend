@@ -1,5 +1,18 @@
 package io.autoint.service.project;
 
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+
+import org.springframework.scheduling.annotation.Async;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionTemplate;
+
 import io.autoint.dto.project.DependencyGraphResponse;
 import io.autoint.dto.project.DependencyGraphResponse.DependencyGraphEdgeResponse;
 import io.autoint.dto.project.DependencyGraphResponse.DependencyGraphNodeResponse;
@@ -15,18 +28,7 @@ import io.autoint.security.context.AuthorizationService;
 import io.autoint.service.gateway.GatewayDependencyMapperClient;
 import io.autoint.service.gateway.GatewayDependencyMapperClient.ServiceDependency;
 import io.autoint.service.gateway.GatewayDependencyMapperClient.ServiceSummary;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Set;
-import java.util.UUID;
-import java.util.concurrent.CompletableFuture;
 import lombok.RequiredArgsConstructor;
-import org.springframework.scheduling.annotation.Async;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.support.TransactionTemplate;
 
 @Service
 @RequiredArgsConstructor
@@ -45,9 +47,21 @@ public class ProjectDependencyGraphService {
             return CompletableFuture.completedFuture(emptyGraph(snapshot.run()));
         }
 
-        List<ServiceSummary> services = dependencyMapperClient.listServices();
+        GatewayDependencyMapperClient.DependencyDashboard dashboard = dependencyMapperClient
+                .getProjectDashboard(projectId);
+
+        List<ServiceSummary> services = dashboard.services() != null ? dashboard.services() : List.of();
         Map<String, Repo> reposByServiceId = matchServicesToRepos(services, snapshot.repos());
         Set<String> serviceIds = reposByServiceId.keySet();
+
+        Map<String, Long> endpointsCountByService = new HashMap<>();
+        if (dashboard.apis() != null) {
+            dashboard.apis().forEach(api -> {
+                if (api.serviceId() != null) {
+                    endpointsCountByService.merge(api.serviceId(), 1L, Long::sum);
+                }
+            });
+        }
 
         List<DependencyGraphNodeResponse> nodes = services.stream()
                 .filter(service -> serviceIds.contains(service.id()))
@@ -58,15 +72,27 @@ public class ProjectDependencyGraphService {
                             .label(service.name() == null || service.name().isBlank() ? repo.getName() : service.name())
                             .repoId(repo.getId().toString())
                             .repoName(repo.getFullName())
+                            .endpointsCount(endpointsCountByService.getOrDefault(service.id(), 0L).intValue())
                             .build();
                 })
                 .toList();
 
-        List<ServiceDependency> allDependencies = dependencyMapperClient.getAllDependencies();
         Set<String> edgeIds = new HashSet<>();
-        List<DependencyGraphEdgeResponse> edges = allDependencies.stream()
-                .filter(dependency -> isInternalDependency(dependency, serviceIds))
-                .map(dependency -> toEdge(dependency, edgeIds))
+        List<DependencyGraphEdgeResponse> edges = (dashboard.apiCalls() != null ? dashboard.apiCalls()
+                : List.<GatewayDependencyMapperClient.DashboardApiCall>of()).stream()
+                .filter(call -> call.serviceFromId() != null && call.serviceToId() != null
+                        && serviceIds.contains(call.serviceFromId()) && serviceIds.contains(call.serviceToId()))
+                .map(call -> {
+                    String edgeId = call.serviceFromId() + "-" + call.serviceToId();
+                    if (!edgeIds.add(edgeId)) {
+                        return null;
+                    }
+                    return DependencyGraphEdgeResponse.builder()
+                            .id(edgeId)
+                            .source(call.serviceFromId())
+                            .target(call.serviceToId())
+                            .build();
+                })
                 .filter(edge -> edge != null)
                 .toList();
 
@@ -88,7 +114,8 @@ public class ProjectDependencyGraphService {
             projectRepository.findById(projectId)
                     .orElseThrow(() -> new NotFoundException("Project not found: " + projectId));
             ProjectDependencyAnalysisRun run = runRepository
-                    .findFirstByProjectIdAndCurrentTrueAndStatusOrderByCreatedAtDesc(projectId, AnalysisStatus.COMPLETED)
+                    .findFirstByProjectIdAndCurrentTrueAndStatusOrderByCreatedAtDesc(projectId,
+                            AnalysisStatus.COMPLETED)
                     .orElseThrow(() -> new NotFoundException(
                             "No completed dependency analysis exists for project: " + projectId));
             List<Repo> repos = attachmentRepository.findReposByProjectId(projectId);

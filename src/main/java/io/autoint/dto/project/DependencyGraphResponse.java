@@ -22,6 +22,7 @@ public class DependencyGraphResponse {
         private String label;
         private String repoId;
         private String repoName;
+        private Integer endpointsCount;
     }
 
     @Getter
