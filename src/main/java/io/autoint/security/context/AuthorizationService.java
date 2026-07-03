@@ -108,6 +108,9 @@ public class AuthorizationService {
         if (isSystemAdmin(callerId)) {
             return;
         }
+        if (hasOrganizationAdminAccessToProject(callerId, projectId)) {
+            return;
+        }
         if (allowsOrganizationProjectReadAccess(requiredRoles) && hasOrganizationAccessToProject(callerId, projectId)) {
             return;
         }
@@ -143,6 +146,22 @@ public class AuthorizationService {
         Project project = projectRepository.findById(projectId)
                 .orElseThrow(() -> new NotFoundException("Project not found: " + projectId));
         return organizationMemberRepo.existsByOrganizationIdAndUserId(project.getOrganization().getId(), callerId);
+    }
+
+    public boolean hasOrganizationAdminAccessToProject(UUID callerId, UUID projectId) {
+        Project project = projectRepository.findById(projectId)
+                .orElseThrow(() -> new NotFoundException("Project not found: " + projectId));
+        return organizationMemberRepo.existsByOrganizationIdAndUserIdAndRoleIn(
+                project.getOrganization().getId(), 
+                callerId, 
+                Arrays.asList(OrganizationMemberRole.OWNER, OrganizationMemberRole.ADMIN));
+    }
+
+    public boolean hasOrganizationAdminAccessToPR(UUID callerId, UUID prId) {
+        return organizationMemberRepo.existsByUserIdAndPullRequestProjectOrganizationAndRoleIn(
+                callerId, 
+                prId, 
+                Arrays.asList(OrganizationMemberRole.OWNER, OrganizationMemberRole.ADMIN));
     }
 
     private boolean allowsOrganizationProjectReadAccess(ProjectRole... requiredRoles) {
@@ -185,6 +204,9 @@ public class AuthorizationService {
      */
     public void requirePRWriteAccess(UUID prId, UUID userId) {
         if (isSystemAdmin(userId)) {
+            return;
+        }
+        if (hasOrganizationAdminAccessToPR(userId, prId)) {
             return;
         }
         if (projectMemberRepo.existsByUserIdAndPullRequestIdAndProjectRoleIn(
