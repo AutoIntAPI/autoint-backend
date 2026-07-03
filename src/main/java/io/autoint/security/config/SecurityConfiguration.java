@@ -1,5 +1,3 @@
-// ⚠️ REVIEW LATER: coordinate with auth module
-
 package io.autoint.security.config;
 
 import java.util.List;

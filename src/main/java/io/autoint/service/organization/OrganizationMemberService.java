@@ -10,6 +10,7 @@ import org.springframework.transaction.annotation.Transactional;
 import io.autoint.dto.organization.AddOrUpdateOrganizationMemberRequest;
 import io.autoint.dto.organization.OrganizationMemberResponse;
 import io.autoint.dto.organization.UpdateOrganizationMemberRoleRequest;
+import io.autoint.dto.user.UserSummaryResponse;
 import io.autoint.entity.Organization;
 import io.autoint.entity.OrganizationMember;
 import io.autoint.entity.User;
@@ -17,7 +18,6 @@ import io.autoint.enums.OrganizationMemberRole;
 import io.autoint.exception.BadRequestException;
 import io.autoint.exception.ConflictException;
 import io.autoint.exception.NotFoundException;
-import io.autoint.mapper.OrganizationMemberMapper;
 import io.autoint.repository.organization.OrganizationMemberRepository;
 import io.autoint.repository.user.UserRepository;
 import io.autoint.security.context.AuthorizationService;
@@ -31,7 +31,6 @@ public class OrganizationMemberService {
 	private final OrganizationService organizationService;
 	private final UserRepository userRepository;
 	private final AuthorizationService authorizationService;
-	private final OrganizationMemberMapper organizationMemberMapper;
 
 	// ─── List Members
 	// ──────────────────────────────────────────────────────────────
@@ -44,8 +43,10 @@ public class OrganizationMemberService {
 				OrganizationMemberRole.ADMIN,
 				OrganizationMemberRole.MEMBER);
 
-		return organizationMemberMapper.toResponseList(
-				organizationMemberRepository.findAllByOrganizationId(organizationId));
+		return organizationMemberRepository.findAllByOrganizationId(organizationId)
+				.stream()
+				.map(this::toResponse)
+				.toList();
 	}
 
 	// ─── Add Member ─────────────────────────────────────────────────────────────
@@ -80,8 +81,7 @@ public class OrganizationMemberService {
 
 		member = organizationMemberRepository.save(member);
 
-		return organizationMemberMapper
-				.toResponse(member);
+		return toResponse(member);
 	}
 
 	@Transactional
@@ -112,8 +112,7 @@ public class OrganizationMemberService {
 		member.setRole(request.getRole());
 		member = organizationMemberRepository.save(member);
 
-		return organizationMemberMapper
-				.toResponse(member);
+		return toResponse(member);
 	}
 
 	@Transactional
@@ -182,8 +181,10 @@ public class OrganizationMemberService {
 		currentOwner = organizationMemberRepository.save(currentOwner);
 		newOwner = organizationMemberRepository.save(newOwner);
 
-		return organizationMemberMapper.toResponseList(
-				Arrays.asList(currentOwner, newOwner));
+		return Arrays.asList(currentOwner, newOwner)
+				.stream()
+				.map(this::toResponse)
+				.toList();
 	}
 
 	// ─── Helpers ────────────────────────────────────────────────────────────────
@@ -193,6 +194,29 @@ public class OrganizationMemberService {
 		return userRepository.findByEmail(normalizedEmail)
 				.orElseThrow(() -> new NotFoundException(
 						"No user found with email: " + normalizedEmail));
+	}
+
+	private OrganizationMemberResponse toResponse(OrganizationMember member) {
+		return OrganizationMemberResponse.builder()
+				.id(member.getId())
+				.user(toUserSummary(member.getUser()))
+				.role(member.getRole())
+				.invitedBy(member.getInvitedBy() != null ? toUserSummary(member.getInvitedBy()) : null)
+				.joinedAt(member.getJoinedAt())
+				.build();
+	}
+
+	private UserSummaryResponse toUserSummary(User user) {
+		if (user == null) return null;
+		return UserSummaryResponse.builder()
+				.id(user.getId())
+				.email(user.getEmail())
+				.displayName(user.getDisplayName())
+				.roles(user.getRoles())
+				.status(user.getStatus())
+				.lastLoginAt(user.getLastLoginAt())
+				.createdAt(user.getCreatedAt())
+				.build();
 	}
 
 }

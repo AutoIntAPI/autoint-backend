@@ -16,6 +16,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import io.autoint.dto.project.DependencyGraphResponse;
 import io.autoint.dto.project.DependencyGraphResponse.DependencyGraphEdgeResponse;
 import io.autoint.dto.project.DependencyGraphResponse.DependencyGraphNodeResponse;
+import io.autoint.dto.project.DependencyGraphResponse.DependencyGraphSummaryResponse;
 import io.autoint.entity.ProjectDependencyAnalysisRun;
 import io.autoint.entity.Repo;
 import io.autoint.enums.AnalysisStatus;
@@ -26,7 +27,6 @@ import io.autoint.repository.project.ProjectRepoAttachmentRepository;
 import io.autoint.repository.project.ProjectRepository;
 import io.autoint.security.context.AuthorizationService;
 import io.autoint.service.gateway.GatewayDependencyMapperClient;
-import io.autoint.service.gateway.GatewayDependencyMapperClient.ServiceDependency;
 import io.autoint.service.gateway.GatewayDependencyMapperClient.ServiceSummary;
 import lombok.RequiredArgsConstructor;
 
@@ -43,16 +43,27 @@ public class ProjectDependencyGraphService {
     @Async
     public CompletableFuture<DependencyGraphResponse> getGraphAsync(UUID projectId, UUID callerId) {
         GraphSnapshot snapshot = loadSnapshot(projectId, callerId);
-        if (snapshot.repos().isEmpty()) {
-            return CompletableFuture.completedFuture(emptyGraph(snapshot.run()));
-        }
+        return CompletableFuture.completedFuture(buildGraph(projectId, snapshot));
+    }
 
+    @Async
+    public CompletableFuture<DependencyGraphResponse> getGraphAsync(
+            UUID projectId, UUID analysisRunId, UUID callerId) {
+        GraphSnapshot snapshot = loadSnapshot(projectId, analysisRunId, callerId);
+        return CompletableFuture.completedFuture(buildGraph(projectId, snapshot));
+    }
+
+    private DependencyGraphResponse buildGraph(UUID projectId, GraphSnapshot snapshot) {
         GatewayDependencyMapperClient.DependencyDashboard dashboard = dependencyMapperClient
-                .getProjectDashboard(projectId);
-
+                .getProjectDashboard(projectId, snapshot.run().analysisRunId());
         List<ServiceSummary> services = dashboard.services() != null ? dashboard.services() : List.of();
         Map<String, Repo> reposByServiceId = matchServicesToRepos(services, snapshot.repos());
-        Set<String> serviceIds = reposByServiceId.keySet();
+        Set<String> serviceIds = new HashSet<>();
+        services.forEach(service -> {
+            if (service.id() != null && !service.id().isBlank()) {
+                serviceIds.add(service.id());
+            }
+        });
 
         Map<String, Long> endpointsCountByService = new HashMap<>();
         if (dashboard.apis() != null) {
@@ -69,9 +80,11 @@ public class ProjectDependencyGraphService {
                     Repo repo = reposByServiceId.get(service.id());
                     return DependencyGraphNodeResponse.builder()
                             .id(service.id())
-                            .label(service.name() == null || service.name().isBlank() ? repo.getName() : service.name())
-                            .repoId(repo.getId().toString())
-                            .repoName(repo.getFullName())
+                            .label(service.name() == null || service.name().isBlank()
+                                    ? fallbackRepoName(service)
+                                    : service.name())
+                            .repoId(repo != null ? repo.getId().toString() : service.repositoryId())
+                            .repoName(repo != null ? repo.getFullName() : fallbackRepoName(service))
                             .endpointsCount(endpointsCountByService.getOrDefault(service.id(), 0L).intValue())
                             .build();
                 })
@@ -97,14 +110,23 @@ public class ProjectDependencyGraphService {
                 .toList();
 
         GraphRunSnapshot run = snapshot.run();
-        return CompletableFuture.completedFuture(DependencyGraphResponse.builder()
+        return DependencyGraphResponse.builder()
                 .analysisRunId(run.analysisRunId())
                 .status(run.status())
                 .progressPercentage(run.progressPercentage())
                 .repoCount(run.repoCount())
+                .summary(DependencyGraphSummaryResponse.builder()
+                        .totalServices(dashboard.summary() == null ? services.size() : dashboard.summary().totalServices())
+                        .endpointsCount(dashboard.summary() == null
+                                ? (dashboard.apis() == null ? 0 : dashboard.apis().size())
+                                : dashboard.summary().endpointsCount())
+                        .endpointCallsCount(dashboard.summary() == null
+                                ? (dashboard.apiCalls() == null ? 0 : dashboard.apiCalls().size())
+                                : dashboard.summary().endpointCallsCount())
+                        .build())
                 .nodes(nodes)
                 .edges(edges)
-                .build());
+                .build();
     }
 
     private GraphSnapshot loadSnapshot(UUID projectId, UUID callerId) {
@@ -118,6 +140,24 @@ public class ProjectDependencyGraphService {
                             AnalysisStatus.COMPLETED)
                     .orElseThrow(() -> new NotFoundException(
                             "No completed dependency analysis exists for project: " + projectId));
+            List<Repo> repos = attachmentRepository.findReposByProjectId(projectId);
+            return new GraphSnapshot(toRunSnapshot(run), repos);
+        });
+    }
+
+    private GraphSnapshot loadSnapshot(UUID projectId, UUID analysisRunId, UUID callerId) {
+        return transactionTemplate.execute(status -> {
+            authorizationService.requireRole(callerId, projectId,
+                    ProjectRole.OWNER, ProjectRole.ADMIN, ProjectRole.CONTRIBUTOR, ProjectRole.VIEWER);
+            projectRepository.findById(projectId)
+                    .orElseThrow(() -> new NotFoundException("Project not found: " + projectId));
+            ProjectDependencyAnalysisRun run = runRepository.findWithProjectByAnalysisRunId(analysisRunId)
+                    .filter(candidate -> candidate.getProject().getId().equals(projectId))
+                    .orElseThrow(() -> new NotFoundException(
+                            "Dependency analysis run not found for project: " + analysisRunId));
+            if (run.getStatus() != AnalysisStatus.COMPLETED) {
+                throw new NotFoundException("Completed dependency analysis run not found: " + analysisRunId);
+            }
             List<Repo> repos = attachmentRepository.findReposByProjectId(projectId);
             return new GraphSnapshot(toRunSnapshot(run), repos);
         });
@@ -137,9 +177,21 @@ public class ProjectDependencyGraphService {
                 .status(run.status())
                 .progressPercentage(run.progressPercentage())
                 .repoCount(run.repoCount())
+                .summary(DependencyGraphSummaryResponse.builder()
+                        .totalServices(0)
+                        .endpointsCount(0)
+                        .endpointCallsCount(0)
+                        .build())
                 .nodes(List.of())
                 .edges(List.of())
                 .build();
+    }
+
+    private String fallbackRepoName(ServiceSummary service) {
+        if (service.repositoryUrl() == null || service.repositoryUrl().isBlank()) {
+            return "Unknown repository";
+        }
+        return repositoryFullName(service.repositoryUrl());
     }
 
     private Map<String, Repo> matchServicesToRepos(List<ServiceSummary> services, List<Repo> repos) {
@@ -173,25 +225,6 @@ public class ProjectDependencyGraphService {
             }
         }
         return result;
-    }
-
-    private boolean isInternalDependency(ServiceDependency dependency, Set<String> serviceIds) {
-        return dependency.serviceId() != null
-                && dependency.dependsOnServiceId() != null
-                && serviceIds.contains(dependency.serviceId())
-                && serviceIds.contains(dependency.dependsOnServiceId());
-    }
-
-    private DependencyGraphEdgeResponse toEdge(ServiceDependency dependency, Set<String> edgeIds) {
-        String edgeId = dependency.serviceId() + "-" + dependency.dependsOnServiceId();
-        if (!edgeIds.add(edgeId)) {
-            return null;
-        }
-        return DependencyGraphEdgeResponse.builder()
-                .id(edgeId)
-                .source(dependency.serviceId())
-                .target(dependency.dependsOnServiceId())
-                .build();
     }
 
     private String normalize(String url) {

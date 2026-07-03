@@ -12,8 +12,17 @@ public class DependencyGraphResponse {
     private String status;
     private Integer progressPercentage;
     private Integer repoCount;
+    private DependencyGraphSummaryResponse summary;
     private List<DependencyGraphNodeResponse> nodes;
     private List<DependencyGraphEdgeResponse> edges;
+
+    @Getter
+    @Builder
+    public static class DependencyGraphSummaryResponse {
+        private Integer totalServices;
+        private Integer endpointsCount;
+        private Integer endpointCallsCount;
+    }
 
     @Getter
     @Builder

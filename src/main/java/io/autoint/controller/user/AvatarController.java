@@ -33,13 +33,6 @@ public class AvatarController {
     private final AvatarService avatarService;
     private final AuthenticatedUserContextService authenticatedUserContextService;
 
-    // ⚠️ REVIEW LATER: controller depends on storage strategy decision and auth module
-
-    // This is temporary until authentication is integrated. After auth is ready, the better pattern is:
-        //Client sends Authorization bearer token
-        //Server extracts user id from the authenticated principal/security context
-        //Remove manual X-User-Id from controllers
-
 
     @PostMapping("/me/avatar")
     public ResponseEntity<AvatarUploadResponse> uploadAvatar(@RequestParam(value = "file", required = true) MultipartFile file) {

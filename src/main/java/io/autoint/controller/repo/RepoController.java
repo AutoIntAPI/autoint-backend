@@ -65,19 +65,9 @@ public class RepoController {
 
     @GetMapping("/available")
     public ResponseEntity<List<AvailableRepoResponse>> listAvailableRepos(
-            @PathVariable UUID projectId,
-            @RequestParam(required = false, defaultValue = "GITHUB") RepoProvider provider,
-            @RequestParam(required = false) String query,
-            @RequestParam(required = false, defaultValue = "0") Integer page,
-            @RequestParam(required = false, defaultValue = "20") Integer size) {
+            @PathVariable UUID projectId) {
         UUID userId = authenticatedUserContextService.getCurrentUserId();
-        AvailableRepoListParams params = new AvailableRepoListParams();
-        params.setProjectId(projectId);
-        params.setProvider(provider);
-        params.setQuery(query);
-        params.setPage(page);
-        params.setSize(size);
-        return ResponseEntity.ok(projectRepoAttachmentService.listAvailableRepos(projectId, userId, params).getItems());
+        return ResponseEntity.ok(projectRepoAttachmentService.listAvailableRepos(projectId, userId).getItems());
     }
 
     @PostMapping("/attachments")
@@ -120,7 +110,8 @@ public class RepoController {
             @PathVariable UUID projectId,
             @Valid @RequestBody ConnectProjectRepoRequest request) {
         UUID userId = authenticatedUserContextService.getCurrentUserId();
-        return ResponseEntity.ok(patRepoService.validateRepoConnection(projectId, userId, toConnectRepoRequest(projectId, request)));
+        return ResponseEntity
+                .ok(patRepoService.validateRepoConnection(projectId, userId, toConnectRepoRequest(projectId, request)));
     }
 
     private ConnectRepoRequest toConnectRepoRequest(UUID projectId, ConnectProjectRepoRequest request) {

@@ -19,4 +19,5 @@ public class MailProperties {
     @NonNull
     private String resendBaseUrl = "https://api.resend.com";
     private String resendApiKey;
+    private boolean invitationsOnly = true;
 }

@@ -3,6 +3,7 @@ package io.autoint.service.notification;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
@@ -10,13 +11,16 @@ import org.springframework.transaction.annotation.Transactional;
 
 import io.autoint.dto.integration.TestEmailRequest;
 import io.autoint.dto.integration.TestIntegrationResponse;
+import io.autoint.dto.notification.NotificationResponse;
 import io.autoint.dto.repo.IntegrationStatusResponse;
 import io.autoint.dto.user.UserPreferencesResponse;
+import io.autoint.entity.Notification;
 import io.autoint.entity.User;
 import io.autoint.entity.UserPreferences;
 import io.autoint.enums.IntegrationType;
-import io.autoint.enums.NotificationCategory;
+import io.autoint.enums.NotificationType;
 import io.autoint.exception.NotFoundException;
+import io.autoint.repository.notification.NotificationRepository;
 import io.autoint.repository.user.UserPreferencesRepository;
 import io.autoint.repository.user.UserRepository;
 import io.autoint.service.email.EmailService;
@@ -30,45 +34,83 @@ public class NotificationService {
 
     private final UserPreferencesRepository userPreferencesRepository;
     private final UserRepository userRepository;
+    private final NotificationRepository notificationRepository;
     private final EmailService emailService;
 
-    // ── Dispatch ──────────────────────────────────────────────────────────────
-
-    /**
-     * Dispatches a notification to a user through whichever channels they have
-     * enabled,
-     * gated by the notification category:
-     * <ul>
-     * <li>{@link NotificationCategory#BREAKING_CHANGE} — also requires
-     * {@code breakingChangeAlerts} to be on</li>
-     * <li>{@link NotificationCategory#GENERAL} — only the base email toggle is checked</li>
-     * </ul>
-     * Runs asynchronously so callers (event listeners) are never blocked by I/O.
-     */
     @Async
-    public void sendNotification(UUID userId, NotificationCategory category, String subject, String body) {
+    @Transactional
+    public void sendNotification(UUID userId, NotificationType type, String subject, String body) {
+        sendNotification(userId, type, subject, body, false);
+    }
+
+    @Async
+    @Transactional
+    public void sendNotification(UUID userId, NotificationType type, String subject, String body, boolean mandatory) {
         User user = userRepository.findById(userId).orElse(null);
         if (user == null) {
             log.warn("sendNotification: user {} not found, skipping", userId);
             return;
         }
 
+        Notification notification = Notification.builder()
+                .userId(userId)
+                .type(type)
+                .title(subject)
+                .description(body)
+                .build();
+        notificationRepository.save(notification);
+
         UserPreferences prefs = userPreferencesRepository.findByUserId(userId)
                 .orElse(null);
 
-        // No preferences row means the user has never touched their settings —
-        // fall back to the entity defaults.
         boolean emailOn = prefs == null || prefs.isEmailNotifications();
-        boolean breakingAlertsOn = prefs == null || prefs.isBreakingChangeAlerts();
 
-        if (category == NotificationCategory.BREAKING_CHANGE && !breakingAlertsOn) {
-            log.debug("sendNotification: user {} has breakingChangeAlerts disabled, skipping", userId);
-            return;
+        if ((emailOn || mandatory) && user.getEmail() != null) {
+            emailService.sendEmailNotification(user.getEmail(), subject, body);
+        }
+    }
+
+    @Transactional(readOnly = true)
+    public List<NotificationResponse> getUserNotifications(UUID userId) {
+        return notificationRepository.findByUserIdOrderByCreatedAtDesc(userId).stream()
+                .map(this::toNotificationResponse)
+                .collect(Collectors.toList());
+    }
+
+    @Transactional
+    public void markAsRead(UUID userId, UUID notificationId) {
+        Notification notification = notificationRepository.findById(notificationId)
+                .orElseThrow(() -> new NotFoundException("Notification not found: " + notificationId));
+
+        if (!notification.getUserId().equals(userId)) {
+            throw new NotFoundException("Notification not found: " + notificationId);
         }
 
-        if (emailOn && user.getEmail() != null) {
-            emailService.sendNotificationEmail(user.getEmail(), subject, body);
+        notification.setRead(true);
+        notificationRepository.save(notification);
+    }
+
+    @Transactional
+    public void markAllAsRead(UUID userId) {
+        List<Notification> notifications = notificationRepository.findByUserIdOrderByCreatedAtDesc(userId);
+        for (Notification notification : notifications) {
+            if (!notification.isRead()) {
+                notification.setRead(true);
+            }
         }
+        notificationRepository.saveAll(notifications);
+    }
+
+    @Transactional
+    public void deleteNotification(UUID userId, UUID notificationId) {
+        Notification notification = notificationRepository.findById(notificationId)
+                .orElseThrow(() -> new NotFoundException("Notification not found: " + notificationId));
+
+        if (!notification.getUserId().equals(userId)) {
+            throw new NotFoundException("Notification not found: " + notificationId);
+        }
+
+        notificationRepository.delete(notification);
     }
 
     // ── Notification settings ─────────────────────────────────────────────────
@@ -87,52 +129,26 @@ public class NotificationService {
                 .build();
     }
 
-    @Transactional(readOnly = true)
-    public List<IntegrationStatusResponse> listIntegrations(UUID userId) {
-        UserPreferences prefs = getOrCreatePreferences(userId);
-        User user = findUserById(userId);
-
-        List<IntegrationStatusResponse> integrations = new ArrayList<>();
-
-        integrations.add(IntegrationStatusResponse.builder()
-                .type(IntegrationType.EMAIL)
-                .enabled(prefs.isEmailNotifications())
-                .detail(user.getEmail())
-                .build());
-
-        return integrations;
-    }
-
-    @Transactional
-    public void removeIntegration(UUID userId, IntegrationType type) {
-        UserPreferences prefs = getOrCreatePreferences(userId);
-
-        if (type == IntegrationType.EMAIL) {
-            prefs.setEmailNotifications(false);
-        }
-
-        userPreferencesRepository.save(prefs);
-    }
-
-    // ── private helpers ───────────────────────────────────────────────────────
-
     private UserPreferences getOrCreatePreferences(UUID userId) {
         return userPreferencesRepository.findByUserId(userId)
                 .orElseGet(() -> userPreferencesRepository.save(
                         UserPreferences.builder().userId(userId).build()));
     }
 
-    private User findUserById(UUID userId) {
-        return userRepository.findById(userId)
-                .orElseThrow(() -> new NotFoundException("User not found: " + userId));
-    }
-
     private UserPreferencesResponse toPreferencesResponse(UserPreferences prefs) {
         return UserPreferencesResponse.builder()
-                .theme(prefs.getTheme())
                 .emailNotifications(prefs.isEmailNotifications())
-                .breakingChangeAlerts(prefs.isBreakingChangeAlerts())
-                .weeklyDigest(prefs.isWeeklyDigest())
+                .build();
+    }
+
+    private NotificationResponse toNotificationResponse(Notification notification) {
+        return NotificationResponse.builder()
+                .id(notification.getId())
+                .type(notification.getType())
+                .title(notification.getTitle())
+                .description(notification.getDescription())
+                .read(notification.isRead())
+                .createdAt(notification.getCreatedAt())
                 .build();
     }
 }

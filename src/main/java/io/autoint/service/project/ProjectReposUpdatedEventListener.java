@@ -24,8 +24,8 @@ public class ProjectReposUpdatedEventListener {
         log.info("Project repos updated event received. projectId={}, userId={}",
                 event.projectId(), event.userId());
 
-        DependencyAnalysisRunCreation creation =
-                projectDependencyAnalysisRunService.createQueuedRunForDispatch(event.projectId(), event.userId());
+        DependencyAnalysisRunCreation creation = projectDependencyAnalysisRunService
+                .createQueuedRunForDispatch(event.projectId(), event.userId());
         ProjectDependencyAnalysisRun run = creation.run();
 
         log.info("Project dependency analysis run ready. projectId={}, analysisRunId={}, repoCount={}, created={}",

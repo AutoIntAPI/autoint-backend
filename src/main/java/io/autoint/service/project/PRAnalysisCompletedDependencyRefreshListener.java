@@ -24,8 +24,6 @@ public class PRAnalysisCompletedDependencyRefreshListener {
         try {
             log.info("PR analysis completed event received. analysisRunId={}, prId={}, projectId={}",
                     event.analysisRunId(), event.pullRequestId(), event.projectId());
-
-                //trigger dependency analysis fix 
             
         } catch (RuntimeException ex) {
             log.error("Error handling PR analysis completed event. analysisRunId={}, prId={}, projectId={}",

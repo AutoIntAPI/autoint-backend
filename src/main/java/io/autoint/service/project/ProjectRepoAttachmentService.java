@@ -11,7 +11,6 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import io.autoint.dto.repo.AvailableRepoListParams;
 import io.autoint.dto.repo.AvailableRepoPageResponse;
 import io.autoint.dto.repo.AvailableRepoResponse;
 import io.autoint.dto.repo.BatchAttachReposRequest;
@@ -24,7 +23,6 @@ import io.autoint.enums.AvailableRepoSource;
 import io.autoint.enums.ProjectRole;
 import io.autoint.enums.RepoAttachFailureReason;
 import io.autoint.enums.RepoAttachStatus;
-import io.autoint.enums.RepoProvider;
 import io.autoint.event.ProjectReposUpdatedEvent;
 import io.autoint.exception.BadRequestException;
 import io.autoint.repository.project.ProjectRepoAttachmentRepository;
@@ -47,19 +45,19 @@ public class ProjectRepoAttachmentService {
     private final ApplicationEventPublisher eventPublisher;
 
     @Transactional(readOnly = true)
-    public AvailableRepoPageResponse listAvailableRepos(UUID projectId, UUID callerId, AvailableRepoListParams params) {
-        projectService.findProject(projectId);
+    public AvailableRepoPageResponse listAvailableRepos(UUID projectId, UUID callerId) {
+        Project project = projectService.findProject(projectId);
         authorizationService.requireRole(callerId, projectId, ProjectRole.OWNER, ProjectRole.ADMIN);
 
-        log.info("Listing available repos for projectId={}, callerId={}, params={}", projectId, callerId, params);
+        log.info("Listing available repos for projectId={}, callerId={}", projectId, callerId);
 
-        RepoProvider provider = params != null ? params.getProvider() : null;
-        String query = trimToNull(params != null ? params.getQuery() : null);
+        UUID orgId = project.getOrganization().getId();
 
-        List<AvailableRepoResponse> all = loadRepos(provider)
+        List<AvailableRepoResponse> all = repoRepository.findAll()
                 .stream()
-                .filter(repo -> availabilityPolicy.isRepoAvailableForProject(repo, projectId, callerId))
-                .filter(repo -> matchesQuery(repo, query))
+                .filter(repo -> callerId.equals(repo.getConnectedBy()) ||
+                        repo.getProjectAttachments().stream()
+                                .anyMatch(a -> orgId.equals(a.getProject().getOrganization().getId())))
                 .map(repo -> toAvailableRepoResponse(repo, callerId))
                 .toList();
 
@@ -176,13 +174,6 @@ public class ProjectRepoAttachmentService {
                 .build();
     }
 
-    private List<Repo> loadRepos(RepoProvider provider) {
-        if (provider == null) {
-            return repoRepository.findAll();
-        }
-        return repoRepository.findByProviderOrderByCreatedAtDesc(provider);
-    }
-
     private boolean matchesQuery(Repo repo, String query) {
         if (query == null) {
             return true;
@@ -205,5 +196,5 @@ public class ProjectRepoAttachmentService {
                     "A repository with this full name is already connected in this project: " + repoFullName);
         }
     }
-    
+
 }

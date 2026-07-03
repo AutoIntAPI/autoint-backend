@@ -25,24 +25,35 @@ public class EmailService {
 		sendSimpleMessage(toEmail, "AutoInt Invitation", body);
 	}
 
-	// review with auth module - may not be needed
 	@Async
 	public void sendRoleChangedEmail(String toEmail, Set<UserRoleName> newRoles) {
+		if (mailProperties.isInvitationsOnly()) {
+			return;
+		}
 		sendSimpleMessage(toEmail, "Roles Updated", "Your roles were changed to " + newRoles + ".");
 	}
 
 	@Async
 	public void sendAccountDeactivatedEmail(String toEmail) {
+		if (mailProperties.isInvitationsOnly()) {
+			return;
+		}
 		sendSimpleMessage(toEmail, "Account Deactivated", "Your account was deactivated.");
 	}
 
 	@Async
 	public void sendAccountReactivatedEmail(String toEmail) {
+		if (mailProperties.isInvitationsOnly()) {
+			return;
+		}
 		sendSimpleMessage(toEmail, "Account Reactivated", "Your account was reactivated.");
 	}
 
 	@Async
 	public void sendEmailVerificationEmail(String toEmail, String verificationLink) {
+		if (mailProperties.isInvitationsOnly()) {
+			return;
+		}
 		String html = """
 				<div style="font-family:sans-serif;max-width:480px;margin:auto;padding:32px">
 				  <h2 style="margin-bottom:8px">Verify your email</h2>
@@ -60,24 +71,26 @@ public class EmailService {
 
 	@Async
 	public void sendWelcomeEmail(String toEmail, String displayName) {
+		if (mailProperties.isInvitationsOnly()) {
+			return;
+		}
 		sendSimpleMessage(toEmail, "Welcome to AutoInt", "Welcome " + displayName + ", your account is ready.");
 	}
 
 	@Async
 	public void sendTestEmail(String toEmail) {
+		if (mailProperties.isInvitationsOnly()) {
+			return;
+		}
 		sendSimpleMessage(toEmail, "AutoInt — Email Integration Test",
 				"This is a test message from AutoInt to confirm your email integration is working correctly.");
 	}
 
-	// ── PR / notification emails ──────────────────────────────────────────────
-
-	/**
-	 * Generic notification email used by
-	 * {@code NotificationService#sendNotification}.
-	 * The subject and body are composed by the event listener for each event type.
-	 */
 	@Async
-	public void sendNotificationEmail(String toEmail, String subject, String body) {
+	public void sendEmailNotification(String toEmail, String subject, String body) {
+		if (mailProperties.isInvitationsOnly()) {
+			return;
+		}
 		sendSimpleMessage(toEmail, subject, body);
 	}
 

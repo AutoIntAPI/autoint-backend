@@ -1,12 +1,15 @@
 package io.autoint.controller.project;
 
 import io.autoint.dto.project.DependencyAnalysisRunResponse;
+import io.autoint.dto.project.DependencyGraphResponse;
 import io.autoint.security.context.AuthenticatedUserContextService;
 import io.autoint.service.project.DependencyAnalysisDispatchService;
 import io.autoint.service.project.ProjectDependencyAnalysisRunService.DependencyAnalysisRunCreation;
+import io.autoint.service.project.ProjectDependencyGraphService;
 import io.autoint.service.project.ProjectDependencyAnalysisRunService;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -23,6 +26,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/v1/projects/{projectId}/dependency-analyses")
 public class ProjectDependencyAnalysisController {
     private final ProjectDependencyAnalysisRunService runService;
+    private final ProjectDependencyGraphService graphService;
     private final DependencyAnalysisDispatchService dispatchService;
     private final AuthenticatedUserContextService authenticatedUserContextService;
 
@@ -36,6 +40,14 @@ public class ProjectDependencyAnalysisController {
     public ResponseEntity<DependencyAnalysisRunResponse> getCurrent(@PathVariable UUID projectId) {
         UUID userId = authenticatedUserContextService.getCurrentUserId();
         return ResponseEntity.ok(runService.getCurrentRun(projectId, userId));
+    }
+
+    @GetMapping("/{analysisRunId}/graph")
+    public CompletableFuture<ResponseEntity<DependencyGraphResponse>> getGraph(
+            @PathVariable UUID projectId,
+            @PathVariable UUID analysisRunId) {
+        UUID userId = authenticatedUserContextService.getCurrentUserId();
+        return graphService.getGraphAsync(projectId, analysisRunId, userId).thenApply(ResponseEntity::ok);
     }
 
     @PostMapping

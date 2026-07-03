@@ -86,8 +86,6 @@ public class OrganizationService {
                 .build();
         organizationMemberRepository.save(ownerMember);
 
-        // ⚠️ REVIEW LATER: listeners are not implemented yet; event is published for
-        // future integrations.
         eventPublisher.publishEvent(new OrganizationCreatedEvent(savedOrg.getId(), savedOrg.getName(), userId));
         return toDetail(savedOrg);
     }
@@ -163,8 +161,6 @@ public class OrganizationService {
         }
 
         Organization updated = organizationRepository.save(organization);
-        // ⚠️ REVIEW LATER: listeners are not implemented yet; event is published for
-        // future integrations.
         eventPublisher.publishEvent(new OrganizationUpdatedEvent(updated.getId(), userId));
         return toDetail(updated);
     }
@@ -189,8 +185,6 @@ public class OrganizationService {
         // userId,
         // trimToNull(req.getReason())
         // ));
-        // ⚠️ REVIEW LATER: async side effects (archive artifacts, remove webhooks) are
-        // not implemented yet.
     }
 
     public Organization findOrganization(UUID orgId) {

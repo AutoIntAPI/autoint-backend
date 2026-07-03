@@ -47,7 +47,6 @@ import io.autoint.repository.pullrequest.PullRequestAnalysisRunRepository;
 import io.autoint.repository.project.ProjectRepoAttachmentRepository;
 import io.autoint.dto.pullrequest.AnalysisRunResponse;
 import io.autoint.enums.AnalysisTrigger;
-import io.autoint.mapper.PullRequestMapper;
 import io.autoint.service.integration.client.GitHubApiClient;
 import io.autoint.service.pullrequest.workflow.GitHubRepoTokenResolver;
 import io.autoint.dto.pullrequest.GitHubCommentResponse;
@@ -66,7 +65,6 @@ public class PullRequestService {
     private final AnalysisRunPersistenceService analysisRunPersistenceService;
     private final ProjectRepoAttachmentRepository attachmentRepository;
     private final GatewayDiffAnalysisClient gatewayDiffClient;
-    private final PullRequestMapper pullRequestMapper;
     private final GitHubApiClient gitHubApiClient;
     private final GitHubRepoTokenResolver tokenResolver;
 
@@ -129,7 +127,6 @@ public class PullRequestService {
             githubInfo = gitHubApiClient.fetchPullRequestMetadata(pr.getRepo().getFullName(), pr.getPrNumber(), accessToken);
             githubComments = gitHubApiClient.fetchPullRequestComments(pr.getRepo().getFullName(), pr.getPrNumber(), accessToken);
         } catch (Exception ex) {
-            // Best effort fetch, ignore if GitHub is unavailable
         }
 
         return toDetailResponse(projectId, pr, githubInfo, githubComments);
@@ -307,7 +304,7 @@ public class PullRequestService {
         // ⚠️ REVIEW LATER: notify_mentioned_users not yet implemented
         eventPublisher.publishEvent(new PRCommentAddedEvent(saved.getId(), prId, callerId, saved.getMentions()));
 
-        return pullRequestMapper.toCommentResponse(saved);
+        return toCommentResponse(saved);
     }
 
     @Transactional(readOnly = true)
@@ -316,7 +313,7 @@ public class PullRequestService {
 
         return prCommentRepository.findByPullRequestIdOrderByCreatedAtAsc(prId)
                 .stream()
-                .map(pullRequestMapper::toCommentResponse)
+                .map(this::toCommentResponse)
                 .toList();
     }
 
@@ -366,7 +363,21 @@ public class PullRequestService {
                 .map(Severity::name)
                 .orElse(null);
 
-        return pullRequestMapper.toSummary(pr, bcs.size(), highestSeverity);
+        return PullRequestSummaryResponse.builder()
+                .id(pr.getId())
+                .repositoryId(pr.getRepo().getId())
+                .repositoryName(pr.getRepo().getName())
+                .repositoryFullName(pr.getRepo().getFullName())
+                .prNumber(pr.getPrNumber())
+                .title(pr.getTitle())
+                .author(pr.getAuthor())
+                .status(pr.getStatus().name())
+                .analysisStatus(pr.getAnalysisStatus().name())
+                .breakingChangesCount(bcs.size())
+                .highestSeverity(highestSeverity)
+                .createdAt(pr.getCreatedAt())
+                .analyzedAt(pr.getAnalysisCompletedAt())
+                .build();
     }
 
     private PullRequestDetailResponse toDetailResponse(UUID projectId, PullRequest pr, GitHubApiClient.PullRequestInfo githubInfo, List<GitHubApiClient.GitHubComment> comments) {
@@ -399,7 +410,25 @@ public class PullRequestService {
                 .suggestedActions(pr.getLlmSuggestedActions() != null ? new java.util.ArrayList<>(pr.getLlmSuggestedActions()) : List.of())
                 .build();
 
-        PullRequestDetailResponse response = pullRequestMapper.toDetail(pr, bcResponses, dependencyImpact, llmAnalysis);
+        PullRequestDetailResponse response = PullRequestDetailResponse.builder()
+                .id(pr.getId())
+                .repositoryId(pr.getRepo().getId())
+                .repositoryName(pr.getRepo().getName())
+                .repositoryFullName(pr.getRepo().getFullName())
+                .prNumber(pr.getPrNumber())
+                .title(pr.getTitle())
+                .description(pr.getDescription())
+                .author(pr.getAuthor())
+                .sourceBranch(pr.getSourceBranch())
+                .targetBranch(pr.getTargetBranch())
+                .status(pr.getStatus().name())
+                .analysisStatus(pr.getAnalysisStatus().name())
+                .analysisStartedAt(pr.getAnalysisStartedAt())
+                .analysisCompletedAt(pr.getAnalysisCompletedAt())
+                .breakingChanges(bcResponses)
+                .dependencyImpact(dependencyImpact)
+                .llmAnalysis(llmAnalysis)
+                .build();
         
         if (githubInfo != null) {
             try {
@@ -467,5 +496,14 @@ public class PullRequestService {
         } catch (IllegalArgumentException ex) {
             return null;
         }
+    }
+
+    private PRCommentResponse toCommentResponse(PRComment comment) {
+        return PRCommentResponse.builder()
+                .commentId(comment.getId())
+                .content(comment.getContent())
+                .authorId(comment.getAuthorId())
+                .createdAt(comment.getCreatedAt())
+                .build();
     }
 }

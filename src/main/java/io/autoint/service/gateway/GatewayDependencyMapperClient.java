@@ -54,6 +54,12 @@ public class GatewayDependencyMapperClient {
         return result == null ? DependencyDashboard.empty() : result;
     }
 
+    public DependencyDashboard getProjectDashboard(UUID projectId, UUID analysisRunId) {
+        DependencyDashboard result = get("/api/v1/dependency-mapper/projects/" + projectId
+                + "/analyses/" + analysisRunId + "/dashboard", DependencyDashboard.class);
+        return result == null ? DependencyDashboard.empty() : result;
+    }
+
     private <T> T get(String path, Class<T> type) {
         try {
             return client.get().uri(path).retrieve().body(type);
