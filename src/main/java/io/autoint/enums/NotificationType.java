@@ -5,5 +5,7 @@ public enum NotificationType {
     PR_ANALYSIS,
     DEPENDENCY_ANALYSIS,
     PROJECT_ACCESS,
+    ORGANIZATION,
+    REPOSITORY,
     SYSTEM
 }

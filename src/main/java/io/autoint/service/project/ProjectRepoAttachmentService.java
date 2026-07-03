@@ -47,19 +47,15 @@ public class ProjectRepoAttachmentService {
     private final ApplicationEventPublisher eventPublisher;
 
     @Transactional(readOnly = true)
-    public AvailableRepoPageResponse listAvailableRepos(UUID projectId, UUID callerId, AvailableRepoListParams params) {
+    public AvailableRepoPageResponse listAvailableRepos(UUID projectId, UUID callerId) {
         projectService.findProject(projectId);
         authorizationService.requireRole(callerId, projectId, ProjectRole.OWNER, ProjectRole.ADMIN);
 
-        log.info("Listing available repos for projectId={}, callerId={}, params={}", projectId, callerId, params);
+        log.info("Listing available repos for projectId={}, callerId={}", projectId, callerId);
 
-        RepoProvider provider = params != null ? params.getProvider() : null;
-        String query = trimToNull(params != null ? params.getQuery() : null);
-
-        List<AvailableRepoResponse> all = loadRepos(provider)
+        List<AvailableRepoResponse> all = loadRepos()
                 .stream()
                 .filter(repo -> availabilityPolicy.isRepoAvailableForProject(repo, projectId, callerId))
-                .filter(repo -> matchesQuery(repo, query))
                 .map(repo -> toAvailableRepoResponse(repo, callerId))
                 .toList();
 
@@ -176,13 +172,6 @@ public class ProjectRepoAttachmentService {
                 .build();
     }
 
-    private List<Repo> loadRepos(RepoProvider provider) {
-        if (provider == null) {
-            return repoRepository.findAll();
-        }
-        return repoRepository.findByProviderOrderByCreatedAtDesc(provider);
-    }
-
     private boolean matchesQuery(Repo repo, String query) {
         if (query == null) {
             return true;
@@ -205,5 +194,5 @@ public class ProjectRepoAttachmentService {
                     "A repository with this full name is already connected in this project: " + repoFullName);
         }
     }
-    
+
 }

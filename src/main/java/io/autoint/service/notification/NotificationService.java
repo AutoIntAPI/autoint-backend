@@ -40,6 +40,12 @@ public class NotificationService {
     @Async
     @Transactional
     public void sendNotification(UUID userId, NotificationType type, String subject, String body) {
+        sendNotification(userId, type, subject, body, false);
+    }
+
+    @Async
+    @Transactional
+    public void sendNotification(UUID userId, NotificationType type, String subject, String body, boolean mandatory) {
         User user = userRepository.findById(userId).orElse(null);
         if (user == null) {
             log.warn("sendNotification: user {} not found, skipping", userId);
@@ -59,7 +65,7 @@ public class NotificationService {
 
         boolean emailOn = prefs == null || prefs.isEmailNotifications();
 
-        if (emailOn && user.getEmail() != null) {
+        if ((emailOn || mandatory) && user.getEmail() != null) {
             emailService.sendEmailNotification(user.getEmail(), subject, body);
         }
     }

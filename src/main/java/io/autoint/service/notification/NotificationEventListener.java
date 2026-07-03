@@ -16,6 +16,30 @@ import io.autoint.entity.ProjectDependencyAnalysisRun;
 import io.autoint.entity.ProjectMember;
 import io.autoint.entity.PullRequest;
 import io.autoint.entity.PullRequestAnalysisRun;
+import io.autoint.entity.Organization;
+import io.autoint.entity.Repo;
+import io.autoint.enums.OrganizationMemberRole;
+import io.autoint.enums.ProjectRole;
+import io.autoint.event.OrganizationCreatedEvent;
+import io.autoint.event.OrganizationDeletedEvent;
+import io.autoint.event.OrganizationUpdatedEvent;
+import io.autoint.event.ProjectCreatedEvent;
+import io.autoint.event.ProjectDeletedEvent;
+import io.autoint.event.ProjectUpdatedEvent;
+import io.autoint.event.ProjectReposUpdatedEvent;
+import io.autoint.event.RepoInstalledEvent;
+import io.autoint.event.RepoDeletedEvent;
+import io.autoint.event.RepoUpdatedEvent;
+import io.autoint.event.RepoDisconnectedEvent;
+import io.autoint.event.RepoReconnectedEvent;
+import io.autoint.event.PRCommentAddedEvent;
+import io.autoint.event.WebhookPRAnalysisRequestedEvent;
+import io.autoint.event.WebhookReceivedEvent;
+import io.autoint.event.WebhookRefreshedEvent;
+import io.autoint.repository.organization.OrganizationMemberRepository;
+import io.autoint.repository.organization.OrganizationRepository;
+import io.autoint.repository.repo.RepoRepository;
+
 import io.autoint.enums.NotificationType;
 import io.autoint.enums.ProjectMemberStatus;
 import io.autoint.enums.Severity;
@@ -58,6 +82,10 @@ public class NotificationEventListener {
     private final ProjectMemberRepository projectMemberRepository;
     private final ProjectRepoAttachmentRepository projectRepoAttachmentRepository;
     private final UserRepository userRepository;
+    private final OrganizationRepository organizationRepository;
+    private final OrganizationMemberRepository organizationMemberRepository;
+    private final RepoRepository repoRepository;
+
 
     @Async
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
@@ -247,8 +275,231 @@ public class NotificationEventListener {
                 + "New role: " + role + "\n\n"
                 + "You can manage repositories, members, and dependency analysis settings according to your role.";
 
-        notificationService.sendNotification(event.userId(), NotificationType.PROJECT_ACCESS, subject, body);
+        notificationService.sendNotification(event.userId(), NotificationType.PROJECT_ACCESS, subject, body, true); // mandatory
     }
+
+    
+    private Set<UUID> orgAdminAudienceIds(UUID orgId, UUID excludeUserId) {
+        return organizationMemberRepository.findByOrganization_Id(orgId).stream()
+                .filter(m -> m.getRole() == OrganizationMemberRole.OWNER || m.getRole() == OrganizationMemberRole.ADMIN)
+                .map(m -> m.getUser().getId())
+                .filter(uid -> excludeUserId == null || !uid.equals(excludeUserId))
+                .collect(Collectors.toSet());
+    }
+
+    private Set<UUID> projectAdminAudienceIds(UUID projectId, UUID excludeUserId) {
+        return projectMemberRepository.findByProject_Id(projectId).stream()
+                .filter(this::canReceiveProjectNotification)
+                .filter(m -> m.getProjectRole() == ProjectRole.OWNER || m.getProjectRole() == ProjectRole.ADMIN)
+                .map(m -> m.getUser().getId())
+                .filter(uid -> excludeUserId == null || !uid.equals(excludeUserId))
+                .collect(Collectors.toSet());
+    }
+
+    
+    // ── Organization Events ───────────────────────────────────────────────────
+
+    @Async
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
+    public void onOrganizationCreated(OrganizationCreatedEvent event) {
+        Organization org = organizationRepository.findById(event.orgId()).orElse(null);
+        if (org == null) return;
+        String subject = "Organization created: " + org.getName();
+        String body = "The organization '" + org.getName() + "' was successfully created.";
+        for (UUID memberId : orgAdminAudienceIds(org.getId(), null)) {
+            notificationService.sendNotification(memberId, NotificationType.ORGANIZATION, subject, body);
+        }
+    }
+
+    @Async
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
+    public void onOrganizationDeleted(OrganizationDeletedEvent event) {
+        // Org is already deleted, we might not have its name unless we pass it in event
+        String subject = "Organization deleted";
+        String body = "An organization you managed has been deleted.";
+        // We can't query members anymore since it's deleted. Ideally, the event should hold the audience.
+        // For now, we notify the user who deleted it if they are known.
+        if (event.deletedBy() != null) {
+            notificationService.sendNotification(event.deletedBy(), NotificationType.ORGANIZATION, subject, body, true); // mandatory
+        }
+    }
+
+    @Async
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
+    public void onOrganizationUpdated(OrganizationUpdatedEvent event) {
+        Organization org = organizationRepository.findById(event.orgId()).orElse(null);
+        if (org == null) return;
+        String subject = "Organization updated: " + org.getName();
+        String body = "The details for organization '" + org.getName() + "' have been updated.";
+        for (UUID memberId : orgAdminAudienceIds(org.getId(), event.updatedBy())) {
+            notificationService.sendNotification(memberId, NotificationType.ORGANIZATION, subject, body);
+        }
+    }
+
+    // ── Project Events ────────────────────────────────────────────────────────
+
+    @Async
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
+    public void onProjectCreated(ProjectCreatedEvent event) {
+        Project project = projectRepository.findById(event.projectId()).orElse(null);
+        if (project == null) return;
+        String subject = "Project created: " + project.getName();
+        String body = "The project '" + project.getName() + "' was successfully created.";
+        for (UUID memberId : projectAdminAudienceIds(project.getId(), null)) {
+            notificationService.sendNotification(memberId, NotificationType.PROJECT_ACCESS, subject, body);
+        }
+    }
+
+    @Async
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
+    public void onProjectDeleted(ProjectDeletedEvent event) {
+        String subject = "Project deleted";
+        String body = "A project you managed has been deleted.";
+        if (event.deletedBy() != null) {
+            notificationService.sendNotification(event.deletedBy(), NotificationType.PROJECT_ACCESS, subject, body, true); // mandatory
+        }
+    }
+
+    @Async
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
+    public void onProjectUpdated(ProjectUpdatedEvent event) {
+        Project project = projectRepository.findById(event.projectId()).orElse(null);
+        if (project == null) return;
+        String subject = "Project updated: " + project.getName();
+        String body = "The details for project '" + project.getName() + "' have been updated.";
+        for (UUID memberId : projectAdminAudienceIds(project.getId(), event.updatedBy())) {
+            notificationService.sendNotification(memberId, NotificationType.PROJECT_ACCESS, subject, body);
+        }
+    }
+
+    @Async
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
+    public void onProjectReposUpdated(ProjectReposUpdatedEvent event) {
+        Project project = projectRepository.findById(event.projectId()).orElse(null);
+        if (project == null) return;
+        String subject = "Project repositories updated: " + project.getName();
+        String body = "The connected repositories for project '" + project.getName() + "' have been updated.";
+        for (UUID memberId : projectAdminAudienceIds(project.getId(), event.updatedBy())) {
+            notificationService.sendNotification(memberId, NotificationType.PROJECT_ACCESS, subject, body);
+        }
+    }
+
+    // ── Repository Events ─────────────────────────────────────────────────────
+
+    @Async
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
+    public void onRepoInstalled(RepoInstalledEvent event) {
+        Repo repo = repoRepository.findById(event.repoId()).orElse(null);
+        if (repo == null) return;
+        String subject = "Repository installed: " + repo.getFullName();
+        String body = "The repository '" + repo.getFullName() + "' has been installed and is ready for analysis.";
+        // We might not have project attachments yet, so notify org admins?
+        // Or notify the installer.
+        if (event.installedBy() != null) {
+            notificationService.sendNotification(event.installedBy(), NotificationType.REPOSITORY, subject, body);
+        }
+    }
+
+    @Async
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
+    public void onRepoDeleted(RepoDeletedEvent event) {
+        String subject = "Repository deleted";
+        String body = "A connected repository has been deleted from the system.";
+        if (event.deletedBy() != null) {
+            notificationService.sendNotification(event.deletedBy(), NotificationType.REPOSITORY, subject, body);
+        }
+    }
+
+    @Async
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
+    public void onRepoUpdated(RepoUpdatedEvent event) {
+        Repo repo = repoRepository.findById(event.repoId()).orElse(null);
+        if (repo == null) return;
+        String subject = "Repository updated: " + repo.getFullName();
+        String body = "The details for repository '" + repo.getFullName() + "' have been updated.";
+        for (UUID memberId : repoAudienceIds(event.repoId(), event.updatedBy())) {
+            notificationService.sendNotification(memberId, NotificationType.REPOSITORY, subject, body);
+        }
+    }
+
+    @Async
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
+    public void onRepoDisconnected(RepoDisconnectedEvent event) {
+        Repo repo = repoRepository.findById(event.repoId()).orElse(null);
+        if (repo == null) return;
+        String subject = "Repository disconnected: " + repo.getFullName();
+        String body = "The repository '" + repo.getFullName() + "' has been disconnected. PR Analysis will no longer run.";
+        for (UUID memberId : repoAudienceIds(event.repoId(), event.disconnectedBy())) {
+            notificationService.sendNotification(memberId, NotificationType.REPOSITORY, subject, body, true); // mandatory
+        }
+    }
+
+    @Async
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
+    public void onRepoReconnected(RepoReconnectedEvent event) {
+        Repo repo = repoRepository.findById(event.repoId()).orElse(null);
+        if (repo == null) return;
+        String subject = "Repository reconnected: " + repo.getFullName();
+        String body = "The repository '" + repo.getFullName() + "' has been successfully reconnected.";
+        for (UUID memberId : repoAudienceIds(event.repoId(), event.reconnectedBy())) {
+            notificationService.sendNotification(memberId, NotificationType.REPOSITORY, subject, body);
+        }
+    }
+
+    // ── Pull Request Events ───────────────────────────────────────────────────
+
+    @Async
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
+    public void onPRCommentAdded(PRCommentAddedEvent event) {
+        PullRequest pr = findPR(event.prId());
+        if (pr == null) return;
+        String subject = "New comment on PR #" + pr.getPrNumber();
+        String body = "A new comment was added to PR #" + pr.getPrNumber() + " in " + pr.getRepo().getFullName() + ".";
+        for (UUID memberId : repoAudienceIds(pr.getRepo().getId(), event.authorId())) {
+            notificationService.sendNotification(memberId, NotificationType.PULL_REQUEST, subject, body);
+        }
+    }
+
+    // ── Webhook Events ────────────────────────────────────────────────────────
+
+    @Async
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
+    public void onWebhookPRAnalysisRequested(WebhookPRAnalysisRequestedEvent event) {
+        Repo repo = repoRepository.findById(event.repoId()).orElse(null);
+        if (repo == null) return;
+        String subject = "Webhook: PR Analysis Requested";
+        String body = "A PR analysis has been requested via webhook for " + repo.getFullName() + ".";
+        // Notify nobody by default, or just org admins? We'll notify repo audience but as SYSTEM without email.
+        for (UUID memberId : repoAudienceIds(event.repoId(), null)) {
+            notificationService.sendNotification(memberId, NotificationType.SYSTEM, subject, body);
+        }
+    }
+
+    @Async
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
+    public void onWebhookReceived(WebhookReceivedEvent event) {
+        // System level log
+        Repo repo = repoRepository.findById(event.repoId()).orElse(null);
+        if (repo == null) return;
+        String subject = "Webhook received: " + event.eventType();
+        String body = "A webhook of type '" + event.eventType() + "' was received for " + repo.getFullName() + ".";
+        for (UUID memberId : repoAudienceIds(event.repoId(), null)) {
+            notificationService.sendNotification(memberId, NotificationType.SYSTEM, subject, body);
+        }
+    }
+
+    @Async
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
+    public void onWebhookRefreshed(WebhookRefreshedEvent event) {
+        Repo repo = repoRepository.findById(event.repoId()).orElse(null);
+        if (repo == null) return;
+        String subject = "Webhook configuration refreshed";
+        String body = "The webhook configuration for " + repo.getFullName() + " was refreshed.";
+        for (UUID memberId : repoAudienceIds(event.repoId(), event.refreshedBy())) {
+            notificationService.sendNotification(memberId, NotificationType.SYSTEM, subject, body);
+        }
+    }
+
 
     private Set<UUID> repoAudienceIds(UUID repoId, UUID excludeUserId) {
         return projectRepoAttachmentRepository.findProjectIdsByRepoId(repoId).stream()
