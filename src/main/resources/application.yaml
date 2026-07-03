@@ -37,6 +37,7 @@ autoint:
         from-name: ${AUTOINT_MAIL_FROM_NAME:AutoInt}
         resend-base-url: ${AUTOINT_MAIL_RESEND_BASE_URL:https://api.resend.com}
         resend-api-key: ${RESEND_API_KEY}
+        invitations-only: ${AUTOINT_MAIL_INVITATIONS_ONLY:true}
     invitation:
         expiry-days: ${AUTOINT_INVITATION_EXPIRY_DAYS}
         base-url: ${APP_BASE_URL}
