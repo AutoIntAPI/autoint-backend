@@ -280,7 +280,7 @@ public class NotificationEventListener {
 
     
     private Set<UUID> orgAdminAudienceIds(UUID orgId, UUID excludeUserId) {
-        return organizationMemberRepository.findByOrganization_Id(orgId).stream()
+        return organizationMemberRepository.findAllByOrganizationId(orgId).stream()
                 .filter(m -> m.getRole() == OrganizationMemberRole.OWNER || m.getRole() == OrganizationMemberRole.ADMIN)
                 .map(m -> m.getUser().getId())
                 .filter(uid -> excludeUserId == null || !uid.equals(excludeUserId))
@@ -379,7 +379,7 @@ public class NotificationEventListener {
         if (project == null) return;
         String subject = "Project repositories updated: " + project.getName();
         String body = "The connected repositories for project '" + project.getName() + "' have been updated.";
-        for (UUID memberId : projectAdminAudienceIds(project.getId(), event.updatedBy())) {
+        for (UUID memberId : projectAdminAudienceIds(project.getId(), event.userId())) {
             notificationService.sendNotification(memberId, NotificationType.PROJECT_ACCESS, subject, body);
         }
     }
@@ -389,14 +389,14 @@ public class NotificationEventListener {
     @Async
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     public void onRepoInstalled(RepoInstalledEvent event) {
-        Repo repo = repoRepository.findById(event.repoId()).orElse(null);
+        Repo repo = repoRepository.findById(event.getRepoId()).orElse(null);
         if (repo == null) return;
         String subject = "Repository installed: " + repo.getFullName();
         String body = "The repository '" + repo.getFullName() + "' has been installed and is ready for analysis.";
         // We might not have project attachments yet, so notify org admins?
         // Or notify the installer.
-        if (event.installedBy() != null) {
-            notificationService.sendNotification(event.installedBy(), NotificationType.REPOSITORY, subject, body);
+        if (event.getInstalledBy() != null) {
+            notificationService.sendNotification(event.getInstalledBy(), NotificationType.REPOSITORY, subject, body);
         }
     }
 
@@ -425,11 +425,11 @@ public class NotificationEventListener {
     @Async
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     public void onRepoDisconnected(RepoDisconnectedEvent event) {
-        Repo repo = repoRepository.findById(event.repoId()).orElse(null);
+        Repo repo = repoRepository.findById(event.getRepoId()).orElse(null);
         if (repo == null) return;
         String subject = "Repository disconnected: " + repo.getFullName();
         String body = "The repository '" + repo.getFullName() + "' has been disconnected. PR Analysis will no longer run.";
-        for (UUID memberId : repoAudienceIds(event.repoId(), event.disconnectedBy())) {
+        for (UUID memberId : repoAudienceIds(event.getRepoId(), event.getDisconnectedBy())) {
             notificationService.sendNotification(memberId, NotificationType.REPOSITORY, subject, body, true); // mandatory
         }
     }
@@ -437,11 +437,11 @@ public class NotificationEventListener {
     @Async
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     public void onRepoReconnected(RepoReconnectedEvent event) {
-        Repo repo = repoRepository.findById(event.repoId()).orElse(null);
+        Repo repo = repoRepository.findById(event.getRepoId()).orElse(null);
         if (repo == null) return;
         String subject = "Repository reconnected: " + repo.getFullName();
         String body = "The repository '" + repo.getFullName() + "' has been successfully reconnected.";
-        for (UUID memberId : repoAudienceIds(event.repoId(), event.reconnectedBy())) {
+        for (UUID memberId : repoAudienceIds(event.getRepoId(), event.getReconnectedBy())) {
             notificationService.sendNotification(memberId, NotificationType.REPOSITORY, subject, body);
         }
     }
@@ -451,11 +451,11 @@ public class NotificationEventListener {
     @Async
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     public void onPRCommentAdded(PRCommentAddedEvent event) {
-        PullRequest pr = findPR(event.prId());
+        PullRequest pr = findPR(event.getPrId());
         if (pr == null) return;
         String subject = "New comment on PR #" + pr.getPrNumber();
         String body = "A new comment was added to PR #" + pr.getPrNumber() + " in " + pr.getRepo().getFullName() + ".";
-        for (UUID memberId : repoAudienceIds(pr.getRepo().getId(), event.authorId())) {
+        for (UUID memberId : repoAudienceIds(pr.getRepo().getId(), event.getAuthorId())) {
             notificationService.sendNotification(memberId, NotificationType.PULL_REQUEST, subject, body);
         }
     }
@@ -479,11 +479,11 @@ public class NotificationEventListener {
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     public void onWebhookReceived(WebhookReceivedEvent event) {
         // System level log
-        Repo repo = repoRepository.findById(event.repoId()).orElse(null);
+        Repo repo = repoRepository.findById(event.getRepoId()).orElse(null);
         if (repo == null) return;
-        String subject = "Webhook received: " + event.eventType();
-        String body = "A webhook of type '" + event.eventType() + "' was received for " + repo.getFullName() + ".";
-        for (UUID memberId : repoAudienceIds(event.repoId(), null)) {
+        String subject = "Webhook received: " + event.getEventType();
+        String body = "A webhook of type '" + event.getEventType() + "' was received for " + repo.getFullName() + ".";
+        for (UUID memberId : repoAudienceIds(event.getRepoId(), null)) {
             notificationService.sendNotification(memberId, NotificationType.SYSTEM, subject, body);
         }
     }
@@ -491,11 +491,11 @@ public class NotificationEventListener {
     @Async
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     public void onWebhookRefreshed(WebhookRefreshedEvent event) {
-        Repo repo = repoRepository.findById(event.repoId()).orElse(null);
+        Repo repo = repoRepository.findById(event.getRepoId()).orElse(null);
         if (repo == null) return;
         String subject = "Webhook configuration refreshed";
         String body = "The webhook configuration for " + repo.getFullName() + " was refreshed.";
-        for (UUID memberId : repoAudienceIds(event.repoId(), event.refreshedBy())) {
+        for (UUID memberId : repoAudienceIds(event.getRepoId(), event.getRefreshedBy())) {
             notificationService.sendNotification(memberId, NotificationType.SYSTEM, subject, body);
         }
     }
