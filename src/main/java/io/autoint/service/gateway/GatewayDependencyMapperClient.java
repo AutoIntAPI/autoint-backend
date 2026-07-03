@@ -74,12 +74,14 @@ public class GatewayDependencyMapperClient {
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record ServiceSummary(String id, String name,
             @JsonProperty("repository_id") @JsonAlias("repo_id") String repositoryId,
-            @JsonProperty("repository_url") @JsonAlias({"repo_url", "repository"}) String repositoryUrl) {}
+            @JsonProperty("repository_url") @JsonAlias({"repo_url", "repository"}) String repositoryUrl,
+            @JsonProperty("repository_name") @JsonAlias({"repo_name", "repositoryName"}) String repositoryName) {}
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record ServiceDetails(String id, String name,
             @JsonProperty("repository_id") @JsonAlias("repo_id") String repositoryId,
-            @JsonProperty("repository_url") @JsonAlias({"repo_url", "repository"}) String repositoryUrl) {}
+            @JsonProperty("repository_url") @JsonAlias({"repo_url", "repository"}) String repositoryUrl,
+            @JsonProperty("repository_name") @JsonAlias({"repo_name", "repositoryName"}) String repositoryName) {}
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record ServiceDependency(@JsonProperty("service_id") String serviceId,
