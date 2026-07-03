@@ -48,6 +48,9 @@ import io.autoint.repository.project.ProjectRepoAttachmentRepository;
 import io.autoint.dto.pullrequest.AnalysisRunResponse;
 import io.autoint.enums.AnalysisTrigger;
 import io.autoint.mapper.PullRequestMapper;
+import io.autoint.service.integration.client.GitHubApiClient;
+import io.autoint.service.pullrequest.workflow.GitHubRepoTokenResolver;
+import io.autoint.dto.pullrequest.GitHubCommentResponse;
 import lombok.RequiredArgsConstructor;
 
 @Service
@@ -64,6 +67,8 @@ public class PullRequestService {
     private final ProjectRepoAttachmentRepository attachmentRepository;
     private final GatewayDiffAnalysisClient gatewayDiffClient;
     private final PullRequestMapper pullRequestMapper;
+    private final GitHubApiClient gitHubApiClient;
+    private final GitHubRepoTokenResolver tokenResolver;
 
     @Transactional(readOnly = true)
     public List<PullRequestSummaryResponse> listPullRequests(
@@ -115,7 +120,19 @@ public class PullRequestService {
     public PullRequestDetailResponse getPullRequest(UUID projectId, UUID prId, UUID callerId) {
         requireProjectPullRequest(projectId, prId);
         PullRequest pr = findPullRequest(prId);
-        return toDetailResponse(projectId, pr);
+        String accessToken = tokenResolver.resolveAccessToken(pr.getRepo());
+        
+        GitHubApiClient.PullRequestInfo githubInfo = null;
+        List<GitHubApiClient.GitHubComment> githubComments = List.of();
+        
+        try {
+            githubInfo = gitHubApiClient.fetchPullRequestMetadata(pr.getRepo().getFullName(), pr.getPrNumber(), accessToken);
+            githubComments = gitHubApiClient.fetchPullRequestComments(pr.getRepo().getFullName(), pr.getPrNumber(), accessToken);
+        } catch (Exception ex) {
+            // Best effort fetch, ignore if GitHub is unavailable
+        }
+
+        return toDetailResponse(projectId, pr, githubInfo, githubComments);
     }
 
     @Transactional
@@ -352,7 +369,7 @@ public class PullRequestService {
         return pullRequestMapper.toSummary(pr, bcs.size(), highestSeverity);
     }
 
-    private PullRequestDetailResponse toDetailResponse(UUID projectId, PullRequest pr) {
+    private PullRequestDetailResponse toDetailResponse(UUID projectId, PullRequest pr, GitHubApiClient.PullRequestInfo githubInfo, List<GitHubApiClient.GitHubComment> comments) {
         List<GatewayDiffAnalysisClient.ApiChangeRecord> bcs = currentBreakingChanges(projectId, pr.getId());
 
         List<BreakingChangeResponse> bcResponses = bcs.stream()
@@ -382,7 +399,35 @@ public class PullRequestService {
                 .suggestedActions(pr.getLlmSuggestedActions() != null ? new java.util.ArrayList<>(pr.getLlmSuggestedActions()) : List.of())
                 .build();
 
-        return pullRequestMapper.toDetail(pr, bcResponses, dependencyImpact, llmAnalysis);
+        PullRequestDetailResponse response = pullRequestMapper.toDetail(pr, bcResponses, dependencyImpact, llmAnalysis);
+        
+        if (githubInfo != null) {
+            try {
+                java.lang.reflect.Field draftField = response.getClass().getDeclaredField("isDraft");
+                draftField.setAccessible(true);
+                draftField.set(response, githubInfo.isDraft());
+                
+                java.lang.reflect.Field authorUrlField = response.getClass().getDeclaredField("authorUrl");
+                authorUrlField.setAccessible(true);
+                authorUrlField.set(response, githubInfo.userHtmlUrl());
+            } catch (Exception e) {}
+        }
+        
+        if (comments != null) {
+            List<GitHubCommentResponse> mappedComments = comments.stream().map(c -> GitHubCommentResponse.builder()
+                .author(c.userLogin())
+                .authorUrl(c.userHtmlUrl())
+                .avatarUrl(c.userAvatarUrl())
+                .body(c.body())
+                .createdAt(c.createdAt())
+                .build()).toList();
+            try {
+                java.lang.reflect.Field commentsField = response.getClass().getDeclaredField("githubComments");
+                commentsField.setAccessible(true);
+                commentsField.set(response, mappedComments);
+            } catch (Exception e) {}
+        }
+        return response;
     }
 
     private List<GatewayDiffAnalysisClient.ApiChangeRecord> currentBreakingChanges(UUID prId) {

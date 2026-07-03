@@ -166,8 +166,13 @@ public class AuthorizationService {
         if (isSystemAdmin(userId)) {
             return;
         }
-        if (hasAnyProjectRole(projectRepoAttachmentRepository.findProjectIdsByPullRequestId(prId), userId,
-                ProjectRole.OWNER, ProjectRole.ADMIN, ProjectRole.CONTRIBUTOR, ProjectRole.VIEWER)) {
+        if (projectMemberRepo.existsByUserIdAndPullRequestIdAndProjectRoleIn(
+                userId,
+                prId,
+                Arrays.asList(ProjectRole.OWNER, ProjectRole.ADMIN, ProjectRole.CONTRIBUTOR, ProjectRole.VIEWER))) {
+            return;
+        }
+        if (organizationMemberRepo.existsByUserIdAndPullRequestProjectOrganization(userId, prId)) {
             return;
         }
         throw new ForbiddenException("You are not allowed to access this pull request.");
@@ -182,8 +187,10 @@ public class AuthorizationService {
         if (isSystemAdmin(userId)) {
             return;
         }
-        if (hasAnyProjectRole(projectRepoAttachmentRepository.findProjectIdsByPullRequestId(prId), userId,
-                ProjectRole.OWNER, ProjectRole.ADMIN, ProjectRole.CONTRIBUTOR)) {
+        if (projectMemberRepo.existsByUserIdAndPullRequestIdAndProjectRoleIn(
+                userId,
+                prId,
+                Arrays.asList(ProjectRole.OWNER, ProjectRole.ADMIN, ProjectRole.CONTRIBUTOR))) {
             return;
         }
         throw new ForbiddenException("You are not allowed to modify this pull request.");
@@ -193,21 +200,6 @@ public class AuthorizationService {
         if (!projectRepoAttachmentRepository.existsByProject_IdAndRepo_Id(projectId, repoId)) {
             throw new NotFoundException("Repository " + repoId + " is not linked to project " + projectId);
         }
-    }
-
-    private boolean hasAnyProjectRole(Iterable<UUID> projectIds, UUID userId, ProjectRole... requiredRoles) {
-        for (UUID projectId : projectIds) {
-            var member = projectMemberRepo.findByProject_IdAndUser_Id(projectId, userId);
-            if (member.isPresent()) {
-                ProjectRole actualRole = member.get().getProjectRole();
-                for (ProjectRole required : requiredRoles) {
-                    if (actualRole == required) {
-                        return true;
-                    }
-                }
-            }
-        }
-        return false;
     }
 
 }

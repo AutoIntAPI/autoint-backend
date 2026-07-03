@@ -1,5 +1,6 @@
 package io.autoint.repository.project;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -12,6 +13,7 @@ import org.springframework.data.repository.query.Param;
 
 import io.autoint.entity.Project;
 import io.autoint.entity.ProjectMember;
+import io.autoint.enums.ProjectRole;
 
 public interface ProjectMemberRepository extends JpaRepository<ProjectMember, UUID> {
 
@@ -20,6 +22,23 @@ public interface ProjectMemberRepository extends JpaRepository<ProjectMember, UU
     List<ProjectMember> findByUser_Id(UUID userId);
 
     boolean existsByProject_IdAndUser_Id(UUID projectId, UUID userId);
+
+    @Query("""
+            SELECT CASE WHEN COUNT(m) > 0 THEN true ELSE false END
+            FROM ProjectMember m
+            WHERE m.user.id = :userId
+              AND m.projectRole IN :roles
+              AND m.project.id IN (
+                  SELECT a.project.id
+                  FROM ProjectRepoAttachment a
+                  JOIN PullRequest pr ON pr.repo.id = a.repo.id
+                  WHERE pr.id = :prId
+              )
+            """)
+    boolean existsByUserIdAndPullRequestIdAndProjectRoleIn(
+            @Param("userId") UUID userId,
+            @Param("prId") UUID prId,
+            @Param("roles") Collection<ProjectRole> roles);
 
     List<ProjectMember> findByProject_Id(UUID projectId);
 

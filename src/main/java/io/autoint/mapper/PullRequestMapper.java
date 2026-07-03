@@ -46,6 +46,7 @@ public class PullRequestMapper {
                 .id(pr.getId())
                 .repositoryId(pr.getRepo().getId())
                 .repositoryName(pr.getRepo().getName())
+                .repositoryFullName(pr.getRepo().getFullName())
                 .prNumber(pr.getPrNumber())
                 .title(pr.getTitle())
                 .description(pr.getDescription())

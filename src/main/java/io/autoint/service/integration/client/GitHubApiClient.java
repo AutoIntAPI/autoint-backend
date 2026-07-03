@@ -27,7 +27,11 @@ public class GitHubApiClient {
         }
 
         public record PullRequestInfo(String title, String baseBranch, String headBranch,
-                        String headSha, String statusesUrl, String diffUrl, String diffContent) {
+                        String headSha, String statusesUrl, String diffUrl, String diffContent,
+                        boolean isDraft, String userLogin, String userHtmlUrl) {
+        }
+
+        public record GitHubComment(String userLogin, String userHtmlUrl, String userAvatarUrl, String body, java.time.Instant createdAt) {
         }
 
         public record RepoWebhook(Long id, String url) {
@@ -166,7 +170,11 @@ public class GitHubApiClient {
                 }
                 Map<String, Object> base = (Map<String, Object>) body.get("base");
                 Map<String, Object> head = (Map<String, Object>) body.get("head");
+                Map<String, Object> user = (Map<String, Object>) body.get("user");
                 String sha = (String) head.get("sha");
+                boolean isDraft = Boolean.TRUE.equals(body.get("draft"));
+                String userLogin = user != null ? (String) user.get("login") : null;
+                String userHtmlUrl = user != null ? (String) user.get("html_url") : null;
                 return new PullRequestInfo(
                                 (String) body.get("title"),
                                 (String) base.get("ref"),
@@ -174,7 +182,32 @@ public class GitHubApiClient {
                                 sha,
                                 "https://api.github.com/repos/" + fullName + "/statuses/" + sha,
                                 (String) body.get("diff_url"),
-                                null);
+                                null,
+                                isDraft,
+                                userLogin,
+                                userHtmlUrl);
+        }
+
+        public List<GitHubComment> fetchPullRequestComments(String fullName, int prNumber, String accessToken) {
+                List<Map<String, Object>> comments = applyAuthorization(
+                                githubRestClient.get()
+                                                .uri("/repos/" + fullName + "/issues/" + prNumber + "/comments"),
+                                accessToken)
+                                .retrieve()
+                                .body(new org.springframework.core.ParameterizedTypeReference<>() {
+                                });
+                if (comments == null) {
+                        return List.of();
+                }
+                return comments.stream().map(c -> {
+                        Map<String, Object> user = (Map<String, Object>) c.get("user");
+                        return new GitHubComment(
+                                        user != null ? (String) user.get("login") : "Unknown",
+                                        user != null ? (String) user.get("html_url") : null,
+                                        user != null ? (String) user.get("avatar_url") : null,
+                                        (String) c.get("body"),
+                                        java.time.Instant.parse((String) c.get("created_at")));
+                }).toList();
         }
 
         /**

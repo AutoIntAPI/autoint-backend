@@ -121,10 +121,6 @@ public class GitHubAppService {
         Map<String, Object> response = githubRestClient.post()
                 .uri("/app/installations/" + installationId + "/access_tokens")
                 .header("Authorization", "Bearer " + jwt)
-                .body(Map.of(
-                        "permissions", Map.of(
-                                "contents", "write",
-                                "pull_requests", "write")))
                 .retrieve()
                 .onStatus(
                         status -> status.value() == 401 || status.value() == 403,
