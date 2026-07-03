@@ -25,7 +25,6 @@ public class EmailService {
 		sendSimpleMessage(toEmail, "AutoInt Invitation", body);
 	}
 
-	// review with auth module - may not be needed
 	@Async
 	public void sendRoleChangedEmail(String toEmail, Set<UserRoleName> newRoles) {
 		sendSimpleMessage(toEmail, "Roles Updated", "Your roles were changed to " + newRoles + ".");
@@ -69,15 +68,8 @@ public class EmailService {
 				"This is a test message from AutoInt to confirm your email integration is working correctly.");
 	}
 
-	// ── PR / notification emails ──────────────────────────────────────────────
-
-	/**
-	 * Generic notification email used by
-	 * {@code NotificationService#sendNotification}.
-	 * The subject and body are composed by the event listener for each event type.
-	 */
 	@Async
-	public void sendNotificationEmail(String toEmail, String subject, String body) {
+	public void sendEmailNotification(String toEmail, String subject, String body) {
 		sendSimpleMessage(toEmail, subject, body);
 	}
 

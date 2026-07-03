@@ -16,7 +16,7 @@ import io.autoint.entity.ProjectDependencyAnalysisRun;
 import io.autoint.entity.ProjectMember;
 import io.autoint.entity.PullRequest;
 import io.autoint.entity.PullRequestAnalysisRun;
-import io.autoint.enums.NotificationCategory;
+import io.autoint.enums.NotificationType;
 import io.autoint.enums.ProjectMemberStatus;
 import io.autoint.enums.Severity;
 import io.autoint.event.PRAnalysisCompletedEvent;
@@ -48,8 +48,7 @@ import lombok.extern.slf4j.Slf4j;
 public class NotificationEventListener {
 
     private static final ZoneId EMAIL_ZONE = ZoneId.systemDefault();
-    private static final DateTimeFormatter EMAIL_TIME_FORMAT =
-            DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
+    private static final DateTimeFormatter EMAIL_TIME_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
 
     private final NotificationService notificationService;
     private final PullRequestRepository pullRequestRepository;
@@ -77,7 +76,7 @@ public class NotificationEventListener {
                 + "Project: " + projectNamesForRepo(event.getRepoId());
 
         for (UUID memberId : repoAudienceIds(event.getRepoId(), event.getApprovedBy())) {
-            notificationService.sendNotification(memberId, NotificationCategory.GENERAL, subject, body);
+            notificationService.sendNotification(memberId, NotificationType.PULL_REQUEST, subject, body);
         }
     }
 
@@ -99,7 +98,7 @@ public class NotificationEventListener {
                 + "This notification respects your breaking-change alert preference.";
 
         for (UUID memberId : repoAudienceIds(event.getRepoId(), event.getBlockedBy())) {
-            notificationService.sendNotification(memberId, NotificationCategory.BREAKING_CHANGE, subject, body);
+            notificationService.sendNotification(memberId, NotificationType.PULL_REQUEST, subject, body);
         }
     }
 
@@ -121,7 +120,7 @@ public class NotificationEventListener {
                 + "We will email you again when the analysis result is ready.";
 
         for (UUID memberId : repoAudienceIds(event.getRepoId(), null)) {
-            notificationService.sendNotification(memberId, NotificationCategory.GENERAL, subject, body);
+            notificationService.sendNotification(memberId, NotificationType.PR_ANALYSIS, subject, body);
         }
     }
 
@@ -145,11 +144,8 @@ public class NotificationEventListener {
                 + "Summary:\n" + valueOrDefault(run.getSummary(), "No summary was returned.") + "\n\n"
                 + "Suggested actions:\n" + formatSuggestedActions(run);
 
-        NotificationCategory category = run.getEstimatedBlastRadius() == Severity.HIGH
-                ? NotificationCategory.BREAKING_CHANGE
-                : NotificationCategory.GENERAL;
         for (UUID memberId : repoAudienceIds(pr.getRepo().getId(), null)) {
-            notificationService.sendNotification(memberId, category, subject, body);
+            notificationService.sendNotification(memberId, NotificationType.PR_ANALYSIS, subject, body);
         }
     }
 
@@ -173,7 +169,7 @@ public class NotificationEventListener {
                 + "You can retry the analysis from AutoInt after checking the repository connection.";
 
         for (UUID memberId : repoAudienceIds(pr.getRepo().getId(), null)) {
-            notificationService.sendNotification(memberId, NotificationCategory.GENERAL, subject, body);
+            notificationService.sendNotification(memberId, NotificationType.PR_ANALYSIS, subject, body);
         }
     }
 
@@ -197,7 +193,7 @@ public class NotificationEventListener {
                 + "The latest dependency graph is now available for impact analysis and PR review workflows.";
 
         for (UUID memberId : projectAudienceIds(project.getId(), null)) {
-            notificationService.sendNotification(memberId, NotificationCategory.GENERAL, subject, body);
+            notificationService.sendNotification(memberId, NotificationType.DEPENDENCY_ANALYSIS, subject, body);
         }
     }
 
@@ -222,7 +218,7 @@ public class NotificationEventListener {
                 + "Please check repository access tokens and connected repositories, then rerun dependency analysis.";
 
         for (UUID memberId : projectAudienceIds(project.getId(), null)) {
-            notificationService.sendNotification(memberId, NotificationCategory.GENERAL, subject, body);
+            notificationService.sendNotification(memberId, NotificationType.DEPENDENCY_ANALYSIS, subject, body);
         }
     }
 
@@ -251,7 +247,7 @@ public class NotificationEventListener {
                 + "New role: " + role + "\n\n"
                 + "You can manage repositories, members, and dependency analysis settings according to your role.";
 
-        notificationService.sendNotification(event.userId(), NotificationCategory.GENERAL, subject, body);
+        notificationService.sendNotification(event.userId(), NotificationType.PROJECT_ACCESS, subject, body);
     }
 
     private Set<UUID> repoAudienceIds(UUID repoId, UUID excludeUserId) {
