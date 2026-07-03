@@ -17,5 +17,4 @@ public class AcceptInvitationResponse {
     private UUID userId;
     private String accessToken;
     private String refreshToken;
-    // ⚠️ REVIEW LATER: token generation — coordinate with auth module
 }

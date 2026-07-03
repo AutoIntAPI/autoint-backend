@@ -27,7 +27,6 @@ import io.autoint.repository.pullrequest.PullRequestAnalysisRunRepository;
 import io.autoint.repository.pullrequest.PullRequestRepository;
 import io.autoint.repository.repo.RepoRepository;
 import io.autoint.security.context.AuthorizationService;
-import io.autoint.mapper.RepoMapper;
 import io.autoint.service.project.ProjectRepoAttachmentService;
 import io.autoint.service.project.ProjectService;
 import lombok.RequiredArgsConstructor;
@@ -44,7 +43,6 @@ public class RepoService {
     private final ProjectRepoAttachmentRepository projectRepoAttachmentRepository;
     private final ProjectRepoAttachmentService projectRepoAttachmentService;
     private final ApplicationEventPublisher eventPublisher;
-    private final RepoMapper repoMapper;
 
     @Transactional(readOnly = true)
     public List<RepoSummaryResponse> listRepos(UUID projectId, UUID callerId) {
@@ -165,12 +163,43 @@ public class RepoService {
         long totalPRsAnalyzed = pullRequestRepository.countByRepoIdAndAnalysisStatusCompleted(repo.getId());
         long breakingChangesDetected = analysisRunRepository
                 .countByPullRequest_RepoIdAndStatus(repo.getId(), AnalysisStatus.COMPLETED);
-        return repoMapper.toSummary(repo, (int) totalPRsAnalyzed, (int) breakingChangesDetected);
+        return RepoSummaryResponse.builder()
+                .id(repo.getId())
+                .name(repo.getName())
+                .provider(repo.getProvider().name())
+                .fullName(repo.getFullName())
+                .status(repo.getStatus().name())
+                .lastAnalyzedAt(repo.getLastAnalyzedAt())
+                .totalPRsAnalyzed((int) totalPRsAnalyzed)
+                .breakingChangesDetected((int) breakingChangesDetected)
+                .createdAt(repo.getCreatedAt())
+                .build();
     }
 
     private RepoDetailResponse toDetail(Repo repo) {
-        RepoSettingsResponse settings = repoMapper.toSettings(repo);
-        return repoMapper.toDetail(repo, (int) projectRepoAttachmentRepository.countByRepoId(repo.getId()), settings);
+        RepoSettingsResponse settings = RepoSettingsResponse.builder()
+                .enableAutoMergeBlock(repo.getSeverityThreshold() != null)
+                .severityThreshold(repo.getSeverityThreshold() != null ? repo.getSeverityThreshold().name() : null)
+                .requiredApprovals(repo.getRequiredApprovals())
+                .build();
+        return RepoDetailResponse.builder()
+                .id(repo.getId())
+                .name(repo.getName())
+                .provider(repo.getProvider().name())
+                .fullName(repo.getFullName())
+                .repositoryUrl(repo.getRepositoryUrl())
+                .defaultBranch(repo.getDefaultBranch())
+                .webhookUrl(repo.getWebhookUrl())
+                .webhookStatus(repo.getWebhookStatus().name())
+                .autoAnalyze(repo.isAutoAnalyze())
+                .dependencyCount(0)
+                .apiEndpointCount(0)
+                .lastAnalyzedAt(repo.getLastAnalyzedAt())
+                .projectCount((int) projectRepoAttachmentRepository.countByRepoId(repo.getId()))
+                .createdAt(repo.getCreatedAt())
+                .updatedAt(repo.getUpdatedAt())
+                .settings(settings)
+                .build();
     }
 
     private String trimToNull(String value) {

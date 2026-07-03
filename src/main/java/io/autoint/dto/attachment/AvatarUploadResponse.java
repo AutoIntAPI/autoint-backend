@@ -14,5 +14,4 @@ import lombok.Setter;
 public class AvatarUploadResponse {
 
     private String avatarUrl;
-    // ⚠️ REVIEW LATER: avatarUrl will be CDN URL — depends on storage strategy decision
 }

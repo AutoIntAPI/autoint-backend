@@ -95,7 +95,6 @@ public class Repo {
     @Column
     private Severity severityThreshold;
 
-    // ⚠️ REVIEW LATER: requiredApprovals is an approval gate count — type is Integer to allow null (not configured)
     @Column
     private Integer requiredApprovals;
 

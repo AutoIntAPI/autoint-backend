@@ -19,6 +19,5 @@ public class SetProjectMemberRequest {
     @NotNull
     private ProjectRole projectRole;
 
-    // ⚠️ REVIEW LATER: granular permissions list is not finalized.
     private List<String> permissions;
 }
