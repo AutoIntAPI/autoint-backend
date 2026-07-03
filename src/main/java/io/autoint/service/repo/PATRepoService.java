@@ -9,13 +9,12 @@ import java.util.UUID;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import io.autoint.constant.RepoConstants;
 import io.autoint.dto.repo.ConnectRepoRequest;
 import io.autoint.dto.repo.ConnectRepoResponse;
 import io.autoint.dto.repo.ValidateRepoResponse;
-import io.autoint.entity.Project;
-import io.autoint.entity.ProjectRepoAttachment;
 import io.autoint.entity.Repo;
 import io.autoint.enums.ProjectRole;
 import io.autoint.enums.RepoProvider;
@@ -27,10 +26,9 @@ import io.autoint.exception.ConflictException;
 import io.autoint.repository.project.ProjectRepoAttachmentRepository;
 import io.autoint.repository.repo.RepoRepository;
 import io.autoint.security.context.AuthorizationService;
-import io.autoint.service.integration.GitHubApiClient;
+import io.autoint.service.integration.client.GitHubApiClient;
 import io.autoint.service.project.ProjectRepoAttachmentService;
 import io.autoint.service.project.ProjectService;
-import org.springframework.transaction.annotation.Transactional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
@@ -50,6 +48,8 @@ public class PATRepoService {
     private final RepoConnectionValidationService repoConnectionValidationService;
     @Value("${autoint.webhook.base-url}")
     private String webhookBaseUrl;
+    @Value("${autoint.github.webhook-secret}")
+    private String webhookSecret;
 
     public ValidateRepoResponse validateRepoConnection(UUID projectId, UUID callerId, ConnectRepoRequest req) {
         authorizationService.requireRole(
@@ -93,7 +93,7 @@ public class PATRepoService {
                 ghRepo.htmlUrl(),
                 ghRepo.name(),
                 resolvedDefaultBranch,
-                req.getAccessToken());
+                normalizeAccessToken(req.getAccessToken()));
 
         return ValidateRepoResponse.builder()
                 .valid(true)
@@ -118,9 +118,6 @@ public class PATRepoService {
                 ProjectRole.OWNER,
                 ProjectRole.ADMIN);
 
-        Project project = projectService.findProject(projectId);
-
-        UUID orgId = project.getOrganization().getId();
 
         RepoProvider derivedProvider = inferProviderFromRepositoryUrl(req.getRepositoryUrl());
 
@@ -131,7 +128,6 @@ public class PATRepoService {
             throw new BadRequestException("Provider does not match repository URL host.");
         }
 
-        // TODO: gitlab support
         if (derivedProvider != RepoProvider.GITHUB) {
             throw new BadRequestException("Manual connection currently supports GitHub repositories only.");
         }
@@ -145,18 +141,11 @@ public class PATRepoService {
                 projectId,
                 derivedProvider,
                 normalizedFullName,
-                req.getAccessToken());
+                normalizeAccessToken(req.getAccessToken()));
 
-        projectRepoAttachmentService.validateRepoNotAlreadyConnected(projectId, normalizedFullName);
         validateRepoNotAlreadyInstalled(validatedRepo.provider(), validatedRepo.fullName());
 
-        String webhookSecret = (req.getWebhookSecret() != null && !req.getWebhookSecret().isBlank())
-                ? req.getWebhookSecret()
-                : UUID.randomUUID().toString();
-
-        String webhookPath = req.getProvider() == RepoProvider.GITHUB
-                ? RepoConstants.WEBHOOK_BASE_PATH_GITHUB
-                : RepoConstants.WEBHOOK_BASE_PATH_GITLAB;
+        String webhookPath = RepoConstants.WEBHOOK_BASE_PATH_GITHUB;
 
         boolean autoAnalyze = req.getAutoAnalyze() == null || req.getAutoAnalyze();
 
@@ -168,13 +157,12 @@ public class PATRepoService {
                 webhookPath,
                 autoAnalyze);
 
-        ProjectRepoAttachment attachment = projectRepoAttachmentService.attachRepoToProject(project, repo, callerId);
 
         eventPublisher.publishEvent(new RepoInstalledEvent(
                 repo.getId(),
-                project.getId(),
-                attachment.getId(),
-                orgId,
+                null,
+                null,
+                null,
                 callerId,
                 repo.getProvider()));
 
@@ -202,17 +190,13 @@ public class PATRepoService {
             throw new BadRequestException("Manual connection currently supports GitHub repositories only.");
         }
 
-        if (req.getAccessToken() == null || req.getAccessToken().isBlank()) {
-            throw new BadRequestException("GitHub access token is required.");
-        }
-
         try {
-            return gitHubApiClient.fetchRepo(normalizedFullName, req.getAccessToken());
+            return gitHubApiClient.fetchRepo(normalizedFullName, normalizeAccessToken(req.getAccessToken()));
         } catch (BadRequestException ex) {
             throw ex;
         } catch (Exception ex) {
             log.warn("Failed to validate repo credentials for {}", normalizedFullName, ex);
-            throw new BadRequestException("Invalid repository URL or access token.");
+            throw new BadRequestException("Invalid repository URL, or the repository is private and needs a valid access token.");
         }
     }
 
@@ -236,7 +220,7 @@ public class PATRepoService {
                 .fullName(validatedRepo.fullName())
                 .repositoryUrl(validatedRepo.repositoryUrl())
                 .provider(validatedRepo.provider())
-                .accessToken(req.getAccessToken())
+                .accessToken(normalizeAccessToken(req.getAccessToken()))
                 .webhookSecret(webhookSecret)
                 .webhookUrl(webhookBaseUrl + webhookPath)
                 .webhookStatus(WebhookStatus.PENDING)
@@ -253,6 +237,14 @@ public class PATRepoService {
         }
     }
 
+    private String normalizeAccessToken(String accessToken) {
+        if (accessToken == null) {
+            return null;
+        }
+        String normalized = accessToken.trim();
+        return normalized.isEmpty() ? null : normalized;
+    }
+
     private RepoProvider inferProviderFromRepositoryUrl(String repositoryUrl) {
         if (repositoryUrl == null || repositoryUrl.isBlank()) {
             return null;
@@ -266,9 +258,6 @@ public class PATRepoService {
             host = host.toLowerCase(Locale.ROOT);
             if (host.equals("github.com") || host.endsWith(".github.com")) {
                 return RepoProvider.GITHUB;
-            }
-            if (host.equals("gitlab.com") || host.endsWith(".gitlab.com")) {
-                return RepoProvider.GITLAB;
             }
             return null;
         } catch (IllegalArgumentException ex) {

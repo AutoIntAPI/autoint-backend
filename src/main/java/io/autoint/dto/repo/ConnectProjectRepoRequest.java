@@ -11,7 +11,6 @@ public record ConnectProjectRepoRequest(
         @NotBlank(message = "repositoryUrl is required")
         @URL(message = "repositoryUrl must be a valid URL")
         String repositoryUrl,
-        @NotBlank(message = "accessToken is required")
         String accessToken,
         String validationToken,
         String webhookSecret,

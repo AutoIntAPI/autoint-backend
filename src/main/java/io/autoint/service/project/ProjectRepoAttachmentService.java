@@ -7,6 +7,7 @@ import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -24,54 +25,47 @@ import io.autoint.enums.ProjectRole;
 import io.autoint.enums.RepoAttachFailureReason;
 import io.autoint.enums.RepoAttachStatus;
 import io.autoint.enums.RepoProvider;
+import io.autoint.event.ProjectReposUpdatedEvent;
 import io.autoint.exception.BadRequestException;
 import io.autoint.repository.project.ProjectRepoAttachmentRepository;
 import io.autoint.repository.repo.RepoRepository;
 import io.autoint.security.context.AuthorizationService;
-import io.autoint.service.integration.GitHubRepoGrantService;
 import io.autoint.service.repo.RepoAvailabilityPolicy;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class ProjectRepoAttachmentService {
-
-    private static final int DEFAULT_PAGE_SIZE = 20;
-    private static final int MAX_PAGE_SIZE = 100;
 
     private final AuthorizationService authorizationService;
     private final ProjectService projectService;
     private final RepoRepository repoRepository;
     private final ProjectRepoAttachmentRepository attachmentRepository;
     private final RepoAvailabilityPolicy availabilityPolicy;
-    private final GitHubRepoGrantService gitHubRepoGrantService;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Transactional(readOnly = true)
     public AvailableRepoPageResponse listAvailableRepos(UUID projectId, UUID callerId, AvailableRepoListParams params) {
         projectService.findProject(projectId);
         authorizationService.requireRole(callerId, projectId, ProjectRole.OWNER, ProjectRole.ADMIN);
 
-        RepoProvider provider = params != null && params.getProvider() != null ? params.getProvider()
-                : RepoProvider.GITHUB;
-        int page = normalizePage(params != null ? params.getPage() : null);
-        int size = normalizeSize(params != null ? params.getSize() : null);
-        String query = params != null ? trimToNull(params.getQuery()) : null;
+        log.info("Listing available repos for projectId={}, callerId={}, params={}", projectId, callerId, params);
 
-        List<AvailableRepoResponse> all = repoRepository.findByProviderOrderByCreatedAtDesc(provider)
+        RepoProvider provider = params != null ? params.getProvider() : null;
+        String query = trimToNull(params != null ? params.getQuery() : null);
+
+        List<AvailableRepoResponse> all = loadRepos(provider)
                 .stream()
-                .filter(repo -> gitHubRepoGrantService.isGrantedByGitHubApp(repo))
                 .filter(repo -> availabilityPolicy.isRepoAvailableForProject(repo, projectId, callerId))
                 .filter(repo -> matchesQuery(repo, query))
                 .map(repo -> toAvailableRepoResponse(repo, callerId))
                 .toList();
 
-        int fromIndex = Math.min(page * size, all.size());
-        int toIndex = Math.min(fromIndex + size, all.size());
-
+        log.info("Found {} available repos for projectId={}, callerId={}", all.size(), projectId, callerId);
         return AvailableRepoPageResponse.builder()
-                .items(all.subList(fromIndex, toIndex))
-                .page(page)
-                .size(size)
+                .items(all)
                 .total(all.size())
                 .build();
     }
@@ -98,11 +92,6 @@ public class ProjectRepoAttachmentService {
                             RepoAttachFailureReason.ALREADY_ATTACHED));
                     continue;
                 }
-                if (!gitHubRepoGrantService.isGrantedByGitHubApp(repo)) {
-                    failed.add(result(repoId, repo.getFullName(), RepoAttachStatus.FAILED,
-                            RepoAttachFailureReason.REPO_NOT_GRANTED_BY_GITHUB_APP));
-                    continue;
-                }
                 if (!availabilityPolicy.isRepoAvailableForProject(repo, projectId, callerId)) {
                     failed.add(result(repoId, repo.getFullName(), RepoAttachStatus.FAILED,
                             RepoAttachFailureReason.REPO_NOT_AVAILABLE_BY_VISIBILITY_OR_OWNERSHIP));
@@ -120,11 +109,17 @@ public class ProjectRepoAttachmentService {
             }
         }
 
-        return BatchAttachReposResponse.builder()
+        BatchAttachReposResponse response = BatchAttachReposResponse.builder()
                 .attached(attached)
                 .skipped(skipped)
                 .failed(failed)
                 .build();
+
+        if (!attached.isEmpty()) {
+            eventPublisher.publishEvent(new ProjectReposUpdatedEvent(projectId, callerId));
+        }
+
+        return response;
     }
 
     public ProjectRepoAttachment attachRepoToProject(Project project, Repo repo, UUID callerId) {
@@ -181,23 +176,19 @@ public class ProjectRepoAttachmentService {
                 .build();
     }
 
+    private List<Repo> loadRepos(RepoProvider provider) {
+        if (provider == null) {
+            return repoRepository.findAll();
+        }
+        return repoRepository.findByProviderOrderByCreatedAtDesc(provider);
+    }
+
     private boolean matchesQuery(Repo repo, String query) {
         if (query == null) {
             return true;
         }
         String haystack = (repo.getName() + " " + repo.getFullName()).toLowerCase(Locale.ROOT);
         return haystack.contains(query.toLowerCase(Locale.ROOT));
-    }
-
-    private int normalizePage(Integer page) {
-        return page == null || page < 0 ? 0 : page;
-    }
-
-    private int normalizeSize(Integer size) {
-        if (size == null || size <= 0) {
-            return DEFAULT_PAGE_SIZE;
-        }
-        return Math.min(size, MAX_PAGE_SIZE);
     }
 
     private String trimToNull(String value) {
@@ -214,4 +205,5 @@ public class ProjectRepoAttachmentService {
                     "A repository with this full name is already connected in this project: " + repoFullName);
         }
     }
+    
 }

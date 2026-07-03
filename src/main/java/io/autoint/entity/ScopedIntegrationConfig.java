@@ -52,9 +52,6 @@ public class ScopedIntegrationConfig {
     @Column(nullable = false)
     private boolean enabled;
 
-    @Column(name = "encrypted_secret")
-    private String encryptedSecret;
-
     @OneToMany(mappedBy = "integration", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.EAGER)
     @Builder.Default
     private List<IntegrationRecipient> recipients = new ArrayList<>();

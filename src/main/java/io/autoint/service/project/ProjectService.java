@@ -32,8 +32,10 @@ import io.autoint.repository.project.ProjectMemberRepository;
 import io.autoint.repository.project.ProjectRepoAttachmentRepository;
 import io.autoint.repository.project.ProjectRepository;
 import io.autoint.security.context.AuthorizationService;
+import io.autoint.mapper.ProjectMapper;
 import io.autoint.service.organization.OrganizationService;
 import io.autoint.service.user.UserService;
+import io.autoint.util.SlugUtils;
 import lombok.AllArgsConstructor;
 
 @Service
@@ -47,18 +49,24 @@ public class ProjectService {
     private final ApplicationEventPublisher eventPublisher;
     private final AuthorizationService authorizationService;
     private final ProjectRepoAttachmentRepository projectRepoAttachmentRepository;
+    private final ProjectMapper projectMapper;
 
     @Transactional(readOnly = true)
     public List<ProjectSummaryResponse> listProjects(UUID organizationId, UUID callerId, ProjectListParams params) {
-        authorizationService.requireRole(
-            callerId, 
-            organizationId, 
-            OrganizationMemberRole.OWNER, 
-            OrganizationMemberRole.ADMIN, 
-            OrganizationMemberRole.MEMBER);
+        boolean isOrganizationMember = authorizationService.isOrganizationMember(callerId, organizationId);
+        if (!isOrganizationMember && !authorizationService.hasProjectAccessInOrganization(callerId, organizationId)) {
+            authorizationService.requireRole(
+                callerId,
+                organizationId,
+                OrganizationMemberRole.OWNER,
+                OrganizationMemberRole.ADMIN,
+                OrganizationMemberRole.MEMBER);
+        }
 
         return projectRepository.findByOrganizationId(organizationId)
                 .stream()
+                .filter(project -> isOrganizationMember
+                        || projectMemberRepository.existsByProject_IdAndUser_Id(project.getId(), callerId))
                 .filter(project -> matchesSearch(project, params))
                 .filter(project -> params == null || params.getActive() == null || project.isActive() == params.getActive())
                 .sorted(buildComparator(params))
@@ -75,15 +83,27 @@ public class ProjectService {
                 OrganizationMemberRole.OWNER,
                 OrganizationMemberRole.ADMIN);
 
+        String name = req.getName().trim();
+        String slug = SlugUtils.generateSlug(name);
+        checkProjectSlugUnique(organizationId, slug);
+
         Project project = Project.builder()
                 .organization(organization)
-                .name(req.getName().trim())
+                .name(name)
+                .slug(slug)
                 .description(trimToNull(req.getDescription()))
                 .isPublic(Boolean.TRUE.equals(req.getIsPublic()))
                 .analysisInstructions(trimToNull(req.getAnalysisInstructions()))
                 .preferredReviewStyle(trimToNull(req.getPreferredReviewStyle()))
                 .includeSecurityReview(req.getIncludeSecurityReview() == null
                         || Boolean.TRUE.equals(req.getIncludeSecurityReview()))
+                .maxFixRetries(req.getMaxFixRetries() == null ? 3 : req.getMaxFixRetries())
+                .minFixConfidenceScore(req.getMinFixConfidenceScore() == null ? 0.6 : req.getMinFixConfidenceScore())
+                .allowFallbackConfidence(Boolean.TRUE.equals(req.getAllowFallbackConfidence()))
+                .maxFixAiCalls(req.getMaxFixAiCalls() == null ? 3 : req.getMaxFixAiCalls())
+                .scoreFixConfidence(Boolean.TRUE.equals(req.getScoreFixConfidence()))
+                .semanticFixReviewEnabled(Boolean.TRUE.equals(req.getSemanticFixReviewEnabled()))
+                .semanticFixMinConfidence(req.getSemanticFixMinConfidence() == null ? 0.7 : req.getSemanticFixMinConfidence())
                 .build();
 
         Project saved = projectRepository.save(project);
@@ -134,7 +154,15 @@ public class ProjectService {
                 ProjectRole.ADMIN);
 
         if (req.getName() != null) {
-            project.setName(req.getName().trim());
+            String newName = req.getName().trim();
+            String newSlug = SlugUtils.generateSlug(newName);
+            
+            if (!newSlug.equals(project.getSlug())) {
+                checkProjectSlugUnique(project.getOrganization().getId(), newSlug);
+            }
+            
+            project.setName(newName);
+            project.setSlug(newSlug);
         }
         if (req.getDescription() != null) {
             project.setDescription(trimToNull(req.getDescription()));
@@ -154,6 +182,13 @@ public class ProjectService {
         if (req.getIncludeSecurityReview() != null) {
             project.setIncludeSecurityReview(req.getIncludeSecurityReview());
         }
+        if (req.getMaxFixRetries() != null) project.setMaxFixRetries(req.getMaxFixRetries());
+        if (req.getMinFixConfidenceScore() != null) project.setMinFixConfidenceScore(req.getMinFixConfidenceScore());
+        if (req.getAllowFallbackConfidence() != null) project.setAllowFallbackConfidence(req.getAllowFallbackConfidence());
+        if (req.getMaxFixAiCalls() != null) project.setMaxFixAiCalls(req.getMaxFixAiCalls());
+        if (req.getScoreFixConfidence() != null) project.setScoreFixConfidence(req.getScoreFixConfidence());
+        if (req.getSemanticFixReviewEnabled() != null) project.setSemanticFixReviewEnabled(req.getSemanticFixReviewEnabled());
+        if (req.getSemanticFixMinConfidence() != null) project.setSemanticFixMinConfidence(req.getSemanticFixMinConfidence());
 
         Project updated = projectRepository.save(project);
         // ⚠️ REVIEW LATER: listeners are not implemented yet; event is published for future integrations.
@@ -199,71 +234,26 @@ public class ProjectService {
     private ProjectSummaryResponse toSummary(Project project) {
         List<ProjectMember> rawMembers = projectMemberRepository.findByProject_Id(project.getId());
         List<ProjectMemberSummaryResponse> members = rawMembers.stream()
-                .map(this::toMemberResponse)
+                .map(projectMapper::toMemberSummary)
                 .toList();
         List<UUID> repoIds = projectRepoAttachmentRepository.findReposByProjectId(project.getId())
                 .stream()
                 .map(r -> r.getId())
                 .toList();
-        return ProjectSummaryResponse.builder()
-                .id(project.getId())
-                .organizationId(project.getOrganization().getId())
-                .name(project.getName())
-                .description(project.getDescription())
-                .active(project.isActive())
-                .publicAccess(project.isPublic())
-                .members(members)
-                .memberCount(rawMembers.size())
-                .repoCount(repoIds.size())
-                .repoIds(repoIds)
-                .analysisInstructions(project.getAnalysisInstructions())
-                .preferredReviewStyle(project.getPreferredReviewStyle())
-                .includeSecurityReview(project.isIncludeSecurityReview())
-                .createdAt(project.getCreatedAt())
-                .updatedAt(project.getUpdatedAt())
-                .build();
+        return projectMapper.toSummary(project, members, repoIds);
     }
 
     private ProjectDetailResponse toDetail(Project project) {
         List<ProjectMember> rawMembers = projectMemberRepository.findByProject_Id(project.getId());
         List<ProjectMemberSummaryResponse> members = rawMembers.stream()
-                .map(this::toMemberResponse)
+                .map(projectMapper::toMemberSummary)
                 .toList();
         List<UUID> repoIds = projectRepoAttachmentRepository.findReposByProjectId(project.getId())
                 .stream()
                 .map(r -> r.getId())
                 .toList();
 
-        return ProjectDetailResponse.builder()
-                .id(project.getId())
-                .organizationId(project.getOrganization().getId())
-                .name(project.getName())
-                .description(project.getDescription())
-                .active(project.isActive())
-                .publicAccess(project.isPublic())
-                .members(members)
-                .memberCount(rawMembers.size())
-                .repoCount(repoIds.size())
-                .repoIds(repoIds)
-                .analysisInstructions(project.getAnalysisInstructions())
-                .preferredReviewStyle(project.getPreferredReviewStyle())
-                .includeSecurityReview(project.isIncludeSecurityReview())
-                .createdAt(project.getCreatedAt())
-                .updatedAt(project.getUpdatedAt())
-                .build();
-    }
-
-    private ProjectMemberSummaryResponse toMemberResponse(ProjectMember member) {
-        User user = member.getUser();
-        String avatarUrl = user.getAvatarUrl();
-        return ProjectMemberSummaryResponse.builder()
-                .userId(user.getId())
-                .email(user.getEmail())
-                .fullName(buildFullName(user))
-                .avatarUrl(avatarUrl)
-                .projectRole(member.getProjectRole().name())
-                .joinedAt(member.getJoinedAt())
-                .build();
+        return projectMapper.toDetail(project, members, repoIds);
     }
 
     private boolean matchesSearch(Project project, ProjectListParams params) {
@@ -290,8 +280,13 @@ public class ProjectService {
         return trimmed.isEmpty() ? null : trimmed;
     }
 
-    private String buildFullName(User user) {
-        String name = user.getDisplayName() == null ? "" : user.getDisplayName().trim();
-        return name.isEmpty() ? null : name;
+    public void checkProjectSlugUnique(UUID organizationId, String slug) {
+        if (slug == null || slug.isEmpty()) return;
+        boolean exists = projectRepository.findByOrganizationId(organizationId).stream()
+                .map(Project::getSlug)
+                .anyMatch(slug::equals);
+        if (exists) {
+            throw new BadRequestException("A project with this name already exists in this organization.");
+        }
     }
 }

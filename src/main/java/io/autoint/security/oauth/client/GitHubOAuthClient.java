@@ -9,6 +9,7 @@ import org.springframework.web.reactive.function.BodyInserters;
 import org.springframework.web.reactive.function.client.WebClient;
 import org.springframework.web.reactive.function.client.WebClientResponseException;
 
+import io.autoint.config.OutboundHttpClientFactory;
 import io.autoint.exception.BadRequestException;
 import io.autoint.exception.UnauthorizedException;
 import io.autoint.security.oauth.config.GitHubOAuthProperties;
@@ -24,8 +25,8 @@ public class GitHubOAuthClient implements OAuthClient {
     private final WebClient webClient;
     private final GitHubOAuthProperties properties;
 
-    public GitHubOAuthClient(WebClient.Builder webClientBuilder, GitHubOAuthProperties properties) {
-        this.webClient = webClientBuilder.build();
+    public GitHubOAuthClient(OutboundHttpClientFactory httpClientFactory, GitHubOAuthProperties properties) {
+        this.webClient = httpClientFactory.webClientBuilder().build();
         this.properties = properties;
     }
 

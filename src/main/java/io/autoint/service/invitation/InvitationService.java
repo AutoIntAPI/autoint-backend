@@ -14,10 +14,14 @@ import io.autoint.dto.invitation.InvitationDetailResponse;
 import io.autoint.dto.invitation.InvitationResponse;
 import io.autoint.dto.invitation.InviteUserRequest;
 import io.autoint.entity.Invitation;
+import io.autoint.entity.Organization;
+import io.autoint.entity.OrganizationMember;
 import io.autoint.entity.Project;
 import io.autoint.entity.ProjectMember;
 import io.autoint.entity.User;
 import io.autoint.enums.InvitationStatus;
+import io.autoint.enums.InvitationScope;
+import io.autoint.enums.OrganizationMemberRole;
 import io.autoint.enums.ProjectMemberStatus;
 import io.autoint.enums.ProjectRole;
 import io.autoint.exception.BadRequestException;
@@ -25,6 +29,8 @@ import io.autoint.exception.ConflictException;
 import io.autoint.exception.ForbiddenException;
 import io.autoint.exception.NotFoundException;
 import io.autoint.repository.invitation.InvitationRepository;
+import io.autoint.repository.organization.OrganizationMemberRepository;
+import io.autoint.repository.organization.OrganizationRepository;
 import io.autoint.repository.project.ProjectMemberRepository;
 import io.autoint.repository.project.ProjectRepository;
 import io.autoint.repository.user.UserRepository;
@@ -41,6 +47,8 @@ public class InvitationService {
     private final UserRepository userRepository;
     private final ProjectRepository projectRepository;
     private final ProjectMemberRepository projectMemberRepository;
+    private final OrganizationRepository organizationRepository;
+    private final OrganizationMemberRepository organizationMemberRepository;
 
     private final EmailService emailService;
     private final JwtService jwtService;
@@ -50,14 +58,23 @@ public class InvitationService {
     private String invitationBaseUrl;
 
     @Transactional
-    public InvitationResponse inviteUser(UUID callerId, UUID projectId, InviteUserRequest request) {
+    public InvitationResponse inviteProjectUser(UUID callerId, UUID projectId, InviteUserRequest request) {
         authorizationService.requireRole(callerId, projectId, ProjectRole.ADMIN, ProjectRole.OWNER);
 
         Project project = findProject(projectId);
         String normalizedEmail = request.getEmail().trim().toLowerCase();
+        ProjectRole projectRole = request.getProjectRole();
+
+        if (projectRole == null) {
+            throw new BadRequestException("Project role is required.");
+        }
 
         // If user already exists in the system, check they aren't already a member
         userRepository.findByEmail(normalizedEmail).ifPresent(existingUser -> {
+            if (organizationMemberRepository.existsByOrganizationIdAndUserId(project.getOrganization().getId(),
+                    existingUser.getId())) {
+                throw new ConflictException("This user already has access to all projects in the organization.");
+            }
             if (projectMemberRepository.existsByProject_IdAndUser_Id(projectId, existingUser.getId())) {
                 throw new ConflictException("This user is already a member of the project.");
             }
@@ -68,17 +85,16 @@ public class InvitationService {
             throw new ConflictException("A pending invitation already exists for this email on this project.");
         }
 
-        if (request.getProjectRole() == ProjectRole.OWNER) {
+        if (projectRole == ProjectRole.OWNER) {
             throw new ForbiddenException("A project can only have one owner. Transfer ownership instead.");
         }
 
-        // Generate JWT-signed invitation token
-        UUID tempId = UUID.randomUUID(); // placeholder until we have the saved ID
         Invitation invitation = Invitation.builder()
                 .email(normalizedEmail)
+                .scope(InvitationScope.PROJECT)
                 .projectId(projectId)
                 .organizationId(project.getOrganization().getId())
-                .projectRole(request.getProjectRole())
+                .projectRole(projectRole)
                 .invitedByUserId(callerId)
                 .customMessage(request.getCustomMessage())
                 .status(InvitationStatus.PENDING)
@@ -97,6 +113,54 @@ public class InvitationService {
         return toInvitationResponse(saved);
     }
 
+    @Transactional
+    public InvitationResponse inviteOrganizationUser(UUID callerId, UUID organizationId, InviteUserRequest request) {
+        authorizationService.requireRole(callerId, organizationId, OrganizationMemberRole.ADMIN,
+                OrganizationMemberRole.OWNER);
+
+        Organization organization = findOrganization(organizationId);
+        String normalizedEmail = request.getEmail().trim().toLowerCase();
+        OrganizationMemberRole organizationRole = request.getOrganizationRole();
+
+        if (organizationRole == null) {
+            throw new BadRequestException("Organization role is required.");
+        }
+
+        if (organizationRole == OrganizationMemberRole.OWNER) {
+            throw new ForbiddenException("Organization owner can only be changed by ownership transfer.");
+        }
+
+        userRepository.findByEmail(normalizedEmail).ifPresent(existingUser -> {
+            if (organizationMemberRepository.existsByOrganizationIdAndUserId(organizationId, existingUser.getId())) {
+                throw new ConflictException("This user is already a member of the organization.");
+            }
+        });
+
+        if (invitationRepository.existsByOrganizationIdAndProjectIdIsNullAndEmailAndStatus(organizationId,
+                normalizedEmail, InvitationStatus.PENDING)) {
+            throw new ConflictException("A pending invitation already exists for this email on this organization.");
+        }
+
+        Invitation invitation = Invitation.builder()
+                .email(normalizedEmail)
+                .scope(InvitationScope.ORGANIZATION)
+                .organizationId(organization.getId())
+                .organizationRole(organizationRole)
+                .invitedByUserId(callerId)
+                .customMessage(request.getCustomMessage())
+                .status(InvitationStatus.PENDING)
+                .token("pending")
+                .expiresAt(LocalDateTime.now().plusDays(UserConstants.INVITATION_EXPIRY_DAYS))
+                .build();
+
+        Invitation saved = invitationRepository.save(invitation);
+        saved.setToken(jwtService.generateInvitationToken(saved.getId(), normalizedEmail));
+        saved = invitationRepository.save(saved);
+
+        emailService.sendInvitationEmail(saved.getEmail(), buildInvitationLink(saved), saved.getCustomMessage());
+        return toInvitationResponse(saved);
+    }
+
     @Transactional(readOnly = true)
     public List<InvitationResponse> listPendingInvitations(UUID callerId, UUID projectId) {
         authorizationService.requireRole(callerId, projectId, ProjectRole.ADMIN, ProjectRole.OWNER);
@@ -107,32 +171,57 @@ public class InvitationService {
     }
 
     @Transactional(readOnly = true)
-    public InvitationDetailResponse getInvitationById(UUID callerId, UUID invitationId) {
+    public List<InvitationResponse> listPendingOrganizationInvitations(UUID callerId, UUID organizationId) {
+        authorizationService.requireRole(callerId, organizationId, OrganizationMemberRole.ADMIN,
+                OrganizationMemberRole.OWNER);
+        return invitationRepository
+                .findByOrganizationIdAndProjectIdIsNullAndStatusOrderByCreatedAtDesc(organizationId,
+                        InvitationStatus.PENDING)
+                .stream()
+                .map(this::toInvitationResponse)
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public InvitationDetailResponse getProjectInvitationById(UUID callerId, UUID projectId, UUID invitationId) {
         Invitation invitation = findInvitation(invitationId);
-        authorizationService.requireRole(callerId, invitation.getProjectId(), ProjectRole.ADMIN, ProjectRole.OWNER);
+        assertProjectInvitation(invitation, projectId);
+        authorizationService.requireRole(callerId, projectId, ProjectRole.ADMIN, ProjectRole.OWNER);
 
-        String projectName = projectRepository.findById(invitation.getProjectId())
-                .map(Project::getName)
-                .orElse(null);
+        return toInvitationDetailResponse(invitation, true);
+    }
 
-        return InvitationDetailResponse.builder()
-                .id(invitation.getId())
-                .email(invitation.getEmail())
-                .projectId(invitation.getProjectId())
-                .projectName(projectName)
-                .projectRole(invitation.getProjectRole())
-                .invitedBy(resolveInvitedBy(invitation.getInvitedByUserId()))
-                .createdAt(invitation.getCreatedAt())
-                .expiresAt(invitation.getExpiresAt())
-                .status(invitation.getStatus())
-                .build();
+    @Transactional(readOnly = true)
+    public InvitationDetailResponse getOrganizationInvitationById(UUID callerId, UUID organizationId,
+            UUID invitationId) {
+        Invitation invitation = findInvitation(invitationId);
+        assertOrganizationInvitation(invitation, organizationId);
+        authorizationService.requireRole(callerId, organizationId, OrganizationMemberRole.ADMIN,
+                OrganizationMemberRole.OWNER);
+
+        return toInvitationDetailResponse(invitation, true);
     }
 
     @Transactional
-    public void revokeInvitation(UUID callerId, UUID invitationId) {
+    public void revokeProjectInvitation(UUID callerId, UUID projectId, UUID invitationId) {
         Invitation invitation = findInvitation(invitationId);
-        authorizationService.requireRole(callerId, invitation.getProjectId(), ProjectRole.ADMIN, ProjectRole.OWNER);
+        assertProjectInvitation(invitation, projectId);
+        authorizationService.requireRole(callerId, projectId, ProjectRole.ADMIN, ProjectRole.OWNER);
 
+        revokePendingInvitation(invitation);
+    }
+
+    @Transactional
+    public void revokeOrganizationInvitation(UUID callerId, UUID organizationId, UUID invitationId) {
+        Invitation invitation = findInvitation(invitationId);
+        assertOrganizationInvitation(invitation, organizationId);
+        authorizationService.requireRole(callerId, organizationId, OrganizationMemberRole.ADMIN,
+                OrganizationMemberRole.OWNER);
+
+        revokePendingInvitation(invitation);
+    }
+
+    private void revokePendingInvitation(Invitation invitation) {
         if (invitation.getStatus() != InvitationStatus.PENDING) {
             throw new BadRequestException("Only pending invitations can be revoked.");
         }
@@ -142,10 +231,25 @@ public class InvitationService {
     }
 
     @Transactional
-    public InvitationResponse resendInvitation(UUID callerId, UUID invitationId) {
+    public InvitationResponse resendProjectInvitation(UUID callerId, UUID projectId, UUID invitationId) {
         Invitation invitation = findInvitation(invitationId);
-        authorizationService.requireRole(callerId, invitation.getProjectId(), ProjectRole.ADMIN, ProjectRole.OWNER);
+        assertProjectInvitation(invitation, projectId);
+        authorizationService.requireRole(callerId, projectId, ProjectRole.ADMIN, ProjectRole.OWNER);
 
+        return resendPendingInvitation(invitation);
+    }
+
+    @Transactional
+    public InvitationResponse resendOrganizationInvitation(UUID callerId, UUID organizationId, UUID invitationId) {
+        Invitation invitation = findInvitation(invitationId);
+        assertOrganizationInvitation(invitation, organizationId);
+        authorizationService.requireRole(callerId, organizationId, OrganizationMemberRole.ADMIN,
+                OrganizationMemberRole.OWNER);
+
+        return resendPendingInvitation(invitation);
+    }
+
+    private InvitationResponse resendPendingInvitation(Invitation invitation) {
         if (invitation.getStatus() != InvitationStatus.PENDING) {
             throw new BadRequestException("Only pending invitations can be resent.");
         }
@@ -172,21 +276,7 @@ public class InvitationService {
         Invitation invitation = findInvitation(invitationId);
         assertPendingAndNotExpired(invitation);
 
-        String projectName = projectRepository.findById(invitation.getProjectId())
-                .map(Project::getName)
-                .orElse(null);
-
-        return InvitationDetailResponse.builder()
-                .id(invitation.getId())
-                .email(invitation.getEmail())
-                .projectId(invitation.getProjectId())
-                .projectName(projectName)
-                .projectRole(invitation.getProjectRole())
-                .invitedBy(resolveInvitedBy(invitation.getInvitedByUserId()))
-                .createdAt(invitation.getCreatedAt())
-                .expiresAt(invitation.getExpiresAt())
-                .status(invitation.getStatus())
-                .build();
+        return toInvitationDetailResponse(invitation, false);
     }
 
     /**
@@ -208,12 +298,24 @@ public class InvitationService {
             throw new ForbiddenException("This invitation was sent to a different email address.");
         }
 
-        if (projectMemberRepository.existsByProject_IdAndUser_Id(invitation.getProjectId(), callerId)) {
-            throw new ConflictException("You are already a member of this project.");
-        }
+        if (invitation.getScope() == InvitationScope.ORGANIZATION) {
+            if (organizationMemberRepository.existsByOrganizationIdAndUserId(invitation.getOrganizationId(), callerId)) {
+                throw new ConflictException("You are already a member of this organization.");
+            }
 
-        Project project = findProject(invitation.getProjectId());
-        addProjectMember(project, caller, invitation.getProjectRole());
+            Organization organization = findOrganization(invitation.getOrganizationId());
+            addOrganizationMember(organization, caller, invitation.getOrganizationRole(), invitation.getInvitedByUserId());
+        } else {
+            if (organizationMemberRepository.existsByOrganizationIdAndUserId(invitation.getOrganizationId(), callerId)) {
+                throw new ConflictException("You already have access to all projects in this organization.");
+            }
+            if (projectMemberRepository.existsByProject_IdAndUser_Id(invitation.getProjectId(), callerId)) {
+                throw new ConflictException("You are already a member of this project.");
+            }
+
+            Project project = findProject(invitation.getProjectId());
+            addProjectMember(project, caller, invitation.getProjectRole());
+        }
 
         invitation.setStatus(InvitationStatus.ACCEPTED);
         invitation.setAcceptedAt(LocalDateTime.now());
@@ -236,9 +338,28 @@ public class InvitationService {
         projectMemberRepository.save(member);
     }
 
+    private void addOrganizationMember(Organization organization, User user, OrganizationMemberRole role,
+            UUID invitedByUserId) {
+        User invitedBy = invitedByUserId == null
+                ? null
+                : userRepository.findById(invitedByUserId).orElse(null);
+        OrganizationMember member = OrganizationMember.builder()
+                .organization(organization)
+                .user(user)
+                .role(role)
+                .invitedBy(invitedBy)
+                .build();
+        organizationMemberRepository.save(member);
+    }
+
     private Project findProject(UUID projectId) {
         return projectRepository.findById(projectId)
                 .orElseThrow(() -> new NotFoundException("Project not found: " + projectId));
+    }
+
+    private Organization findOrganization(UUID organizationId) {
+        return organizationRepository.findById(organizationId)
+                .orElseThrow(() -> new NotFoundException("Organization not found: " + organizationId));
     }
 
     private Invitation findInvitation(UUID invitationId) {
@@ -250,13 +371,54 @@ public class InvitationService {
         return InvitationResponse.builder()
                 .id(invitation.getId())
                 .email(invitation.getEmail())
+                .scope(invitation.getScope())
+                .organizationId(invitation.getOrganizationId())
+                .organizationName(resolveOrganizationName(invitation.getOrganizationId()))
                 .projectId(invitation.getProjectId())
+                .projectName(resolveProjectName(invitation.getProjectId()))
                 .projectRole(invitation.getProjectRole())
+                .organizationRole(invitation.getOrganizationRole())
                 .invitedBy(resolveInvitedBy(invitation.getInvitedByUserId()))
                 .createdAt(invitation.getCreatedAt())
                 .expiresAt(invitation.getExpiresAt())
                 .status(invitation.getStatus())
                 .build();
+    }
+
+    private InvitationDetailResponse toInvitationDetailResponse(Invitation invitation, boolean includeInvitedBy) {
+        return InvitationDetailResponse.builder()
+                .id(invitation.getId())
+                .email(invitation.getEmail())
+                .scope(invitation.getScope())
+                .organizationId(invitation.getOrganizationId())
+                .organizationName(resolveOrganizationName(invitation.getOrganizationId()))
+                .projectId(invitation.getProjectId())
+                .projectName(resolveProjectName(invitation.getProjectId()))
+                .projectRole(invitation.getProjectRole())
+                .organizationRole(invitation.getOrganizationRole())
+                .invitedBy(includeInvitedBy ? resolveInvitedBy(invitation.getInvitedByUserId()) : null)
+                .createdAt(invitation.getCreatedAt())
+                .expiresAt(invitation.getExpiresAt())
+                .status(invitation.getStatus())
+                .build();
+    }
+
+    private String resolveOrganizationName(UUID organizationId) {
+        if (organizationId == null) {
+            return null;
+        }
+        return organizationRepository.findById(organizationId)
+                .map(Organization::getName)
+                .orElse(null);
+    }
+
+    private String resolveProjectName(UUID projectId) {
+        if (projectId == null) {
+            return null;
+        }
+        return projectRepository.findById(projectId)
+                .map(Project::getName)
+                .orElse(null);
     }
 
     private String resolveInvitedBy(UUID invitedByUserId) {
@@ -284,8 +446,25 @@ public class InvitationService {
         }
     }
 
+    private void assertProjectInvitation(Invitation invitation, UUID projectId) {
+        if (invitation.getScope() != InvitationScope.PROJECT || !projectId.equals(invitation.getProjectId())) {
+            throw new NotFoundException("Invitation not found for this project.");
+        }
+    }
+
+    private void assertOrganizationInvitation(Invitation invitation, UUID organizationId) {
+        if (invitation.getScope() != InvitationScope.ORGANIZATION
+                || !organizationId.equals(invitation.getOrganizationId())
+                || invitation.getProjectId() != null) {
+            throw new NotFoundException("Invitation not found for this organization.");
+        }
+    }
+
     private String buildInvitationLink(Invitation invitation) {
-        return invitationBaseUrl + "/api/invitations/" + invitation.getId() + "/validate?token="
+        String baseUrl = invitationBaseUrl.endsWith("/")
+                ? invitationBaseUrl.substring(0, invitationBaseUrl.length() - 1)
+                : invitationBaseUrl;
+        return baseUrl + "/invitations/" + invitation.getId() + "/validate?token="
                 + invitation.getToken();
     }
 }

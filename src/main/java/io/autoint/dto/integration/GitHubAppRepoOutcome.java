@@ -5,5 +5,6 @@ public enum GitHubAppRepoOutcome {
     APP_AUTH_ADDED,
     ATTACHED,
     ALREADY_ATTACHED,
+    ALREADY_INSTALLED,
     FAILED
 }

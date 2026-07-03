@@ -11,13 +11,21 @@ import io.autoint.enums.InvitationStatus;
 
 public interface InvitationRepository extends JpaRepository<Invitation, UUID> {
 
-    Optional<Invitation> findByToken(String token);
+	Optional<Invitation> findByToken(String token);
 
-    List<Invitation> findByEmail(String email);
+	List<Invitation> findByEmail(String email);
 
-    List<Invitation> findByProjectIdAndStatusOrderByCreatedAtDesc(UUID projectId, InvitationStatus status);
+	List<Invitation> findByProjectIdAndStatusOrderByCreatedAtDesc(UUID projectId, InvitationStatus status);
 
-    boolean existsByProjectIdAndEmailAndStatus(UUID projectId, String email, InvitationStatus status);
+	List<Invitation> findByOrganizationIdAndProjectIdIsNullAndStatusOrderByCreatedAtDesc(UUID organizationId,
+			InvitationStatus status);
 
-    Optional<Invitation> findByProjectIdAndEmail(UUID projectId, String email);
+	boolean existsByProjectIdAndEmailAndStatus(UUID projectId, String email, InvitationStatus status);
+
+	boolean existsByOrganizationIdAndProjectIdIsNullAndEmailAndStatus(UUID organizationId, String email,
+			InvitationStatus status);
+
+	Optional<Invitation> findByProjectIdAndEmail(UUID projectId, String email);
+
+	Optional<Invitation> findByOrganizationIdAndProjectIdIsNullAndEmail(UUID organizationId, String email);
 }

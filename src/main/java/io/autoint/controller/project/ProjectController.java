@@ -49,13 +49,12 @@ public class ProjectController {
         return ResponseEntity.ok(projectService.listProjects(organizationId, userId, params));
     }
 
-    @PostMapping("/organizations/{organizationId}/projects")
+    @PostMapping("/projects")
     public ResponseEntity<ProjectDetailResponse> createProject(
-            @PathVariable UUID organizationId,
             @Valid @RequestBody CreateProjectRequest request) {
         UUID userId = authenticatedUserContextService.getCurrentUserId();
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(projectService.createProject(organizationId, userId, request));
+                .body(projectService.createProject(request.getOrganizationId(), userId, request));
     }
 
     @GetMapping("/projects/{projectId}")

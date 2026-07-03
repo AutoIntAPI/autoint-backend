@@ -2,6 +2,7 @@ package io.autoint.service.repo;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.UUID;
 
@@ -27,8 +28,8 @@ import io.autoint.event.RepoInstalledEvent;
 import io.autoint.repository.repo.GitHubInstallationRepository;
 import io.autoint.repository.repo.RepoRepository;
 import io.autoint.security.context.AuthorizationService;
-import io.autoint.service.integration.GitHubApiClient;
-import io.autoint.service.integration.GitHubAppService;
+import io.autoint.service.integration.client.GitHubApiClient;
+import io.autoint.service.integration.client.GitHubAppService;
 import io.autoint.service.project.ProjectRepoAttachmentService;
 import io.autoint.service.project.ProjectService;
 import lombok.RequiredArgsConstructor;
@@ -39,7 +40,7 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 public class GitHubAppRepoService {
 
-	private final AuthorizationService authorizationService;
+    private final AuthorizationService authorizationService;
 	private final ProjectService projectService;
 	private final RepoRepository repoRepository;
 	private final GitHubInstallationRepository gitHubInstallationRepository;
@@ -50,6 +51,9 @@ public class GitHubAppRepoService {
 
 	@Value("${autoint.webhook.base-url}")
 	private String webhookBaseUrl;
+
+	@Value("${autoint.github.webhook-secret}")
+	private String webhookSecret;
 
 	@Transactional
 	public GitHubAppInstallResponse installRepos(Long installationId, UUID projectId, UUID callerId) {
@@ -120,18 +124,24 @@ public class GitHubAppRepoService {
 			Project project,
 			GitHubInstallation installation,
 			UUID callerId) {
+		String normalizedFullName = normalizeFullName(grantedRepo.fullName());
 
 		// check if repo already exists in our system based on provider and full name
-		Repo repo = repoRepository.findByProviderAndFullName(RepoProvider.GITHUB, grantedRepo.fullName())
+		Repo repo = repoRepository.findByProviderAndFullName(RepoProvider.GITHUB, normalizedFullName)
 				.orElse(null);
 
 		if (repo == null) {
-			// create new repo and attach to project
-			Repo created = createRepo(grantedRepo, installation, callerId);
-			ProjectRepoAttachment attachment = projectRepoAttachmentService.attachRepoToProject(
-					project, created, callerId);
-			publishInstalledEvent(created, project, attachment, callerId);
-			return new ProcessedRepo(created, attachment, GitHubAppRepoOutcome.INSTALLED);
+			// create new repo and DO NOT attach to project
+			Repo created = createRepo(grantedRepo, normalizedFullName, installation, callerId);
+			// Publish RepoInstalledEvent with null project context to install webhook and sync PRs
+			eventPublisher.publishEvent(new RepoInstalledEvent(
+					created.getId(),
+					null,
+					null,
+					null,
+					callerId,
+					created.getProvider()));
+			return new ProcessedRepo(created, null, GitHubAppRepoOutcome.INSTALLED);
 		}
 
 		boolean appAuthChanged = repo.getGithubInstallation() == null
@@ -144,64 +154,51 @@ public class GitHubAppRepoService {
 		}
 
 		boolean alreadyAttached = projectRepoAttachmentService.isRepoAttached(project.getId(), repo.getId());
-		ProjectRepoAttachment attachment = projectRepoAttachmentService.attachRepoToProject(project, repo,
-				callerId);
 
-		// REVIEW: can dublicate webhooks
-		// publishInstalledEvent(repo, project, attachment, callerId);
+		GitHubAppRepoOutcome outcome;
+		if (alreadyAttached) {
+			outcome = GitHubAppRepoOutcome.ALREADY_ATTACHED;
+		} else if (appAuthChanged) {
+			outcome = GitHubAppRepoOutcome.APP_AUTH_ADDED;
+		} else {
+			outcome = GitHubAppRepoOutcome.ALREADY_INSTALLED;
+		}
 
-		GitHubAppRepoOutcome outcome = appAuthChanged
-				? GitHubAppRepoOutcome.APP_AUTH_ADDED
-				: alreadyAttached ? GitHubAppRepoOutcome.ALREADY_ATTACHED
-						: GitHubAppRepoOutcome.ATTACHED;
-		return new ProcessedRepo(repo, attachment, outcome);
+		return new ProcessedRepo(repo, null, outcome);
 	}
 
 	private Repo createRepo(
 			GitHubApiClient.RepoInfo grantedRepo,
+			String normalizedFullName,
 			GitHubInstallation installation,
 			UUID callerId) {
 		String defaultBranch = grantedRepo.defaultBranch() == null || grantedRepo.defaultBranch().isBlank()
 				? "main"
 				: grantedRepo.defaultBranch().trim();
 
-		Repo repo = repoRepository.save(Repo.builder()
+		return repoRepository.save(Repo.builder()
 				.name(grantedRepo.name())
-				.fullName(grantedRepo.fullName())
+				.fullName(normalizedFullName)
 				.repositoryUrl(grantedRepo.htmlUrl())
 				.provider(RepoProvider.GITHUB)
 				.githubInstallation(installation)
-				.webhookSecret(UUID.randomUUID().toString())
+				.webhookSecret(webhookSecret)
 				.webhookUrl(webhookBaseUrl + RepoConstants.WEBHOOK_BASE_PATH_GITHUB)
 				.webhookStatus(WebhookStatus.PENDING)
 				.status(RepoStatus.CONNECTED)
 				.defaultBranch(defaultBranch)
 				.connectedBy(callerId)
 				.build());
-
-		log.info("Created new repo {} for GitHub App installation {}", repo.getFullName(),
-				installation.getInstallationId());
-		return repo;
 	}
 
-	private void publishInstalledEvent(
-			Repo repo,
-			Project project,
-			ProjectRepoAttachment attachment,
-			UUID callerId) {
-		eventPublisher.publishEvent(new RepoInstalledEvent(
-				repo.getId(),
-				project.getId(),
-				attachment.getId(),
-				project.getOrganization().getId(),
-				callerId,
-				repo.getProvider()));
+	private String normalizeFullName(String fullName) {
+		return fullName == null ? null : fullName.trim().toLowerCase(Locale.ROOT);
 	}
 
 	private GitHubAppRepoResultResponse toResult(ProcessedRepo processed) {
 		return GitHubAppRepoResultResponse.builder()
 				.repoId(processed.repo().getId())
-				.projectRepoId(processed.attachment().getId())
+				.projectRepoId(processed.attachment() != null ? processed.attachment().getId() : null)
 				.fullName(processed.repo().getFullName())
 				.outcome(processed.outcome())
 				.build();

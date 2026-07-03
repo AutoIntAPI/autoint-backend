@@ -16,10 +16,6 @@ public class UpdateUserPreferencesRequest {
 
     private Theme theme;
     private Boolean emailNotifications;
-    private Boolean slackNotifications;
     private Boolean breakingChangeAlerts;
     private Boolean weeklyDigest;
-
-    // Slack integration
-    private String slackWebhookUrl;
 }

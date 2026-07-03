@@ -9,6 +9,7 @@ spring:
         password: ${DB_PASSWORD}
         driver-class-name: ${DB_DRIVER_CLASS_NAME}
     jpa:
+        open-in-view: false
         hibernate:
             ddl-auto: ${SPRING_JPA_HIBERNATE_DDL_AUTO}
         show-sql: ${SPRING_JPA_SHOW_SQL}
@@ -16,8 +17,20 @@ spring:
         multipart:
             max-file-size: ${SPRING_SERVLET_MULTIPART_MAX_FILE_SIZE}
             max-request-size: ${SPRING_SERVLET_MULTIPART_MAX_REQUEST_SIZE}
+    output:
+        ansi:
+            enabled: ALWAYS
 
 autoint:
+    cors:
+        allowed-origins:
+            - ${AUTOINT_CORS_ALLOWED_ORIGIN_1:http://localhost:5173}
+            - ${AUTOINT_CORS_ALLOWED_ORIGIN_2:http://127.0.0.1:5173}
+            - ${AUTOINT_CORS_ALLOWED_ORIGIN_3:https://autoint.dev}
+            - ${AUTOINT_CORS_ALLOWED_ORIGIN_4:https://www.autoint.dev}
+    http:
+        connect-timeout: ${AUTOINT_HTTP_CONNECT_TIMEOUT:5s}
+        read-timeout: ${AUTOINT_HTTP_READ_TIMEOUT:30s}
     mail:
         provider: ${AUTOINT_MAIL_PROVIDER:resend}
         from-email: ${AUTOINT_MAIL_FROM_EMAIL}
@@ -33,11 +46,13 @@ autoint:
         max-size-bytes: ${AUTOINT_AVATAR_MAX_SIZE_BYTES}
     webhook:
         base-url: ${APP_BASE_URL}
-    internal-service:
-        base-url: ${INTERNAL_PR_SERVICE_BASE_URL}
-        act-path: ${INTERNAL_PR_SERVICE_ACT_PATH}
-        connect-timeout: ${INTERNAL_PR_SERVICE_CONNECT_TIMEOUT:5s}
-        read-timeout: ${INTERNAL_PR_SERVICE_READ_TIMEOUT:15s}
+    gateway:
+        base-url: ${AUTOINT_GATEWAY_BASE_URL:https://gateway-sfute.ondigitalocean.app}
+        callback-base-url: ${AUTOINT_CALLBACK_BASE_URL:${APP_BASE_URL}}
+        connect-timeout: ${AUTOINT_GATEWAY_CONNECT_TIMEOUT:5s}
+        analysis-timeout: ${AUTOINT_GATEWAY_ANALYSIS_TIMEOUT:30s}
+        fix-timeout: ${AUTOINT_GATEWAY_FIX_TIMEOUT:180s}
+        manual-workflows-enabled: ${AUTOINT_MANUAL_WORKFLOWS_ENABLED:false}
     google:
         client-id: ${GOOGLE_OAUTH_CLIENT_ID}
         client-secret: ${GOOGLE_OAUTH_CLIENT_SECRET}
@@ -63,9 +78,6 @@ autoint:
             same-site: ${AUTOINT_REFRESH_COOKIE_SAME_SITE:Strict}
             secure: ${AUTOINT_REFRESH_COOKIE_SECURE:true}
 
-    integrations:
-        encryption-key: ${AUTOINT_INTEGRATIONS_ENCRYPTION_KEY}
-
 springdoc:
     api-docs:
         path: ${SPRINGDOC_API_DOCS_PATH}
@@ -82,3 +94,5 @@ logging:
         io.autoint: ${LOGGING_LEVEL_IO_AUTOINT:INFO}
         org.apache.coyote.http11.Http11Processor: ${LOGGING_LEVEL_TOMCAT_HTTP11:WARN}
         org.springframework.boot.autoconfigure.web.servlet.WelcomePageHandlerMapping: ${LOGGING_LEVEL_WELCOME_PAGE:ERROR}
+    pattern:
+        console: "%clr(%d{MM-dd HH:mm:ss.SSS}){faint} %clr(%-5level) %clr([%thread]){magenta} %clr(%class{0}){cyan} - %msg%n${LOGGING_EXCEPTION_CONVERSION_WORD:%wEx{5}}"

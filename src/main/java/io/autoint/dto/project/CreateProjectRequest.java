@@ -9,6 +9,9 @@ import io.autoint.constant.ProjectConstants;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.Size;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -49,4 +52,16 @@ public class CreateProjectRequest {
 
     @Builder.Default
     private Boolean includeSecurityReview = Boolean.TRUE;
+
+    @Min(0)
+    @Builder.Default private Integer maxFixRetries = 3;
+    @DecimalMin("0.0") @DecimalMax("1.0")
+    @Builder.Default private Double minFixConfidenceScore = 0.6;
+    @Builder.Default private Boolean allowFallbackConfidence = Boolean.FALSE;
+    @Min(1)
+    @Builder.Default private Integer maxFixAiCalls = 3;
+    @Builder.Default private Boolean scoreFixConfidence = Boolean.FALSE;
+    @Builder.Default private Boolean semanticFixReviewEnabled = Boolean.FALSE;
+    @DecimalMin("0.0") @DecimalMax("1.0")
+    @Builder.Default private Double semanticFixMinConfidence = 0.7;
 }

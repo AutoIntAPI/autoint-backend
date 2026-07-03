@@ -8,22 +8,21 @@ import java.util.UUID;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 
+import io.autoint.enums.AnalysisStatus;
 import io.autoint.enums.PRStatus;
-import jakarta.persistence.CascadeType;
+import io.autoint.enums.Severity;
+import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
+import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
-import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToMany;
-import jakarta.persistence.OneToOne;
-import jakarta.persistence.PrePersist;
-import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -44,7 +43,7 @@ public class PullRequest {
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
 
-    @ManyToOne(fetch = FetchType.EAGER)
+    @ManyToOne()
     @JoinColumn(name = "repo_id", nullable = false)
     private Repo repo;
 
@@ -70,6 +69,57 @@ public class PullRequest {
     @Column(nullable = false)
     private PRStatus status;
 
+    @Builder.Default
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private AnalysisStatus analysisStatus = AnalysisStatus.PENDING;
+
+    @Column(nullable = true)
+    private UUID analysisJobId;
+
+    @Column(nullable = true)
+    private Instant analysisStartedAt;
+
+    @Column(nullable = true)
+    private Instant analysisCompletedAt;
+
+    @Column(nullable = true)
+    private UUID approvedBy;
+
+    @Column(nullable = true)
+    private Instant approvedAt;
+
+    @Column(nullable = true)
+    private String approvalComment;
+
+    @Column(nullable = true)
+    private UUID blockedBy;
+
+    @Column(nullable = true)
+    private Instant blockedAt;
+
+    @Column(nullable = true)
+    private String blockReason;
+
+    @Column(length = 5000, nullable = true)
+    private String llmSummary;
+
+    @Column(nullable = true)
+    private Double llmConfidence;
+
+    @Builder.Default
+    @ElementCollection
+    @CollectionTable(name = "pr_suggested_actions", joinColumns = @JoinColumn(name = "pull_request_id"))
+    @Column(name = "action")
+    private List<String> llmSuggestedActions = new ArrayList<>();
+
+    @Column(nullable = true)
+    private Integer totalAffectedServices;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = true)
+    private Severity estimatedBlastRadius;
+
     @CreationTimestamp
     @Column(nullable = false, updatable = false)
     private Instant createdAt;
@@ -79,57 +129,6 @@ public class PullRequest {
     private Instant updatedAt;
 
     @Builder.Default
-    @OneToOne(mappedBy = "pullRequest", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.EAGER)
-    private PullRequestAnalysis analysis = new PullRequestAnalysis();
-
-    @Builder.Default
-    @OneToOne(mappedBy = "pullRequest", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.EAGER)
-    private PullRequestReview review = new PullRequestReview();
-
-    @Builder.Default
-    @OneToMany(mappedBy = "pullRequest", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.EAGER)
-    private List<BreakingChange> breakingChanges = new ArrayList<>();
-
-    @Builder.Default
-    @OneToMany(mappedBy = "pullRequest", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.EAGER)
+    @OneToMany(mappedBy = "pullRequest", orphanRemoval = true)
     private List<PRComment> comments = new ArrayList<>();
-
-    public PullRequestAnalysis getAnalysis() {
-        if (analysis == null) {
-            analysis = new PullRequestAnalysis();
-        }
-        analysis.setPullRequest(this);
-        return analysis;
-    }
-
-    public void setAnalysis(PullRequestAnalysis analysis) {
-        this.analysis = analysis != null ? analysis : new PullRequestAnalysis();
-        this.analysis.setPullRequest(this);
-    }
-
-    public PullRequestReview getReview() {
-        if (review == null) {
-            review = new PullRequestReview();
-        }
-        review.setPullRequest(this);
-        return review;
-    }
-
-    public void setReview(PullRequestReview review) {
-        this.review = review != null ? review : new PullRequestReview();
-        this.review.setPullRequest(this);
-    }
-
-    @PrePersist
-    @PreUpdate
-    private void initializeChildren() {
-        setAnalysis(analysis);
-        setReview(review);
-        if (breakingChanges == null) {
-            breakingChanges = new ArrayList<>();
-        }
-        if (comments == null) {
-            comments = new ArrayList<>();
-        }
-    }
 }

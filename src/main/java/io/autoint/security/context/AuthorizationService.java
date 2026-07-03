@@ -7,6 +7,7 @@ import org.springframework.stereotype.Service;
 
 import io.autoint.entity.OrganizationMember;
 import io.autoint.entity.ProjectMember;
+import io.autoint.entity.Project;
 import io.autoint.enums.OrganizationMemberRole;
 import io.autoint.enums.ProjectRole;
 import io.autoint.enums.UserRoleName;
@@ -15,6 +16,7 @@ import io.autoint.exception.NotFoundException;
 import io.autoint.repository.organization.OrganizationMemberRepository;
 import io.autoint.repository.project.ProjectMemberRepository;
 import io.autoint.repository.project.ProjectRepoAttachmentRepository;
+import io.autoint.repository.project.ProjectRepository;
 import io.autoint.repository.user.UserRepository;
 import lombok.AllArgsConstructor;
 
@@ -24,6 +26,7 @@ public class AuthorizationService {
 
     private final ProjectMemberRepository projectMemberRepo;
     private final ProjectRepoAttachmentRepository projectRepoAttachmentRepository;
+    private final ProjectRepository projectRepository;
     private final UserRepository userRepo;
     private final OrganizationMemberRepository organizationMemberRepo;
 
@@ -105,6 +108,9 @@ public class AuthorizationService {
         if (isSystemAdmin(callerId)) {
             return;
         }
+        if (allowsOrganizationProjectReadAccess(requiredRoles) && hasOrganizationAccessToProject(callerId, projectId)) {
+            return;
+        }
         ProjectRole actualRole = projectMemberRepo
                 .findByProject_IdAndUser_Id(projectId, callerId)
                 .map(ProjectMember::getProjectRole)
@@ -119,6 +125,35 @@ public class AuthorizationService {
                 "Insufficient project role. Required one of: " + Arrays.toString(requiredRoles));
     }
 
+    public boolean isOrganizationMember(UUID callerId, UUID organizationId) {
+        return isSystemAdmin(callerId)
+                || organizationMemberRepo.existsByOrganizationIdAndUserId(organizationId, callerId);
+    }
+
+    public boolean hasProjectAccessInOrganization(UUID callerId, UUID organizationId) {
+        return isSystemAdmin(callerId)
+                || isOrganizationMember(callerId, organizationId)
+                || !projectMemberRepo.findProjectsByOrgIdAndUserId(organizationId, callerId).isEmpty();
+    }
+
+    public boolean hasOrganizationAccessToProject(UUID callerId, UUID projectId) {
+        if (isSystemAdmin(callerId)) {
+            return true;
+        }
+        Project project = projectRepository.findById(projectId)
+                .orElseThrow(() -> new NotFoundException("Project not found: " + projectId));
+        return organizationMemberRepo.existsByOrganizationIdAndUserId(project.getOrganization().getId(), callerId);
+    }
+
+    private boolean allowsOrganizationProjectReadAccess(ProjectRole... requiredRoles) {
+        for (ProjectRole requiredRole : requiredRoles) {
+            if (requiredRole == ProjectRole.VIEWER) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     // ── PR-level ────────────────────────────────────────────────────────
 
     /**
@@ -131,8 +166,13 @@ public class AuthorizationService {
         if (isSystemAdmin(userId)) {
             return;
         }
-        if (hasAnyProjectRole(projectRepoAttachmentRepository.findProjectIdsByPullRequestId(prId), userId,
-                ProjectRole.OWNER, ProjectRole.ADMIN, ProjectRole.CONTRIBUTOR, ProjectRole.VIEWER)) {
+        if (projectMemberRepo.existsByUserIdAndPullRequestIdAndProjectRoleIn(
+                userId,
+                prId,
+                Arrays.asList(ProjectRole.OWNER, ProjectRole.ADMIN, ProjectRole.CONTRIBUTOR, ProjectRole.VIEWER))) {
+            return;
+        }
+        if (organizationMemberRepo.existsByUserIdAndPullRequestProjectOrganization(userId, prId)) {
             return;
         }
         throw new ForbiddenException("You are not allowed to access this pull request.");
@@ -147,8 +187,10 @@ public class AuthorizationService {
         if (isSystemAdmin(userId)) {
             return;
         }
-        if (hasAnyProjectRole(projectRepoAttachmentRepository.findProjectIdsByPullRequestId(prId), userId,
-                ProjectRole.OWNER, ProjectRole.ADMIN, ProjectRole.CONTRIBUTOR)) {
+        if (projectMemberRepo.existsByUserIdAndPullRequestIdAndProjectRoleIn(
+                userId,
+                prId,
+                Arrays.asList(ProjectRole.OWNER, ProjectRole.ADMIN, ProjectRole.CONTRIBUTOR))) {
             return;
         }
         throw new ForbiddenException("You are not allowed to modify this pull request.");
@@ -158,21 +200,6 @@ public class AuthorizationService {
         if (!projectRepoAttachmentRepository.existsByProject_IdAndRepo_Id(projectId, repoId)) {
             throw new NotFoundException("Repository " + repoId + " is not linked to project " + projectId);
         }
-    }
-
-    private boolean hasAnyProjectRole(Iterable<UUID> projectIds, UUID userId, ProjectRole... requiredRoles) {
-        for (UUID projectId : projectIds) {
-            var member = projectMemberRepo.findByProject_IdAndUser_Id(projectId, userId);
-            if (member.isPresent()) {
-                ProjectRole actualRole = member.get().getProjectRole();
-                for (ProjectRole required : requiredRoles) {
-                    if (actualRole == required) {
-                        return true;
-                    }
-                }
-            }
-        }
-        return false;
     }
 
 }

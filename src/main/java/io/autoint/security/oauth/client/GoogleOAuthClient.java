@@ -7,6 +7,7 @@ import org.springframework.web.reactive.function.BodyInserters;
 import org.springframework.web.reactive.function.client.WebClient;
 import org.springframework.web.reactive.function.client.WebClientResponseException;
 
+import io.autoint.config.OutboundHttpClientFactory;
 import io.autoint.exception.BadRequestException;
 import io.autoint.exception.UnauthorizedException;
 import io.autoint.security.oauth.config.GoogleOAuthProperties;
@@ -21,8 +22,8 @@ public class GoogleOAuthClient implements OAuthClient {
     private final WebClient webClient;
     private final GoogleOAuthProperties properties;
 
-    public GoogleOAuthClient(WebClient.Builder webClientBuilder, GoogleOAuthProperties properties) {
-        this.webClient = webClientBuilder.build();
+    public GoogleOAuthClient(OutboundHttpClientFactory httpClientFactory, GoogleOAuthProperties properties) {
+        this.webClient = httpClientFactory.webClientBuilder().build();
         this.properties = properties;
     }
 

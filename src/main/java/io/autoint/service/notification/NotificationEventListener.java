@@ -1,182 +1,297 @@
 package io.autoint.service.notification;
 
-import java.util.List;
-import java.util.Optional;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
-import org.springframework.context.event.EventListener;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.event.TransactionPhase;
+import org.springframework.transaction.event.TransactionalEventListener;
 
-import io.autoint.entity.PRComment;
+import io.autoint.entity.Project;
+import io.autoint.entity.ProjectDependencyAnalysisRun;
+import io.autoint.entity.ProjectMember;
 import io.autoint.entity.PullRequest;
+import io.autoint.entity.PullRequestAnalysisRun;
 import io.autoint.enums.NotificationCategory;
+import io.autoint.enums.ProjectMemberStatus;
+import io.autoint.enums.Severity;
+import io.autoint.event.PRAnalysisCompletedEvent;
+import io.autoint.event.PRAnalysisFailedEvent;
 import io.autoint.event.PRAnalysisQueuedEvent;
 import io.autoint.event.PRApprovedEvent;
 import io.autoint.event.PRBlockedEvent;
-import io.autoint.event.PRCommentAddedEvent;
+import io.autoint.event.ProjectDependencyAnalysisCompletedEvent;
+import io.autoint.event.ProjectDependencyAnalysisFailedEvent;
+import io.autoint.event.ProjectMemberChangedEvent;
+import io.autoint.repository.project.ProjectDependencyAnalysisRunRepository;
 import io.autoint.repository.project.ProjectMemberRepository;
+import io.autoint.repository.project.ProjectRepository;
 import io.autoint.repository.project.ProjectRepoAttachmentRepository;
-import io.autoint.repository.pullrequest.PRCommentRepository;
+import io.autoint.repository.pullrequest.PullRequestAnalysisRunRepository;
 import io.autoint.repository.pullrequest.PullRequestRepository;
 import io.autoint.repository.user.UserRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 /**
- * Listens to PR-lifecycle Spring application events and sends real
- * notifications
- * to all relevant users through their configured channels (email / Slack),
- * respecting each user's {@code UserPreferences}.
- *
- * <p>
- * Each handler is {@code @Async} so the publishing thread (e.g. the HTTP
- * request
- * that triggered the approve/block) is never held up by outbound I/O.
- *
- * <p>
- * <b>Who gets notified per event:</b>
- * <ul>
- * <li>{@link PRApprovedEvent} — every active project member who has access to
- * the repo</li>
- * <li>{@link PRBlockedEvent} — same audience; uses the BREAKING_CHANGE category
- * so
- * {@code breakingChangeAlerts} is respected</li>
- * <li>{@link PRAnalysisQueuedEvent} — the user who triggered the analysis
- * (approver / actor)</li>
- * <li>{@link PRCommentAddedEvent} — only the explicitly mentioned users</li>
- * </ul>
+ * Sends user-facing email notifications for important PR and project lifecycle
+ * events through {@link NotificationService}, so user email preferences remain
+ * the single delivery gate.
  */
 @Component
 @RequiredArgsConstructor
 @Slf4j
 public class NotificationEventListener {
 
+    private static final ZoneId EMAIL_ZONE = ZoneId.systemDefault();
+    private static final DateTimeFormatter EMAIL_TIME_FORMAT =
+            DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
+
     private final NotificationService notificationService;
     private final PullRequestRepository pullRequestRepository;
-    private final PRCommentRepository prCommentRepository;
+    private final PullRequestAnalysisRunRepository analysisRunRepository;
+    private final ProjectDependencyAnalysisRunRepository dependencyAnalysisRunRepository;
+    private final ProjectRepository projectRepository;
     private final ProjectMemberRepository projectMemberRepository;
     private final ProjectRepoAttachmentRepository projectRepoAttachmentRepository;
     private final UserRepository userRepository;
 
-    // ── PR approved ───────────────────────────────────────────────────────────
-
     @Async
-    @EventListener
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     public void onPRApproved(PRApprovedEvent event) {
         PullRequest pr = findPR(event.getPrId());
-        if (pr == null)
+        if (pr == null) {
             return;
+        }
 
+        String contextTitle = prTitle(pr);
         String approverName = resolveDisplayName(event.getApprovedBy());
-        String subject = "PR #" + pr.getPrNumber() + " approved — " + pr.getTitle();
-        String body = "Pull request \"" + pr.getTitle() + "\" (#" + pr.getPrNumber() + ") "
-                + "in " + pr.getRepo().getFullName() + " was approved by " + approverName + ".\n\n"
-                + "Source → Target: " + pr.getSourceBranch() + " → " + pr.getTargetBranch();
+        String subject = "PR approved - " + contextTitle;
+        String body = contextTitle + " was approved in " + pr.getRepo().getFullName() + ".\n\n"
+                + "Approved by: " + approverName + "\n"
+                + "Branches: " + branchLine(pr) + "\n"
+                + "Project: " + projectNamesForRepo(event.getRepoId());
 
         for (UUID memberId : repoAudienceIds(event.getRepoId(), event.getApprovedBy())) {
             notificationService.sendNotification(memberId, NotificationCategory.GENERAL, subject, body);
         }
     }
 
-    // ── PR blocked ────────────────────────────────────────────────────────────
-
     @Async
-    @EventListener
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     public void onPRBlocked(PRBlockedEvent event) {
         PullRequest pr = findPR(event.getPrId());
-        if (pr == null)
+        if (pr == null) {
             return;
+        }
 
+        String contextTitle = prTitle(pr);
         String blockerName = resolveDisplayName(event.getBlockedBy());
-        String subject = "PR #" + pr.getPrNumber() + " blocked — " + pr.getTitle();
-        String body = "Pull request \"" + pr.getTitle() + "\" (#" + pr.getPrNumber() + ") "
-                + "in " + pr.getRepo().getFullName() + " was blocked by " + blockerName + ".\n\n"
-                + "Reason: " + (event.getReason() != null ? event.getReason() : "No reason provided") + "\n\n"
-                + "Source → Target: " + pr.getSourceBranch() + " → " + pr.getTargetBranch();
+        String subject = "PR blocked - " + contextTitle;
+        String body = contextTitle + " was blocked in " + pr.getRepo().getFullName() + ".\n\n"
+                + "Blocked by: " + blockerName + "\n"
+                + "Reason: " + valueOrDefault(event.getReason(), "No reason provided") + "\n"
+                + "Branches: " + branchLine(pr) + "\n\n"
+                + "This notification respects your breaking-change alert preference.";
 
-        // BREAKING_CHANGE category: respects the user's breakingChangeAlerts toggle
         for (UUID memberId : repoAudienceIds(event.getRepoId(), event.getBlockedBy())) {
             notificationService.sendNotification(memberId, NotificationCategory.BREAKING_CHANGE, subject, body);
         }
     }
 
-    // ── PR analysis queued ────────────────────────────────────────────────────
-
     @Async
-    @EventListener
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     public void onPRAnalysisQueued(PRAnalysisQueuedEvent event) {
         PullRequest pr = findPR(event.getPrId());
-        if (pr == null)
+        if (pr == null) {
             return;
+        }
 
-        // Notify the repo members that analysis has started so they know to check back.
-        String subject = "Analysis started — PR #" + pr.getPrNumber() + ": " + pr.getTitle();
-        String body = "Analysis has been queued for pull request \"" + pr.getTitle()
-                + "\" (#" + pr.getPrNumber() + ") in " + pr.getRepo().getFullName() + ".\n\n"
-                + "Job ID: " + event.getAnalysisJobId() + "\n"
-                + "You will receive another notification once the results are ready.";
+        String contextTitle = prTitle(pr);
+        String subject = "Analysis started - " + contextTitle;
+        String body = "Analysis has started for " + contextTitle + " in " + pr.getRepo().getFullName() + ".\n\n"
+                + "Project: " + projectNamesForRepo(event.getRepoId()) + "\n"
+                + "Repository: " + pr.getRepo().getFullName() + "\n"
+                + "Branches: " + branchLine(pr) + "\n"
+                + "Run ID: " + event.getAnalysisJobId() + "\n\n"
+                + "We will email you again when the analysis result is ready.";
 
         for (UUID memberId : repoAudienceIds(event.getRepoId(), null)) {
             notificationService.sendNotification(memberId, NotificationCategory.GENERAL, subject, body);
         }
     }
 
-    // ── PR comment with mentions ──────────────────────────────────────────────
-
     @Async
-    @EventListener
-    public void onPRCommentAdded(PRCommentAddedEvent event) {
-        List<UUID> mentions = event.getMentions();
-        if (mentions == null || mentions.isEmpty())
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
+    public void onPRAnalysisCompleted(PRAnalysisCompletedEvent event) {
+        PullRequestAnalysisRun run = findAnalysisRun(event.analysisRunId());
+        if (run == null) {
             return;
+        }
 
-        PullRequest pr = findPR(event.getPrId());
-        if (pr == null)
-            return;
+        PullRequest pr = run.getPullRequest();
+        String contextTitle = prTitle(pr);
+        String subject = "Analysis completed - " + contextTitle;
+        String body = "Analysis completed for " + contextTitle + " in " + pr.getRepo().getFullName() + ".\n\n"
+                + "Project: " + run.getProject().getName() + "\n"
+                + "Status: Completed\n"
+                + "Affected services: " + valueOrDefault(run.getTotalAffectedServices(), 0) + "\n"
+                + "Estimated blast radius: " + valueOrDefault(run.getEstimatedBlastRadius(), "Not available") + "\n"
+                + "Confidence: " + formatConfidence(run.getConfidence()) + "\n\n"
+                + "Summary:\n" + valueOrDefault(run.getSummary(), "No summary was returned.") + "\n\n"
+                + "Suggested actions:\n" + formatSuggestedActions(run);
 
-        Optional<PRComment> commentOpt = prCommentRepository.findById(event.getCommentId());
-        String commentPreview = commentOpt
-                .map(c -> truncate(c.getContent(), 200))
-                .orElse("(comment not found)");
-
-        String authorName = resolveDisplayName(event.getAuthorId());
-        String subject = "You were mentioned in PR #" + pr.getPrNumber() + " — " + pr.getTitle();
-        String body = authorName + " mentioned you in a comment on pull request \""
-                + pr.getTitle() + "\" (#" + pr.getPrNumber() + ") "
-                + "in " + pr.getRepo().getFullName() + ".\n\n"
-                + "Comment:\n" + commentPreview;
-
-        // Only notify the mentioned users — not the whole project audience
-        for (UUID mentionedUserId : mentions) {
-            // Skip notifying the author about their own mention
-            if (mentionedUserId.equals(event.getAuthorId()))
-                continue;
-            notificationService.sendNotification(mentionedUserId, NotificationCategory.GENERAL, subject, body);
+        NotificationCategory category = run.getEstimatedBlastRadius() == Severity.HIGH
+                ? NotificationCategory.BREAKING_CHANGE
+                : NotificationCategory.GENERAL;
+        for (UUID memberId : repoAudienceIds(pr.getRepo().getId(), null)) {
+            notificationService.sendNotification(memberId, category, subject, body);
         }
     }
 
-    // ── private helpers ───────────────────────────────────────────────────────
+    @Async
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
+    public void onPRAnalysisFailed(PRAnalysisFailedEvent event) {
+        PullRequestAnalysisRun run = findAnalysisRun(event.analysisRunId());
+        if (run == null) {
+            return;
+        }
 
-    /**
-     * Returns the set of user IDs who are active members of any project that
-     * contains
-     * the given repo, optionally excluding one actor (e.g. the approver/blocker who
-     * already knows what they just did).
-     */
+        PullRequest pr = run.getPullRequest();
+        String contextTitle = prTitle(pr);
+        String subject = "Analysis failed - " + contextTitle;
+        String body = "Analysis could not be completed for " + contextTitle + " in "
+                + pr.getRepo().getFullName() + ".\n\n"
+                + "Project: " + run.getProject().getName() + "\n"
+                + "Status: Failed\n"
+                + "Error code: " + valueOrDefault(run.getErrorCode(), "ANALYSIS_FAILED") + "\n\n"
+                + "Reason:\n" + valueOrDefault(run.getErrorMessage(), "Analysis failed.") + "\n\n"
+                + "You can retry the analysis from AutoInt after checking the repository connection.";
+
+        for (UUID memberId : repoAudienceIds(pr.getRepo().getId(), null)) {
+            notificationService.sendNotification(memberId, NotificationCategory.GENERAL, subject, body);
+        }
+    }
+
+    @Async
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
+    public void onDependencyAnalysisCompleted(ProjectDependencyAnalysisCompletedEvent event) {
+        ProjectDependencyAnalysisRun run = findDependencyRun(event.analysisRunId());
+        if (run == null) {
+            return;
+        }
+
+        Project project = run.getProject();
+        String contextTitle = project.getName() + " dependency graph";
+        String subject = "Dependency graph completed - " + project.getName();
+        String body = "The dependency graph analysis completed for " + project.getName() + ".\n\n"
+                + "Project: " + project.getName() + "\n"
+                + "Repositories scanned: " + valueOrDefault(run.getRepoCount(), 0) + "\n"
+                + "Status: Completed\n"
+                + "Completed at: " + formatTime(run.getCompletedAt()) + "\n\n"
+                + "Context: " + contextTitle + "\n\n"
+                + "The latest dependency graph is now available for impact analysis and PR review workflows.";
+
+        for (UUID memberId : projectAudienceIds(project.getId(), null)) {
+            notificationService.sendNotification(memberId, NotificationCategory.GENERAL, subject, body);
+        }
+    }
+
+    @Async
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
+    public void onDependencyAnalysisFailed(ProjectDependencyAnalysisFailedEvent event) {
+        ProjectDependencyAnalysisRun run = findDependencyRun(event.analysisRunId());
+        if (run == null) {
+            return;
+        }
+
+        Project project = run.getProject();
+        String contextTitle = project.getName() + " dependency graph";
+        String subject = "Dependency graph failed - " + project.getName();
+        String body = "The dependency graph analysis failed for " + project.getName() + ".\n\n"
+                + "Project: " + project.getName() + "\n"
+                + "Repositories attempted: " + valueOrDefault(run.getRepoCount(), 0) + "\n"
+                + "Status: Failed\n"
+                + "Error code: " + valueOrDefault(run.getErrorCode(), "DEPENDENCY_ANALYSIS_FAILED") + "\n\n"
+                + "Reason:\n" + valueOrDefault(run.getErrorMessage(), "Dependency analysis failed.") + "\n\n"
+                + "Context: " + contextTitle + "\n\n"
+                + "Please check repository access tokens and connected repositories, then rerun dependency analysis.";
+
+        for (UUID memberId : projectAudienceIds(project.getId(), null)) {
+            notificationService.sendNotification(memberId, NotificationCategory.GENERAL, subject, body);
+        }
+    }
+
+    @Async
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
+    public void onProjectMemberChanged(ProjectMemberChangedEvent event) {
+        Project project = projectRepository.findById(event.projectId()).orElse(null);
+        if (project == null) {
+            log.warn("NotificationEventListener: project {} not found, skipping member notification",
+                    event.projectId());
+            return;
+        }
+
+        String role = projectMemberRepository.findByProject_IdAndUser_Id(event.projectId(), event.userId())
+                .map(member -> member.getProjectRole().name())
+                .orElse("No longer a member");
+        String change = switch (event.changeType()) {
+            case ADDED -> "Added";
+            case UPDATED -> "Role updated";
+            case REMOVED -> "Removed";
+        };
+        String subject = "Project access updated - " + project.getName();
+        String body = "Your project access was updated.\n\n"
+                + "Project: " + project.getName() + "\n"
+                + "Change: " + change + "\n"
+                + "New role: " + role + "\n\n"
+                + "You can manage repositories, members, and dependency analysis settings according to your role.";
+
+        notificationService.sendNotification(event.userId(), NotificationCategory.GENERAL, subject, body);
+    }
+
     private Set<UUID> repoAudienceIds(UUID repoId, UUID excludeUserId) {
         return projectRepoAttachmentRepository.findProjectIdsByRepoId(repoId).stream()
                 .flatMap(projectId -> projectMemberRepository.findByProject_Id(projectId).stream())
+                .filter(this::canReceiveProjectNotification)
                 .map(m -> m.getUser().getId())
                 .filter(uid -> excludeUserId == null || !uid.equals(excludeUserId))
                 .collect(Collectors.toSet());
     }
 
+    private Set<UUID> projectAudienceIds(UUID projectId, UUID excludeUserId) {
+        return projectMemberRepository.findByProject_Id(projectId).stream()
+                .filter(this::canReceiveProjectNotification)
+                .map(m -> m.getUser().getId())
+                .filter(uid -> excludeUserId == null || !uid.equals(excludeUserId))
+                .collect(Collectors.toSet());
+    }
+
+    private boolean canReceiveProjectNotification(ProjectMember member) {
+        return member.getStatus() == ProjectMemberStatus.ACTIVE;
+    }
+
     private PullRequest findPR(UUID prId) {
         return pullRequestRepository.findById(prId).orElseGet(() -> {
             log.warn("NotificationEventListener: PR {} not found, skipping notification", prId);
+            return null;
+        });
+    }
+
+    private PullRequestAnalysisRun findAnalysisRun(UUID runId) {
+        return analysisRunRepository.findDetailedById(runId).orElseGet(() -> {
+            log.warn("NotificationEventListener: analysis run {} not found, skipping notification", runId);
+            return null;
+        });
+    }
+
+    private ProjectDependencyAnalysisRun findDependencyRun(UUID runId) {
+        return dependencyAnalysisRunRepository.findWithProjectByAnalysisRunId(runId).orElseGet(() -> {
+            log.warn("NotificationEventListener: dependency run {} not found, skipping notification", runId);
             return null;
         });
     }
@@ -192,9 +307,54 @@ public class NotificationEventListener {
                 .orElse("Unknown user");
     }
 
-    private String truncate(String text, int maxLength) {
-        if (text == null)
-            return "";
-        return text.length() <= maxLength ? text : text.substring(0, maxLength) + "…";
+    private String projectNamesForRepo(UUID repoId) {
+        String names = projectRepoAttachmentRepository.findProjectIdsByRepoId(repoId).stream()
+                .flatMap(projectId -> projectMemberRepository.findByProject_Id(projectId).stream())
+                .map(member -> member.getProject().getName())
+                .distinct()
+                .collect(Collectors.joining(", "));
+        return names.isBlank() ? "Unknown project" : names;
+    }
+
+    private String prTitle(PullRequest pr) {
+        return "PR #" + pr.getPrNumber() + ": " + pr.getTitle();
+    }
+
+    private String branchLine(PullRequest pr) {
+        return valueOrDefault(pr.getSourceBranch(), "unknown") + " -> "
+                + valueOrDefault(pr.getTargetBranch(), "unknown");
+    }
+
+    private String formatConfidence(Double confidence) {
+        if (confidence == null) {
+            return "Not available";
+        }
+        return Math.round(confidence * 100) + "%";
+    }
+
+    private String formatSuggestedActions(PullRequestAnalysisRun run) {
+        if (run.getSuggestedActions() == null || run.getSuggestedActions().isEmpty()) {
+            return "- No suggested actions were returned.";
+        }
+        return run.getSuggestedActions().stream()
+                .map(action -> "- " + action)
+                .collect(Collectors.joining("\n"));
+    }
+
+    private String formatTime(java.time.Instant instant) {
+        if (instant == null) {
+            return "Not available";
+        }
+        return EMAIL_TIME_FORMAT.format(instant.atZone(EMAIL_ZONE));
+    }
+
+    private String valueOrDefault(Object value, Object fallback) {
+        if (value == null) {
+            return String.valueOf(fallback);
+        }
+        if (value instanceof String text && text.isBlank()) {
+            return String.valueOf(fallback);
+        }
+        return String.valueOf(value);
     }
 }

@@ -2,13 +2,12 @@ package io.autoint.controller.integration;
 
 import io.autoint.dto.integration.EmailIntegrationRequest;
 import io.autoint.dto.integration.IntegrationConfigResponse;
-import io.autoint.dto.integration.SlackIntegrationRequest;
 import io.autoint.dto.integration.TestIntegrationResponse;
 import io.autoint.dto.shared.MessageResponse;
 import io.autoint.enums.IntegrationScopeType;
 import io.autoint.enums.IntegrationType;
 import io.autoint.security.context.AuthenticatedUserContextService;
-import io.autoint.service.integration.ScopedIntegrationService;
+import io.autoint.service.integration.configuration.ScopedIntegrationService;
 import jakarta.validation.Valid;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -37,17 +36,6 @@ public class ProjectIntegrationController {
                 projectId,
                 authenticatedUserContextService.getCurrentUserId(),
                 type));
-    }
-
-    @PutMapping("/slack")
-    public ResponseEntity<IntegrationConfigResponse> putSlack(
-            @PathVariable UUID projectId,
-            @Valid @RequestBody SlackIntegrationRequest request) {
-        return ResponseEntity.ok(scopedIntegrationService.putSlack(
-                IntegrationScopeType.PROJECT,
-                projectId,
-                authenticatedUserContextService.getCurrentUserId(),
-                request));
     }
 
     @PutMapping("/email")

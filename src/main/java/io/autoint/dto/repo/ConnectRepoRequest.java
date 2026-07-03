@@ -30,7 +30,6 @@ public class ConnectRepoRequest {
     @URL(message = "repositoryUrl must be a valid URL")
     private String repositoryUrl;
 
-    @NotBlank(message = "accessToken is required")
     private String accessToken;
 
     // returned by the validate endpoint and reused by connect to avoid

@@ -1,10 +1,7 @@
 package io.autoint.exception;
 
-import io.autoint.api.ApiResponseFactory;
-import io.autoint.dto.api.ApiResponse;
-import io.autoint.dto.api.FieldError;
-import jakarta.servlet.http.HttpServletRequest;
 import java.util.List;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.BadCredentialsException;
@@ -18,8 +15,17 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.multipart.support.MissingServletRequestPartException;
+import org.springframework.web.server.ResponseStatusException;
+
+import io.autoint.api.ApiRequestContext;
+import io.autoint.api.ApiResponseFactory;
+import io.autoint.dto.api.ApiResponse;
+import io.autoint.dto.api.FieldError;
+import jakarta.servlet.http.HttpServletRequest;
+import lombok.extern.slf4j.Slf4j;
 
 @RestControllerAdvice
+@Slf4j
 public class GlobalExceptionHandler {
 
     private final ApiResponseFactory apiResponseFactory;
@@ -56,6 +62,15 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(UnprocessableException.class)
     public ResponseEntity<ApiResponse<Void>> handleUnprocessable(UnprocessableException ex, HttpServletRequest request) {
         return buildResponse(HttpStatus.UNPROCESSABLE_ENTITY, "UNPROCESSABLE", ex.getMessage(), request);
+    }
+
+    @ExceptionHandler(ResponseStatusException.class)
+    public ResponseEntity<ApiResponse<Void>> handleResponseStatus(
+            ResponseStatusException ex, HttpServletRequest request) {
+        HttpStatus status = HttpStatus.valueOf(ex.getStatusCode().value());
+        String code = status.is5xxServerError() ? "INTERNAL_ERROR" : "HTTP_ERROR";
+        String message = ex.getReason() == null ? ex.getMessage() : ex.getReason();
+        return buildResponse(status, code, message, request);
     }
 
     @ExceptionHandler({ BadCredentialsException.class, UsernameNotFoundException.class })
@@ -131,6 +146,12 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ApiResponse<Void>> handleUnexpected(Exception ex, HttpServletRequest request) {
+        Object requestId = request.getAttribute(ApiRequestContext.REQUEST_ID_ATTRIBUTE);
+        log.error("Unhandled exception. requestId={}, method={}, path={}",
+                requestId,
+                request.getMethod(),
+                request.getRequestURI(),
+                ex);
         return buildResponse(HttpStatus.INTERNAL_SERVER_ERROR, "INTERNAL_ERROR", "Unexpected error", request);
     }
 

@@ -20,7 +20,6 @@ import io.autoint.dto.pullrequest.AnalyzePRRequest;
 import io.autoint.dto.pullrequest.AnalyzeQueuedResponse;
 import io.autoint.dto.pullrequest.ApprovePRRequest;
 import io.autoint.dto.pullrequest.BlockPRRequest;
-import io.autoint.dto.pullrequest.FixQueuedResponse;
 import io.autoint.dto.pullrequest.PRApprovalResponse;
 import io.autoint.dto.pullrequest.PRCommentResponse;
 import io.autoint.dto.pullrequest.PRListParams;
@@ -31,6 +30,11 @@ import io.autoint.enums.ProjectRole;
 import io.autoint.security.context.AuthenticatedUserContextService;
 import io.autoint.security.context.AuthorizationService;
 import io.autoint.service.pullrequest.PullRequestService;
+import io.autoint.service.pullrequest.workflow.PullRequestFixWorkflowService;
+import io.autoint.dto.pullrequest.StartFixRequest;
+import io.autoint.dto.pullrequest.ResumeFixRequest;
+import io.autoint.dto.pullrequest.FixRunResponse;
+import io.autoint.dto.pullrequest.FixTargetResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 
@@ -43,6 +47,7 @@ public class PullRequestController {
     private final PullRequestService pullRequestService;
     private final AuthenticatedUserContextService authenticatedUserContextService;
     private final AuthorizationService authorizationService;
+    private final PullRequestFixWorkflowService fixWorkflowService;
 
     @GetMapping
     public ResponseEntity<List<PullRequestSummaryResponse>> listProjectPullRequests(
@@ -87,7 +92,7 @@ public class PullRequestController {
             @PathVariable UUID prId) {
         UUID userId = authenticatedUserContextService.getCurrentUserId();
         authorizationService.requirePRAccess(prId, userId);
-        return ResponseEntity.ok(pullRequestService.getPullRequest(prId, userId));
+        return ResponseEntity.ok(pullRequestService.getPullRequest(projectId, prId, userId));
     }
 
     @PostMapping("/{prId}/analyze")
@@ -98,17 +103,7 @@ public class PullRequestController {
         UUID userId = authenticatedUserContextService.getCurrentUserId();
         authorizationService.requirePRWriteAccess(prId, userId);
         return ResponseEntity.status(HttpStatus.ACCEPTED)
-                .body(pullRequestService.analyzePullRequest(prId, userId, request));
-    }
-
-    @PostMapping("/{prId}/fix")
-    public ResponseEntity<FixQueuedResponse> fixPullRequest(
-            @PathVariable UUID projectId,
-            @PathVariable UUID prId) {
-        UUID userId = authenticatedUserContextService.getCurrentUserId();
-        authorizationService.requirePRWriteAccess(prId, userId);
-        return ResponseEntity.status(HttpStatus.ACCEPTED)
-                .body(pullRequestService.fixPullRequest(prId, userId));
+                .body(pullRequestService.analyzePullRequest(projectId, prId, userId, request));
     }
 
     @GetMapping("/{prId}/analysis/status")
@@ -159,5 +154,67 @@ public class PullRequestController {
         UUID userId = authenticatedUserContextService.getCurrentUserId();
         authorizationService.requirePRAccess(prId, userId);
         return ResponseEntity.ok(pullRequestService.listComments(prId, userId));
+    }
+
+    @GetMapping("/{prId}/analyses")
+    public ResponseEntity<List<io.autoint.dto.pullrequest.AnalysisRunResponse>> listAnalysisRuns(
+            @PathVariable UUID projectId, @PathVariable UUID prId) {
+        UUID userId = authenticatedUserContextService.getCurrentUserId();
+        authorizationService.requirePRAccess(prId, userId);
+        return ResponseEntity.ok(pullRequestService.listAnalysisRuns(projectId, prId));
+    }
+
+    @GetMapping("/{prId}/analyses/{runId}")
+    public ResponseEntity<io.autoint.dto.pullrequest.AnalysisRunResponse> getAnalysisRun(
+            @PathVariable UUID projectId, @PathVariable UUID prId, @PathVariable UUID runId) {
+        UUID userId = authenticatedUserContextService.getCurrentUserId();
+        authorizationService.requirePRAccess(prId, userId);
+        return ResponseEntity.ok(pullRequestService.getAnalysisRun(projectId, prId, runId));
+    }
+
+    @GetMapping("/{prId}/fix-targets")
+    public ResponseEntity<List<FixTargetResponse>> getFixTargets(
+            @PathVariable UUID projectId, @PathVariable UUID prId) {
+        UUID userId = authenticatedUserContextService.getCurrentUserId();
+        authorizationService.requirePRAccess(prId, userId);
+        return ResponseEntity.ok(fixWorkflowService.targets(projectId, prId));
+    }
+
+    @PostMapping("/{prId}/fixes")
+    public ResponseEntity<FixRunResponse> startFix(
+            @PathVariable UUID projectId, @PathVariable UUID prId,
+            @Valid @RequestBody StartFixRequest request) {
+        UUID userId = authenticatedUserContextService.getCurrentUserId();
+        authorizationService.requirePRWriteAccess(prId, userId);
+        FixRunResponse response = fixWorkflowService.start(projectId, prId, userId, request);
+        fixWorkflowService.dispatchStartAsync(projectId, prId, response.getId());
+        return ResponseEntity.status(HttpStatus.ACCEPTED)
+                .body(response);
+    }
+
+    @GetMapping("/{prId}/fixes")
+    public ResponseEntity<List<FixRunResponse>> listFixes(
+            @PathVariable UUID projectId, @PathVariable UUID prId) {
+        UUID userId = authenticatedUserContextService.getCurrentUserId();
+        authorizationService.requirePRAccess(prId, userId);
+        return ResponseEntity.ok(fixWorkflowService.list(projectId, prId));
+    }
+
+    @GetMapping("/{prId}/fixes/{fixRunId}")
+    public ResponseEntity<FixRunResponse> getFix(
+            @PathVariable UUID projectId, @PathVariable UUID prId, @PathVariable UUID fixRunId) {
+        UUID userId = authenticatedUserContextService.getCurrentUserId();
+        authorizationService.requirePRAccess(prId, userId);
+        return ResponseEntity.ok(fixWorkflowService.get(projectId, prId, fixRunId));
+    }
+
+    @PostMapping("/{prId}/fixes/{fixRunId}/resume")
+    public ResponseEntity<FixRunResponse> resumeFix(
+            @PathVariable UUID projectId, @PathVariable UUID prId, @PathVariable UUID fixRunId,
+            @Valid @RequestBody ResumeFixRequest request) {
+        UUID userId = authenticatedUserContextService.getCurrentUserId();
+        authorizationService.requirePRWriteAccess(prId, userId);
+        FixRunResponse response = fixWorkflowService.resume(projectId, prId, fixRunId, request);
+        return ResponseEntity.status(HttpStatus.ACCEPTED).body(response);
     }
 }

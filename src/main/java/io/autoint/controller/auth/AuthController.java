@@ -51,7 +51,7 @@ public class AuthController {
         return ResponseEntity.ok(new AccessTokenResponse(tokenPair.getAccessToken()));
     }
 
-    @PostMapping("/refresh")
+    @PostMapping("/refresh-token")
     public ResponseEntity<AccessTokenResponse> refreshToken(
             HttpServletRequest servletRequest,
             HttpServletResponse response) {

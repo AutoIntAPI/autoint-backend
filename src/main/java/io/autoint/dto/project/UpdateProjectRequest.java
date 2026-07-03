@@ -3,6 +3,9 @@ package io.autoint.dto.project;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import io.autoint.constant.ProjectConstants;
 import jakarta.validation.constraints.Size;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.DecimalMax;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
@@ -34,4 +37,15 @@ public class UpdateProjectRequest {
     private String preferredReviewStyle;
 
     private Boolean includeSecurityReview;
+    @Min(0)
+    private Integer maxFixRetries;
+    @DecimalMin("0.0") @DecimalMax("1.0")
+    private Double minFixConfidenceScore;
+    private Boolean allowFallbackConfidence;
+    @Min(1)
+    private Integer maxFixAiCalls;
+    private Boolean scoreFixConfidence;
+    private Boolean semanticFixReviewEnabled;
+    @DecimalMin("0.0") @DecimalMax("1.0")
+    private Double semanticFixMinConfidence;
 }
