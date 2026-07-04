@@ -19,7 +19,6 @@ public class UpdateRepoRequest {
 
     private String defaultBranch;
 
-    // ⚠️ REVIEW LATER: pipeline and aiModel config fields will be added once design is finalized.
     private String accessTokenRef;
 
     private Boolean autoAnalyze;

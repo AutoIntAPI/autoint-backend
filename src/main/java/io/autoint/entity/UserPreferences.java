@@ -33,7 +33,7 @@ public class UserPreferences {
     private UUID id;
 
     @Column(name = "user_id", nullable = false, unique = true)
-    private UUID userId;                            // review
+    private UUID userId;
 
     @OneToOne()
     @JoinColumn(name = "user_id", insertable = false, updatable = false)

@@ -1,5 +1,3 @@
-// review all roles, permissions and tokens
-
 package io.autoint.service.user;
 
 import java.util.List;
@@ -127,7 +125,6 @@ public class UserService {
 
         user.setStatus(UserStatus.INACTIVE);
         userRepository.save(user);
-        // review
         sessionService.revokeAllUserSessions(user.getId());
         emailService.sendAccountDeactivatedEmail(user.getEmail());
 
@@ -138,7 +135,6 @@ public class UserService {
     public List<UserSummaryResponse> listUsers(UUID userId, UUID orgId, ListUsersParams params) {
         authorizationService.requireSelf(userId, userId);
         List<User> users;
-        // REVIEW
         if (params.getSearch() != null && !params.getSearch().isBlank()) {
             users = userRepository.searchByOrganizationIdAndNameOrEmail(orgId, params.getSearch().trim());
         } else if (params.getStatus() != null) {
@@ -226,8 +222,6 @@ public class UserService {
         }
 
         sessionService.revokeAllUserSessions(target.getId());
-        // ⚠️ REVIEW LATER: deleteUser triggers anonymize_audit_logs — coordinate with
-        // audit log module
         userRepository.delete(target);
     }
 

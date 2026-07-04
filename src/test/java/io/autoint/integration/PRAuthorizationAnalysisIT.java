@@ -41,7 +41,6 @@ class PRAuthorizationAnalysisIT extends IntegrationTestBase {
         UUID orgId = createOrganization(ownerToken, "Acme Org");
         UUID projectId = createProject(ownerToken, orgId, "Core Platform");
 
-        // Add reviewer as org member then project contributor so auth checks pass
         mockMvc.perform(post("/organizations/{organizationId}/members", orgId)
                 .with(bearerToken(ownerToken)).contentType(APPLICATION_JSON)
                 .content(toJson(AddOrUpdateOrganizationMemberRequest.builder()

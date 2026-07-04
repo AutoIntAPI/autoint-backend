@@ -1,6 +1,7 @@
 package io.autoint.dto.pullrequest;
 
 import java.util.List;
+
 import lombok.Builder;
 import lombok.Getter;
 
@@ -9,7 +10,6 @@ import lombok.Getter;
 public class DependencyImpactResponse {
 
     private int totalAffectedServices;
-    // ⚠️ REVIEW LATER: criticalServices sourced from dependency mapper — returns empty list for now
     private List<String> criticalServices;
     private String estimatedBlastRadius;
 }

@@ -177,14 +177,6 @@ public class OrganizationService {
         UUID deletedOrgId = orgId;
         String deletedOrgName = req.getConfirmOrganizationName().trim();
         organizationRepository.delete(organization);
-        // ⚠️ REVIEW LATER: listeners are not implemented yet; event is published for
-        // future integrations.
-        // eventPublisher.publishEvent(new OrganizationDeletedEvent(
-        // deletedOrgId,
-        // deletedOrgName,
-        // userId,
-        // trimToNull(req.getReason())
-        // ));
     }
 
     public Organization findOrganization(UUID orgId) {

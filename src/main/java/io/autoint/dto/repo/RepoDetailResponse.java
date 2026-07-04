@@ -2,6 +2,7 @@ package io.autoint.dto.repo;
 
 import java.time.Instant;
 import java.util.UUID;
+
 import lombok.Builder;
 import lombok.Getter;
 
@@ -18,9 +19,7 @@ public class RepoDetailResponse {
     private String webhookUrl;
     private String webhookStatus;
     private boolean autoAnalyze;
-    // ⚠️ REVIEW LATER: dependencyCount — dependency scanning not yet implemented, returns 0
     private int dependencyCount;
-    // ⚠️ REVIEW LATER: apiEndpointCount — API endpoint scanning not yet implemented, returns 0
     private int apiEndpointCount;
     private Instant lastAnalyzedAt;
     private int projectCount;
@@ -28,5 +27,4 @@ public class RepoDetailResponse {
     private Instant updatedAt;
     private RepoSettingsResponse settings;
 
-    // ⚠️ REVIEW LATER: pipeline and aiModel fields will be added once design is finalized.
 }

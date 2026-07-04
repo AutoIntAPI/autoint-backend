@@ -121,7 +121,6 @@ public class ProjectService {
             req.getMembers().forEach(memberReq -> upsertMember(saved, memberReq));
         }
 
-        // ⚠️ REVIEW LATER: listeners are not implemented yet; event is published for future integrations.
         eventPublisher.publishEvent(new ProjectCreatedEvent(saved.getId(), null, organizationId, callerId));
         return toDetail(saved);
     }
@@ -189,7 +188,6 @@ public class ProjectService {
         if (req.getSemanticFixMinConfidence() != null) project.setSemanticFixMinConfidence(req.getSemanticFixMinConfidence());
 
         Project updated = projectRepository.save(project);
-        // ⚠️ REVIEW LATER: listeners are not implemented yet; event is published for future integrations.
         eventPublisher.publishEvent(new ProjectUpdatedEvent(updated.getId(), callerId));
         return toDetail(updated);
     }
@@ -210,9 +208,7 @@ public class ProjectService {
         UUID orgId = project.getOrganization().getId();
         projectRepository.delete(project);
 
-        // ⚠️ REVIEW LATER: listeners are not implemented yet; event is published for future integrations.
         eventPublisher.publishEvent(new ProjectDeletedEvent(projectId, null, orgId, callerId, trimToNull(req.getReason())));
-        // ⚠️ REVIEW LATER: archive_project_artifacts and remove_project_webhooks async side effects are not implemented.
     }
 
     private void upsertMember(Project project, ProjectMemberRequest memberReq) {

@@ -24,5 +24,4 @@ public class UpdateCurrentUserRequest {
 
     @Email
     private String email;
-    // ⚠️ REVIEW LATER: avatarUrl here will be removed once avatar upload endpoint handles this
 }

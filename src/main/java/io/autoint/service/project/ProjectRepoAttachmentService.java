@@ -58,6 +58,7 @@ public class ProjectRepoAttachmentService {
                 .filter(repo -> callerId.equals(repo.getConnectedBy()) ||
                         repo.getProjectAttachments().stream()
                                 .anyMatch(a -> orgId.equals(a.getProject().getOrganization().getId())))
+                                .filter(repo -> !attachmentRepository.existsByProject_IdAndRepo_Id(projectId, repo.getId()))
                 .map(repo -> toAvailableRepoResponse(repo, callerId))
                 .toList();
 

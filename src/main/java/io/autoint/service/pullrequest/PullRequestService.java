@@ -12,6 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import io.autoint.constant.PRConstants;
 import io.autoint.dto.pullrequest.AddPRCommentRequest;
+import io.autoint.dto.pullrequest.AnalysisRunResponse;
 import io.autoint.dto.pullrequest.AnalysisStatusResponse;
 import io.autoint.dto.pullrequest.AnalyzePRRequest;
 import io.autoint.dto.pullrequest.AnalyzeQueuedResponse;
@@ -19,6 +20,7 @@ import io.autoint.dto.pullrequest.ApprovePRRequest;
 import io.autoint.dto.pullrequest.BlockPRRequest;
 import io.autoint.dto.pullrequest.BreakingChangeResponse;
 import io.autoint.dto.pullrequest.DependencyImpactResponse;
+import io.autoint.dto.pullrequest.GitHubCommentResponse;
 import io.autoint.dto.pullrequest.LLMAnalysisResponse;
 import io.autoint.dto.pullrequest.PRApprovalResponse;
 import io.autoint.dto.pullrequest.PRCommentResponse;
@@ -30,6 +32,7 @@ import io.autoint.entity.PullRequest;
 import io.autoint.entity.PullRequestAnalysisRun;
 import io.autoint.entity.User;
 import io.autoint.enums.AnalysisStatus;
+import io.autoint.enums.AnalysisTrigger;
 import io.autoint.enums.Severity;
 import io.autoint.event.PRApprovedEvent;
 import io.autoint.event.PRBlockedEvent;
@@ -37,19 +40,16 @@ import io.autoint.event.PRCommentAddedEvent;
 import io.autoint.exception.ConflictException;
 import io.autoint.exception.NotFoundException;
 import io.autoint.exception.UnprocessableException;
+import io.autoint.repository.project.ProjectRepoAttachmentRepository;
 import io.autoint.repository.pullrequest.PRCommentRepository;
+import io.autoint.repository.pullrequest.PullRequestAnalysisRunRepository;
 import io.autoint.repository.pullrequest.PullRequestRepository;
 import io.autoint.repository.user.UserRepository;
 import io.autoint.service.gateway.GatewayDiffAnalysisClient;
-import io.autoint.service.pullrequest.workflow.PullRequestAnalysisWorkflowService;
-import io.autoint.service.pullrequest.workflow.AnalysisRunPersistenceService;
-import io.autoint.repository.pullrequest.PullRequestAnalysisRunRepository;
-import io.autoint.repository.project.ProjectRepoAttachmentRepository;
-import io.autoint.dto.pullrequest.AnalysisRunResponse;
-import io.autoint.enums.AnalysisTrigger;
 import io.autoint.service.integration.client.GitHubApiClient;
+import io.autoint.service.pullrequest.workflow.AnalysisRunPersistenceService;
 import io.autoint.service.pullrequest.workflow.GitHubRepoTokenResolver;
-import io.autoint.dto.pullrequest.GitHubCommentResponse;
+import io.autoint.service.pullrequest.workflow.PullRequestAnalysisWorkflowService;
 import lombok.RequiredArgsConstructor;
 
 @Service
@@ -220,8 +220,6 @@ public class PullRequestService {
     public AnalysisStatusResponse getAnalysisStatus(UUID prId, UUID callerId) {
         PullRequest pr = findPullRequest(prId);
 
-        // ⚠️ REVIEW LATER: real-time progress tracking not yet implemented — progress
-        // is a static mapping by status
         int progress = switch (pr.getAnalysisStatus()) {
             case PENDING -> 0;
             case IN_PROGRESS -> 50;
@@ -259,8 +257,6 @@ public class PullRequestService {
         pr.setApprovalComment(req.getComment());
         pullRequestRepository.save(pr);
 
-        // ⚠️ REVIEW LATER: post_github_comment, update_pr_status,
-        // send_approval_notification not yet implemented
         eventPublisher.publishEvent(new PRApprovedEvent(prId, pr.getRepo().getId(), callerId));
 
         String approverName = caller.getDisplayName() != null && !caller.getDisplayName().isBlank()
@@ -284,7 +280,6 @@ public class PullRequestService {
         pr.setBlockReason(req.getReason());
         pullRequestRepository.save(pr);
 
-        // ⚠️ REVIEW LATER: post_github_comment and update_pr_status not yet implemented
         eventPublisher.publishEvent(new PRBlockedEvent(prId, pr.getRepo().getId(), callerId, req.getReason()));
     }
 
@@ -301,7 +296,6 @@ public class PullRequestService {
 
         PRComment saved = prCommentRepository.save(comment);
 
-        // ⚠️ REVIEW LATER: notify_mentioned_users not yet implemented
         eventPublisher.publishEvent(new PRCommentAddedEvent(saved.getId(), prId, callerId, saved.getMentions()));
 
         return toCommentResponse(saved);
@@ -396,8 +390,6 @@ public class PullRequestService {
                         .build())
                 .toList();
 
-        // ⚠️ REVIEW LATER: criticalServices sourced from dependency mapper — returns
-        // empty list for now
         DependencyImpactResponse dependencyImpact = DependencyImpactResponse.builder()
                 .totalAffectedServices(pr.getTotalAffectedServices() != null ? pr.getTotalAffectedServices() : 0)
                 .criticalServices(List.of())

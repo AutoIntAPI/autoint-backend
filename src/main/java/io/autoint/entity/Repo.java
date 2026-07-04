@@ -63,7 +63,6 @@ public class Repo {
     @Column(nullable = false)
     private String defaultBranch = "main";
 
-    // ⚠️ REVIEW LATER: encryption at rest for accessToken not yet decided — stored as plain string for now
     @Column
     private String accessToken;
 

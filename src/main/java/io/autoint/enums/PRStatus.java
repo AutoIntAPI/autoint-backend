@@ -1,4 +1,3 @@
-// review
 
 package io.autoint.enums;
 

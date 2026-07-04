@@ -91,7 +91,6 @@ public class ProjectMemberService {
 				.build();
 
 		ProjectMember saved = projectMemberRepository.save(member);
-		// ⚠️ REVIEW LATER: async email invitation strategy is not decided.
 		eventPublisher.publishEvent(new ProjectMemberChangedEvent(projectId, saved.getUser().getId(),
 				ProjectMemberChangedEvent.ChangeType.ADDED));
 		return toMemberResponse(saved);
@@ -122,8 +121,6 @@ public class ProjectMemberService {
 
 		targetMember.setProjectRole(req.getRole());
 		ProjectMember saved = projectMemberRepository.save(targetMember);
-		// ⚠️ REVIEW LATER: listeners are not implemented yet; event is published for
-		// future integrations.
 		eventPublisher.publishEvent(
 				new ProjectMemberChangedEvent(projectId, targetUserId, ProjectMemberChangedEvent.ChangeType.UPDATED));
 		return toMemberResponse(saved);
@@ -143,8 +140,6 @@ public class ProjectMemberService {
 		}
 
 		projectMemberRepository.delete(targetMember);
-		// ⚠️ REVIEW LATER: listeners are not implemented yet; event is published for
-		// future integrations.
 		eventPublisher.publishEvent(
 				new ProjectMemberChangedEvent(projectId, targetUserId, ProjectMemberChangedEvent.ChangeType.REMOVED));
 	}
