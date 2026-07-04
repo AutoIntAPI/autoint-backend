@@ -7,6 +7,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 
 import io.autoint.dto.pullrequest.ProjectFixRunDetailResponse;
 import io.autoint.dto.pullrequest.ProjectFixRunMetadataResponse;
@@ -26,6 +28,7 @@ import lombok.extern.slf4j.Slf4j;
 public class ProjectFixRunQueryService {
     private final PullRequestFixRunRepository repository;
     private final GatewayFixGenerationClient gatewayFixGenerationClient;
+    private final ObjectMapper objectMapper;
 
     @Transactional(readOnly = true)
     public List<ProjectFixRunMetadataResponse> list(UUID projectId) {
@@ -47,8 +50,12 @@ public class ProjectFixRunQueryService {
             gatewayError = ex.getMessage();
             log.warn("Fix run gateway state lookup failed. fixRunId={}, reason={}", fixRunId, ex.getMessage());
         }
-        JsonNode gatewayState = gatewayResponse == null ? null : gatewayResponse.state();
-        JsonNode gatewayInterrupt = gatewayResponse == null ? null : gatewayResponse.interrupt();
+        JsonNode gatewayState = (gatewayResponse != null && gatewayResponse.state() != null)
+                ? gatewayResponse.state()
+                : buildFallbackState(run);
+        JsonNode gatewayInterrupt = (gatewayResponse != null && gatewayResponse.interrupt() != null)
+                ? gatewayResponse.interrupt()
+                : parseJson(run.getInterruptPayload());
         return ProjectFixRunDetailResponse.builder()
                 .metadata(metadata)
                 .gatewayState(gatewayState)
@@ -58,6 +65,36 @@ public class ProjectFixRunQueryService {
                 .gatewayStateUnavailable(gatewayResponse == null)
                 .gatewayError(gatewayError)
                 .build();
+    }
+
+    private JsonNode buildFallbackState(PullRequestFixRun run) {
+        ObjectNode node = objectMapper.createObjectNode();
+        if (run.getFormattedPatch() != null)
+            node.put("formatted_patch", run.getFormattedPatch());
+        if (run.getGeneratedPatch() != null)
+            node.put("generated_patch", run.getGeneratedPatch());
+        if (run.getPatchExplanation() != null)
+            node.put("patch_explanation", run.getPatchExplanation());
+        if (run.getConfidence() != null)
+            node.put("confidence_score", run.getConfidence());
+        if (run.getResultPrUrl() != null)
+            node.put("pr_url", run.getResultPrUrl());
+        if (run.getResultPrNumber() != null)
+            node.put("pr_number", run.getResultPrNumber());
+        if (run.getResultBranch() != null)
+            node.put("branch_name", run.getResultBranch());
+        return node.isEmpty() ? null : node;
+    }
+
+    private JsonNode parseJson(String value) {
+        if (value == null || value.isBlank())
+            return null;
+        try {
+            return objectMapper.readTree(value);
+        } catch (Exception ex) {
+            log.warn("Failed to parse stored JSON payload: {}", ex.getMessage());
+            return null;
+        }
     }
 
     private ProjectFixRunMetadataResponse toMetadata(PullRequestFixRun run) {
