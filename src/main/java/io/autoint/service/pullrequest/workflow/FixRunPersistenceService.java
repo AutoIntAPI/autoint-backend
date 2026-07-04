@@ -63,6 +63,9 @@ public class FixRunPersistenceService {
         run.setGatewayRunId(request.fixId());
         FixRunStatus newStatus = parseStatus(request.status());
         run.setStatus(newStatus);
+        if (run.getStartedAt() == null) {
+            run.setStartedAt(Instant.now());
+        }
         
         if (request.state() != null) {
             com.fasterxml.jackson.databind.JsonNode state = request.state();
