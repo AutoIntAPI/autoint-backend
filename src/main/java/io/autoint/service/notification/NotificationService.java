@@ -59,15 +59,6 @@ public class NotificationService {
                 .description(body)
                 .build();
         notificationRepository.save(notification);
-
-        UserPreferences prefs = userPreferencesRepository.findByUserId(userId)
-                .orElse(null);
-
-        boolean emailOn = prefs == null || prefs.isEmailNotifications();
-
-        if ((emailOn || mandatory) && user.getEmail() != null) {
-            emailService.sendEmailNotification(user.getEmail(), subject, body);
-        }
     }
 
     @Transactional(readOnly = true)

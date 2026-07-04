@@ -13,6 +13,8 @@ import io.autoint.enums.UserStatus;
 
 public interface UserRepository extends JpaRepository<User, UUID> {
 
+    
+
 	Optional<User> findByEmail(String email);
 
 	boolean existsByEmail(String email);

@@ -11,53 +11,55 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
 
+import io.autoint.entity.Organization;
 import io.autoint.entity.Project;
 import io.autoint.entity.ProjectDependencyAnalysisRun;
 import io.autoint.entity.ProjectMember;
 import io.autoint.entity.PullRequest;
 import io.autoint.entity.PullRequestAnalysisRun;
-import io.autoint.entity.Organization;
 import io.autoint.entity.Repo;
+import io.autoint.entity.User;
+import io.autoint.entity.UserPreferences;
+import io.autoint.enums.NotificationType;
 import io.autoint.enums.OrganizationMemberRole;
+import io.autoint.enums.ProjectMemberStatus;
 import io.autoint.enums.ProjectRole;
 import io.autoint.event.OrganizationCreatedEvent;
 import io.autoint.event.OrganizationDeletedEvent;
 import io.autoint.event.OrganizationUpdatedEvent;
-import io.autoint.event.ProjectCreatedEvent;
-import io.autoint.event.ProjectDeletedEvent;
-import io.autoint.event.ProjectUpdatedEvent;
-import io.autoint.event.ProjectReposUpdatedEvent;
-import io.autoint.event.RepoInstalledEvent;
-import io.autoint.event.RepoDeletedEvent;
-import io.autoint.event.RepoUpdatedEvent;
-import io.autoint.event.RepoDisconnectedEvent;
-import io.autoint.event.RepoReconnectedEvent;
-import io.autoint.event.PRCommentAddedEvent;
-import io.autoint.event.WebhookPRAnalysisRequestedEvent;
-import io.autoint.event.WebhookReceivedEvent;
-import io.autoint.event.WebhookRefreshedEvent;
-import io.autoint.repository.organization.OrganizationMemberRepository;
-import io.autoint.repository.organization.OrganizationRepository;
-import io.autoint.repository.repo.RepoRepository;
-
-import io.autoint.enums.NotificationType;
-import io.autoint.enums.ProjectMemberStatus;
-import io.autoint.enums.Severity;
 import io.autoint.event.PRAnalysisCompletedEvent;
 import io.autoint.event.PRAnalysisFailedEvent;
 import io.autoint.event.PRAnalysisQueuedEvent;
 import io.autoint.event.PRApprovedEvent;
 import io.autoint.event.PRBlockedEvent;
+import io.autoint.event.PRCommentAddedEvent;
+import io.autoint.event.ProjectCreatedEvent;
+import io.autoint.event.ProjectDeletedEvent;
 import io.autoint.event.ProjectDependencyAnalysisCompletedEvent;
 import io.autoint.event.ProjectDependencyAnalysisFailedEvent;
 import io.autoint.event.ProjectMemberChangedEvent;
+import io.autoint.event.ProjectReposUpdatedEvent;
+import io.autoint.event.ProjectUpdatedEvent;
+import io.autoint.event.RepoDeletedEvent;
+import io.autoint.event.RepoDisconnectedEvent;
+import io.autoint.event.RepoInstalledEvent;
+import io.autoint.event.RepoReconnectedEvent;
+import io.autoint.event.RepoUpdatedEvent;
+import io.autoint.event.WebhookPRAnalysisRequestedEvent;
+import io.autoint.event.WebhookReceivedEvent;
+import io.autoint.event.WebhookRefreshedEvent;
+import io.autoint.repository.organization.OrganizationMemberRepository;
+import io.autoint.repository.organization.OrganizationRepository;
 import io.autoint.repository.project.ProjectDependencyAnalysisRunRepository;
 import io.autoint.repository.project.ProjectMemberRepository;
-import io.autoint.repository.project.ProjectRepository;
 import io.autoint.repository.project.ProjectRepoAttachmentRepository;
+import io.autoint.repository.project.ProjectRepository;
 import io.autoint.repository.pullrequest.PullRequestAnalysisRunRepository;
 import io.autoint.repository.pullrequest.PullRequestRepository;
+import io.autoint.repository.repo.RepoRepository;
+import io.autoint.repository.user.UserPreferencesRepository;
 import io.autoint.repository.user.UserRepository;
+import io.autoint.service.email.EmailService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
@@ -86,6 +88,8 @@ public class NotificationEventListener {
     private final OrganizationMemberRepository organizationMemberRepository;
     private final RepoRepository repoRepository;
 
+    private final EmailService emailService;
+    private final UserPreferencesRepository userPreferencesRepository;
 
     @Async
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
@@ -149,6 +153,7 @@ public class NotificationEventListener {
 
         for (UUID memberId : repoAudienceIds(event.getRepoId(), null)) {
             notificationService.sendNotification(memberId, NotificationType.PR_ANALYSIS, subject, body);
+            sendEmail(memberId,subject, body);
         }
     }
 
@@ -174,6 +179,7 @@ public class NotificationEventListener {
 
         for (UUID memberId : repoAudienceIds(pr.getRepo().getId(), null)) {
             notificationService.sendNotification(memberId, NotificationType.PR_ANALYSIS, subject, body);
+            sendEmail(memberId, subject, body);
         }
     }
 
@@ -198,6 +204,7 @@ public class NotificationEventListener {
 
         for (UUID memberId : repoAudienceIds(pr.getRepo().getId(), null)) {
             notificationService.sendNotification(memberId, NotificationType.PR_ANALYSIS, subject, body);
+            sendEmail(memberId, subject, body);
         }
     }
 
@@ -222,6 +229,7 @@ public class NotificationEventListener {
 
         for (UUID memberId : projectAudienceIds(project.getId(), null)) {
             notificationService.sendNotification(memberId, NotificationType.DEPENDENCY_ANALYSIS, subject, body);
+            sendEmail(memberId, subject, body);
         }
     }
 
@@ -247,6 +255,7 @@ public class NotificationEventListener {
 
         for (UUID memberId : projectAudienceIds(project.getId(), null)) {
             notificationService.sendNotification(memberId, NotificationType.DEPENDENCY_ANALYSIS, subject, body);
+            sendEmail(memberId, subject, body);
         }
     }
 
@@ -320,7 +329,7 @@ public class NotificationEventListener {
         // We can't query members anymore since it's deleted. Ideally, the event should hold the audience.
         // For now, we notify the user who deleted it if they are known.
         if (event.deletedBy() != null) {
-            notificationService.sendNotification(event.deletedBy(), NotificationType.ORGANIZATION, subject, body, true); // mandatory
+            notificationService.sendNotification(event.deletedBy(), NotificationType.ORGANIZATION, subject, body, true);
         }
     }
 
@@ -443,6 +452,7 @@ public class NotificationEventListener {
         String body = "The repository '" + repo.getFullName() + "' has been successfully reconnected.";
         for (UUID memberId : repoAudienceIds(event.getRepoId(), event.getReconnectedBy())) {
             notificationService.sendNotification(memberId, NotificationType.REPOSITORY, subject, body);
+            sendEmail(memberId, subject, body);
         }
     }
 
@@ -603,5 +613,22 @@ public class NotificationEventListener {
             return String.valueOf(fallback);
         }
         return String.valueOf(value);
+    }
+
+    private void sendEmail(UUID userId, String subject, String body) {
+        User user = userRepository.findById(userId).orElse(null);
+        if (user == null) {
+            log.warn("sendEmail: user {} not found, skipping", userId);
+            return;
+        }
+
+        UserPreferences prefs = userPreferencesRepository.findByUserId(userId)
+                .orElse(null);
+
+        boolean emailOn = prefs == null || prefs.isEmailNotifications();
+
+        if (emailOn && user.getEmail() != null) {
+            emailService.sendEmailNotification(user.getEmail(), subject, body);
+        }
     }
 }
